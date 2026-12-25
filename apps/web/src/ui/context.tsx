@@ -1,0 +1,48 @@
+'use client';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { dayOf, logIndex, type AppState, type Habit, type LogIndex, type Store } from '@habitos/core';
+
+/** Lo que cambia según dónde corre la interfaz: Next.js o la vista previa en un solo archivo. */
+export interface Host {
+  getStore: () => Store;
+  href: (tab: string, sub?: string) => string;
+  go: (tab: string, sub?: string) => void;
+  /** Permite descargar y abrir archivos. */
+  files: boolean;
+  account: ReactNode;
+  notice?: ReactNode;
+}
+export interface Ui {
+  host: Host; store: Store; state: AppState; idx: LogIndex; today: string;
+  openHabit: (id: string) => void; editHabit: (h: Habit | null) => void;
+  toast: (text: string, undo?: () => void) => void;
+}
+export const UiContext = createContext<Ui | null>(null);
+export const useUi = () => useContext(UiContext)!;
+
+export function useStoreState(store: Store): AppState {
+  return useSyncExternalStore(store.subscribe, store.getState, store.getState);
+}
+export { logIndex };
+
+/** Día local de hoy; cambia solo a medianoche o al volver a la ventana. */
+export function useToday(): string {
+  const [today, setToday] = useState(() => dayOf(new Date()));
+  useEffect(() => {
+    const check = () => setToday(dayOf(new Date()));
+    const timer = setInterval(check, 30_000);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+  }, []);
+  return today;
+}
+
+export function Link({ tab, sub, children, ...rest }: { tab: string; sub?: string; children: ReactNode } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  const { host } = useUi();
+  return (
+    <a {...rest} href={host.href(tab, sub)} onClick={(e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      e.preventDefault(); host.go(tab, sub);
+    }}>{children}</a>
+  );
+}

@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
+  sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
+  type Habit, type KeyValue, type Log, type Rule,
+} from '../src';
+
+const today = '2026-12-24'; // jueves
+let n = 0;
+const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+const habit = (p: Partial<Habit> & { rule?: Rule; target?: number } = {}): Habit => {
+  const { rule = { type: 'daily' }, target = 1, ...rest } = p;
+  const start = rest.start ?? '2026-12-01';
+  return { id: uuid(), name: 'X', motivation: '', icon: 'check', area: 'habits', kind: 'check', unit: '', step: 1, start,
+    schedules: [{ from: start, rule, target }], pauses: [], archived: false, updatedAt: '', ...rest };
+};
+const logs = (h: Habit, days: string[], value = 1) =>
+  indexLogs(days.map((day): Log => ({ id: uuid(), habitId: h.id, day, value, at: '', updatedAt: '' })));
+const range = (a: string, b: string) => { const r = []; for (let d = a; d <= b; d = addDays(d, 1)) r.push(d); return r; };
+
+describe('fechas', () => {
+  it('usa el día local, no el de UTC', () => expect(dayOf(new Date(2026, 11, 24, 23, 30))).toBe('2026-12-24'));
+  it('cruza año bisiesto y cambios de horario', () => {
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+    expect(range('2026-01-01', '2026-12-31')).toHaveLength(365);
+  });
+  it('la semana empieza en lunes', () => { expect(weekday('2026-12-21')).toBe(0); expect(weekday('2026-12-27')).toBe(6); });
+});
+
+describe('rachas', () => {
+  it('lo pendiente de hoy no rompe la racha y los días futuros no cuentan', () => {
+    const h = habit(); const idx = logs(h, range('2026-12-10', '2026-12-23'));
+    expect(streakOf(h, idx, today)).toEqual({ current: 14, best: 14, unit: 'días' });
+    expect(statusOn(h, idx, today, today)).toBe('pending');
+    expect(statusOn(h, idx, '2026-12-25', today)).toBe('none');
+  });
+  it('un día sin cumplir la rompe y se conserva la mejor', () => {
+    const h = habit(); const idx = logs(h, [...range('2026-12-01', '2026-12-12'), ...range('2026-12-20', today)]);
+    expect(streakOf(h, idx, today)).toMatchObject({ current: 5, best: 12 });
+  });
+  it('los descansos programados no la rompen', () => {
+    const h = habit({ rule: { type: 'weekdays', days: [0, 1, 2, 3, 4] }, start: '2026-12-14' });
+    const idx = logs(h, range('2026-12-14', today).filter((d) => weekday(d) < 5));
+    expect(streakOf(h, idx, today).current).toBe(9);
+    expect(statusOn(h, idx, '2026-12-19', today)).toBe('rest');
+    expect(consistency(h, idx, '2026-12-01', today, today).pct).toBe(100);
+  });
+  it('las pausas no la rompen', () => {
+    const h = habit({ pauses: [{ from: '2026-12-11', to: '2026-12-15' }] });
+    const idx = logs(h, [...range('2026-12-01', '2026-12-10'), ...range('2026-12-16', today)]);
+    expect(streakOf(h, idx, today).current).toBe(19);
+    expect(statusOn(h, idx, '2026-12-12', today)).toBe('paused');
+  });
+  it('un hábito semanal se evalúa por semana', () => {
+    const h = habit({ kind: 'frequency', rule: { type: 'perWeek', times: 3 }, start: '2026-11-30' });
+    const idx = logs(h, ['2026-11-30', '2026-12-02', '2026-12-05', '2026-12-08', '2026-12-09', '2026-12-13', '2026-12-14', '2026-12-16', '2026-12-18', '2026-12-21']);
+    expect(streakOf(h, idx, today)).toEqual({ current: 3, best: 3, unit: 'semanas' });
+    expect(statusOn(h, idx, '2026-12-01', today)).toBe('rest');
+    expect(consistency(h, idx, '2026-11-30', today, today)).toMatchObject({ done: 9, due: 9 });
+  });
+  it('una semana incumplida rompe la racha semanal y una pausada no', () => {
+    const base = { kind: 'frequency' as const, rule: { type: 'perWeek' as const, times: 2 }, start: '2026-11-30' };
+    const days = ['2026-11-30', '2026-12-01', '2026-12-14', '2026-12-15'];
+    const a = habit(base); expect(streakOf(a, logs(a, days), today).current).toBe(1);
+    const b = habit({ ...base, pauses: [{ from: '2026-12-07', to: '2026-12-13' }] }); expect(streakOf(b, logs(b, days), today).current).toBe(2);
+  });
+  it('racha general: días con algo cumplido', () => {
+    const h = habit(); expect(activeDayStreak([h], logs(h, range('2026-12-20', '2026-12-23')), today).current).toBe(4);
+  });
+});
+
+describe('objetivos y tipos', () => {
+  it('distingue parcial y completo, y suma registros del día', () => {
+    const h = habit({ kind: 'quantity', target: 20 });
+    expect(statusOn(h, logs(h, [today], 10), today, today)).toBe('partial');
+    expect(statusOn(h, logs(h, [today, today], 10), today, today)).toBe('completed');
+  });
+  it('un límite se cumple por debajo y exige registro', () => {
+    const h = habit({ kind: 'limit', target: 30 });
+    expect(statusOn(h, logs(h, [today], 0), today, today)).toBe('completed');
+    expect(statusOn(h, logs(h, [today], 31), today, today)).toBe('missed');
+    expect(statusOn(h, logs(h, []), '2026-12-20', today)).toBe('missed');
+  });
+  it('el objetivo progresivo avanza y se detiene en su tope', () => {
+    const h = habit({ kind: 'progressive' });
+    h.schedules = [{ from: '2026-12-01', rule: { type: 'daily' }, target: 20, ramp: { delta: 5, everyWeeks: 1, until: 30 } }];
+    expect(['2026-12-01', '2026-12-08', '2026-12-24'].map((d) => targetOn(h, d))).toEqual([20, 25, 30]);
+  });
+  it('cambiar la frecuencia conserva el historial', () => {
+    const h = habit({ kind: 'quantity', target: 10 }); const idx = logs(h, range('2026-12-01', '2026-12-23'), 10);
+    const h2 = withSchedule(h, { rule: { type: 'daily' }, target: 50 }, today);
+    expect(statusOn(h2, idx, '2026-12-23', today)).toBe('completed');
+    expect(targetOn(h2, today)).toBe(50);
+    expect(withSchedule(h2, { rule: { type: 'daily' }, target: 60 }, today).schedules).toHaveLength(2);
+  });
+});
+
+describe('almacén', () => {
+  const kv = (): KeyValue & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, get: (k) => m.get(k) ?? null, set: (k, v) => { m.set(k, v); } }; };
+  it('guarda, recupera, borra y deshace', () => {
+    const s = kv(); const a = createStore(s, { uuid }); const h = habit(); a.saveHabit(h);
+    const l = a.addLog(h.id, today, 1); a.removeLog(l.id);
+    expect(indexLogs(a.getState().logs).size).toBe(0);
+    a.restoreLog(l.id);
+    expect(indexLogs(createStore(s, { uuid }).getState().logs).get(h.id)?.get(today)).toBe(1);
+  });
+  it('marcar dos veces no duplica', () => {
+    const a = createStore(kv(), { uuid }); const h = habit(); a.saveHabit(h); a.toggle(h, today, true); a.toggle(h, today, true);
+    expect(indexLogs(a.getState().logs).get(h.id)?.get(today)).toBe(1);
+  });
+  it('avisa si no puede guardar', () => {
+    const a = createStore({ get: () => null, set: () => { throw new Error('lleno'); } }, { uuid }); a.saveHabit(habit());
+    expect(a.saveError()).toMatch(/No se pudo guardar/);
+  });
+  it('conserva una copia si lo guardado es ilegible', () => {
+    const s = kv(); s.m.set('habitos.state', '{roto'); const a = createStore(s, { uuid });
+    expect(a.getState()).toEqual(emptyState()); expect(s.m.get('habitos.state.recuperacion')).toBe('{roto'); expect(a.saveError()).toBeTruthy();
+  });
+  it('rechaza hábitos sin nombre', () => expect(() => createStore(kv(), { uuid }).saveHabit(habit({ name: '  ' }))).toThrow('Escribe un nombre'));
+  it('los datos de ejemplo son válidos', () => expect(stateSchema.safeParse(sampleState(today)).success).toBe(true));
+});
+
+describe('identidad y navegación', () => {
+  it('hay exactamente cinco pestañas y una ruta desconocida lleva a Inicio', () => {
+    expect(TABS.map((t) => t.label)).toEqual(['Inicio', 'Hábitos', 'Metas', 'Bienestar', 'Diario']);
+    expect(resolveRoute('nada').tab.id).toBe('inicio'); expect(resolveRoute('metas', 'nada').sub.id).toBe('objetivos');
+  });
+  it('contraste: textos 4.5 y color de módulo 3 sobre tarjeta, en ambos temas', () => {
+    for (const t of ['dark', 'light'] as const) {
+      const s = surfaces[t];
+      for (const ink of [s.ink, s.ink2, s.ink3]) for (const bg of [s.bg, s.card, s.raised]) expect(contrast(ink, bg)).toBeGreaterThanOrEqual(4.5);
+      for (const a of AREA_IDS) { expect(contrast(areaColors[t][a], s.card)).toBeGreaterThanOrEqual(3); expect(contrast(s.onAccent, areaColors[t][a])).toBeGreaterThanOrEqual(4.5); }
+    }
+  });
+  it('exige correo válido y contraseña larga', () => {
+    expect(credentialsSchema.safeParse({ email: 'a@b.mx', password: 'corta' }).success).toBe(false);
+    expect(credentialsSchema.safeParse({ email: 'a@b.mx', password: 'una-frase-larga' }).success).toBe(true);
+  });
+});
+
+it('10 años de historial se calculan con fluidez', () => {
+  const h = habit({ start: '2016-12-24' }); const idx = logs(h, range('2016-12-24', today));
+  const t = performance.now(); expect(streakOf(h, idx, today).best).toBe(3653); expect(performance.now() - t).toBeLessThan(150);
+});

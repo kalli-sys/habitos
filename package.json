@@ -1,0 +1,14 @@
+{
+  "name": "habitos",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "web": "npm run dev -w @habitos/web",
+    "mobile": "npm run start -w @habitos/mobile",
+    "test": "npm test -w @habitos/core",
+    "test:db": "bash supabase/tests/run.sh",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "preview": "npm run preview -w @habitos/web"
+  },
+  "engines": { "node": ">=22" }
+}

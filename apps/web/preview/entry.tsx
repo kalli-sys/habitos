@@ -1,0 +1,34 @@
+// Vista previa: la misma interfaz de la app, en un solo archivo y con datos ficticios.
+import { useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createStore, dayOf, emptyState, sampleState, type KeyValue } from '@habitos/core';
+import { App } from '../src/ui/App';
+import type { Host } from '../src/ui/context';
+
+const memory = new Map<string, string>();
+const kv: KeyValue = {
+  get(k) { try { return localStorage.getItem(k); } catch { return memory.get(k) ?? null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { memory.set(k, v); } },
+};
+const store = createStore(kv, { uuid: () => crypto.randomUUID(), key: 'habitos.vista', initial: () => sampleState(dayOf(new Date())) });
+const isSample = () => store.getState().habits.some((h) => h.id.startsWith('00000000-0000-4000'));
+const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;
+const read = (): [string?, string?] => location.hash.slice(1).split('-') as [string?, string?];
+
+function Preview() {
+  const [route, setRoute] = useState(read);
+  const [sample, setSample] = useState(isSample);
+  useEffect(() => {
+    const on = () => setRoute(read());
+    const off = store.subscribe(() => setSample(isSample()));
+    addEventListener('hashchange', on);
+    return () => { off(); removeEventListener('hashchange', on); };
+  }, []);
+  const host = useMemo<Host>(() => ({
+    getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, account: null,
+    notice: sample && <p className="banner"><span>Vista previa con datos ficticios. Lo que cambies se guarda solo en este navegador.</span>
+      <button className="btn small" onClick={() => store.replace({ ...emptyState(), settings: store.getState().settings })}>Empezar en blanco</button></p>,
+  }), [sample]);
+  return <App host={host} route={route} />;
+}
+createRoot(document.getElementById('root')!).render(<Preview />);
