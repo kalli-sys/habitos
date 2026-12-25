@@ -5,10 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, Settings } from 'lucide-react-native';
 import { habitsFor, isMet, ruleText, scheduleOn, statusOn, TABS, targetText, type Habit, type TabId } from '@habitos/core';
 import { store } from './storage';
-import { HabitRow, Home } from './panels';
+import { DayList, Fold, HabitRow, Home } from './panels';
 import { Routines, Widgets } from './Routines';
 import { Activity, Emotions, Entries, GoalMap, Goals, Health, Stats, Wheel } from './sections';
-import { Big, Button, Card, Mono, Panel, s, Text, useUi } from './ui';
+import { Big, Button, CalmContext, Card, Mono, Panel, s, Text, useUi } from './ui';
 
 export const WIDE = 720;
 
@@ -38,10 +38,12 @@ export function TabScreen({ id }: { id: TabId }) {
         {tab.subs.map((x) => <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: x.id === sub }} onPress={() => setSub(x.id)}
           style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderRadius: 22, backgroundColor: x.id === sub ? c.card : 'transparent' }}><Mono style={{ color: x.id === sub ? c.label : c.ink2 }}>{x.label}</Mono></Pressable>)}
       </ScrollView>
+      <CalmContext value={id === 'inicio' || id === 'habitos'}>
       {error && <Card><Text accessibilityRole="alert">{error}</Text></Card>}
       {views[`${id}/${sub}`] ?? <Card style={{ alignItems: 'center', paddingVertical: 48 }}>
         <Big size={30} style={{ textAlign: 'center' }}>{cur.label.toLocaleUpperCase('es')}</Big><Text dim style={{ textAlign: 'center' }}>{cur.about}</Text>
         {cur.phase && <Text dim size={14}>Se construye en la fase {cur.phase} del plan.</Text>}</Card>}
+      </CalmContext>
     </ScrollView>
   );
 }
@@ -69,18 +71,17 @@ function Today() {
   const active = useActive();
   if (!active.length) return <Empty />;
   const due = habitsFor(active, idx, today, today);
-  const groups: [string, Habit[]][] = [['Por hacer', due.filter((h) => !isMet(h, idx, today))], ['Completados', due.filter((h) => isMet(h, idx, today))]];
   const rest = active.filter((h) => !due.includes(h));
   return (
-    <>
-      {groups.map(([t, list]) => list.length > 0 && <Panel key={t} title={t}>{list.map((h) => <HabitRow key={h.id} h={h} />)}</Panel>)}
-      {rest.length > 0 && <Panel title="Hoy no tocan">{rest.map((h) => <HabitRow key={h.id} h={h} note={statusOn(h, idx, today, today) === 'paused' ? 'En pausa' : statusOn(h, idx, today, today) === 'rest' ? 'Descanso o meta del periodo cumplida' : 'Fuera de sus fechas'} />)}</Panel>}
-    </>
+    <Panel title="Hábitos de hoy" meta={`${due.filter((h) => isMet(h, idx, today)).length}/${due.length}`}><View><DayList due={due} />
+      {rest.length > 0 && <Fold label="Hoy no tocan" count={rest.length}>{rest.map((h) => <HabitRow key={h.id} h={h} note={statusOn(h, idx, today, today) === 'paused' ? 'En pausa' : statusOn(h, idx, today, today) === 'rest' ? 'Descanso o meta del periodo cumplida' : 'Fuera de sus fechas'} />)}</Fold>}</View></Panel>
   );
 }
 
 function All() {
   const { state, today } = useUi();
   if (!state.habits.length) return <Empty />;
-  return <>{([['Activos', false], ['Archivados', true]] as const).map(([t, archived]) => { const list = state.habits.filter((h) => h.archived === archived); return list.length > 0 && <Panel key={t} title={t}>{list.map((h) => <HabitRow key={h.id} h={h} note={[ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ')} />)}</Panel>; })}</>;
+  const rows = (archived: boolean) => state.habits.filter((h) => h.archived === archived).map((h) => <HabitRow key={h.id} h={h} note={[ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ')} />);
+  const live = rows(false), old = rows(true);
+  return <Panel title="Todos" meta={String(live.length)}><View>{live}{old.length > 0 && <Fold label="Archivados" count={old.length}>{old}</Fold>}</View></Panel>;
 }

@@ -8,7 +8,7 @@ export interface WidgetInfo { id: string; name: string; about: string; size: Wid
 
 /** Widgets del inicio. El tamaño es el que toman al agregarse. */
 export const WIDGETS: WidgetInfo[] = [
-  { id: 'hero', name: 'Progreso de hoy', about: 'Fecha, porcentaje del día y avance del año', size: 'm' },
+  { id: 'hero', name: 'Progreso de hoy', about: 'Fecha y porcentaje del día', size: 'm' },
   { id: 'quick', name: 'Cuéntame tu día', about: 'Registro rápido con texto', size: 'm' },
   { id: 'habits', name: 'Hábitos', about: 'Los de hoy, para marcarlos', size: 'm' },
   { id: 'routines', name: 'Rutinas', about: 'Porcentaje de cada rutina', size: 's' },
@@ -24,7 +24,8 @@ export const WIDGETS: WidgetInfo[] = [
   { id: 'line', name: 'Una línea al día', about: 'Nota de hoy y las más recientes', size: 'm' },
   { id: 'map', name: 'Mapa de constancia', about: 'Actividad de los últimos doce meses', size: 'l' },
 ];
-const starting = ['hero', 'quick', 'goals', 'habits', 'streaks', 'water', 'sleep', 'move', 'reading', 'checkin', 'line', 'map'];
+// Pocos al empezar: el resto se agrega desde Widgets.
+const starting = ['hero', 'habits', 'quick', 'water', 'goals'];
 export const DEFAULT_WIDGETS: WidgetPlace[] = starting.map((id) => ({ id, size: WIDGETS.find((w) => w.id === id)!.size }));
 export const sizeNames: Record<WidgetSize, string> = { s: 'Chico', m: 'Mediano', l: 'Grande' };
 

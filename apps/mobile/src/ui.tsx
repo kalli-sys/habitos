@@ -66,13 +66,16 @@ export function Card({ style, ...p }: ViewProps) {
   const { c } = useUi();
   return <View {...p} style={[{ backgroundColor: c.card, borderRadius: 20, borderWidth: 1, borderColor: c.line, padding: 16, gap: 12 }, style]} />;
 }
+/** Inicio y Hábitos usan paneles sin icono ni rótulo de color. */
+export const CalmContext = createContext(false);
 export function Panel({ title, icon: I, meta, children, style }: { title: string; icon?: LucideIcon; meta?: string; children: ReactNode; style?: ViewProps['style'] }) {
   const { c } = useUi();
+  const calm = useContext(CalmContext);
   return (
     <Card style={style}>
       <View style={s.row}>
-        {I && <View style={{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: `${c.glow}38` }}><I size={15} strokeWidth={2.2} color={c.glow} /></View>}
-        <Mono accessibilityRole="header" style={{ color: c.label, letterSpacing: 0.8, flex: 1 }}>{title.toLocaleUpperCase('es')}</Mono>{meta && <Mono>{meta}</Mono>}
+        {I && !calm && <View style={{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: `${c.glow}38` }}><I size={15} strokeWidth={2.2} color={c.glow} /></View>}
+        <Mono accessibilityRole="header" style={{ color: calm ? c.ink2 : c.label, letterSpacing: 0.8, flex: 1 }}>{title.toLocaleUpperCase('es')}</Mono>{meta && <Mono>{meta}</Mono>}
       </View>
       {children}
     </Card>

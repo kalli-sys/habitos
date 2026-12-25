@@ -75,7 +75,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
             {tab.id === 'metas' && !settings && <button className="round lit" aria-label="Nueva meta" onClick={() => setGoal({ g: null })}><Plus size={19} /></button>}
             <Link tab="ajustes" className="round" aria-label="Ajustes" aria-current={settings ? 'page' : undefined}><Gear size={18} /></Link></div>
         </header>
-        <main id="main" tabIndex={-1}>
+        <main id="main" tabIndex={-1} data-calm={!settings && (tab.id === 'inicio' || tab.id === 'habitos')}>
           {host.notice}
           {error && <p className="banner" role="alert">{error}</p>}
           <div className="top">{key !== 'inicio/resumen' || settings ? <h1>{settings ? 'Ajustes' : sub.label}</h1> : null}

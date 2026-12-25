@@ -1,11 +1,11 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Activity, ArrowRight, BookOpen, Check, Droplet, Flame, Hourglass, Minus, Moon, PenLine, Plus, Repeat2, Sparkles, Target, Footprints, X, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowRight, BookOpen, Check, ChevronDown, Droplet, Flame, Hourglass, Minus, Moon, PenLine, Plus, Repeat2, Sparkles, Target, Footprints, X, type LucideIcon } from 'lucide-react';
 import {
-  addDays, diffDays, formatDay, formatNumber, goalProgress, habitsFor, isBinary, isMet, logIndex, parseQuick, progressOn, ruleText, scheduleOn, streakOf,
+  addDays, formatDay, formatNumber, goalProgress, habitsFor, isBinary, isMet, logIndex, parseQuick, progressOn, ruleText, scheduleOn, streakOf,
   targetOn, valueOn, weekStart, widgetHabit, type Habit, type QuickItem,
 } from '@habitos/core';
-import { PctRing, WeekDots, YearMap } from './charts';
+import { PctRing, YearMap } from './charts';
 import { Link, useUi } from './context';
 import { streakText } from './HabitDialogs';
 import { RoutinesCard } from './Routines';
@@ -41,7 +41,7 @@ export function useLogging() {
 }
 
 /** Fila de hábito: el círculo registra y el nombre abre el detalle. */
-export function HabitRow({ h, side }: { h: Habit; /** Sustituye la semana y la racha. */ side?: ReactNode }) {
+export function HabitRow({ h, side }: { h: Habit; /** Sustituye la racha. */ side?: ReactNode }) {
   const { idx, today, openHabit } = useUi();
   const log = useLogging();
   const met = isMet(h, idx, today), binary = isBinary(h.kind), ceiling = h.kind === 'limit' || h.kind === 'reduction';
@@ -55,10 +55,21 @@ export function HabitRow({ h, side }: { h: Habit; /** Sustituye la semana y la r
         {met ? <Check size={17} strokeWidth={3} /> : !binary && <Plus size={15} strokeWidth={2.6} />}
       </button>
       <button className="name" onClick={() => openHabit(h.id)} aria-label={`${h.name}, ${detail}. Ver detalle`}><b>{h.name}</b><small>{detail}</small></button>
-      {side ?? <><WeekDots h={h} idx={idx} today={today} />
-      <span className="streak" title="Racha">{s.current > 0 ? `${s.current}${{ días: 'd', semanas: 's', meses: 'm' }[s.unit]}` : ''}</span></>}
+      {side ?? <span className="streak" title="Racha">{s.current > 0 ? `${s.current}${{ días: 'd', semanas: 's', meses: 'm' }[s.unit]}` : ''}</span>}
     </li>
   );
+}
+
+/** Los pendientes a la vista; lo ya hecho queda guardado hasta que se abra. */
+export function DayList({ due }: { due: Habit[] }) {
+  const { idx, today } = useUi();
+  const wait = due.filter((h) => !isMet(h, idx, today)), done = due.filter((h) => isMet(h, idx, today));
+  return <>{wait.length > 0 ? <ul className="rows">{wait.map((h) => <HabitRow key={h.id} h={h} />)}</ul> : <p className="muted">{due.length ? 'Completaste todo lo de hoy.' : 'Hoy es día de descanso.'}</p>}
+    {done.length > 0 && <Fold label="Completados" count={done.length}><ul className="rows">{done.map((h) => <HabitRow key={h.id} h={h} />)}</ul></Fold>}</>;
+}
+export function Fold({ label, count, children }: { label: string; count?: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <div className="fold"><button aria-expanded={open} onClick={() => setOpen(!open)}><span>{label}</span>{count !== undefined && <span className="mono">{count}</span>}<ChevronDown size={18} aria-hidden /></button>{open && children}</div>;
 }
 
 const starters = [
@@ -207,6 +218,7 @@ export function QuickLog() {
   const { state, store, today, toast } = useUi();
   const [text, setText] = useState('');
   const [items, setItems] = useState<QuickItem[] | null>(null);
+  const [open, setOpen] = useState(false);
   const good = items?.filter((i) => i.type !== 'unknown') ?? [];
   const sort = () => setItems(parseQuick(text, state.habits, today));
   function save() {
@@ -217,19 +229,19 @@ export function QuickLog() {
       else if (i.type === 'mood') store.setCheckin(i.day, { mood: i.mood });
     }
     const n = good.length;
-    setItems(null); setText('');
+    setItems(null); setText(''); setOpen(false);
     toast(`${n} ${n === 1 ? 'registro guardado' : 'registros guardados'}`, () => store.replace(before));
   }
   const examples = ['leí 20 páginas', 'dormí 7 horas y media', 'tomé 2 vasos de agua'];
   return (
-    <Panel title="Cuéntame tu día" icon={Sparkles} className="quick" meta="una idea por línea">
+    <Panel title="Cuéntame tu día" icon={Sparkles} className="quick" meta={open ? 'una idea por línea' : undefined}>
       {items ? <>
         <ul className="found">{items.map((i, n) => { const [a, b] = describe(i, today); return <li key={n} data-bad={i.type === 'unknown'}><b>{a}</b><span className="mono">{b}</span><button className="icon-btn" aria-label={`Quitar ${a}`} onClick={() => { const l = items.filter((_, x) => x !== n); setItems(l.length ? l : null); }}><X size={16} /></button></li>; })}</ul>
         <div className="row"><button className="btn accent" disabled={!good.length} onClick={save}>Guardar {good.length || ''}</button><button className="btn" onClick={() => setItems(null)}>Corregir</button></div>
       </> : <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) sort(); }}>
-        <textarea id="quick" rows={3} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) sort(); }} placeholder={'leí 20 páginas\ntomé dos vasos de agua\nmedité 10 minutos'} aria-label="Cuéntame tu día" />
-        <div className="quick-foot"><div className="chips">{examples.map((x) => <button type="button" key={x} className="eg" onClick={() => setText((t) => (t.trim() ? `${t.trimEnd()}\n${x}` : x))}>{x}</button>)}</div>
-          <button className="btn accent pillish" disabled={!text.trim()}>Ordenar<ArrowRight size={16} /></button></div>
+        <textarea id="quick" data-open={open} rows={open ? 3 : 1} value={text} onFocus={() => setOpen(true)} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) sort(); }} placeholder={open ? 'leí 20 páginas\ntomé dos vasos de agua' : 'Escribe lo que hiciste hoy'} aria-label="Cuéntame tu día" />
+        {open && <div className="quick-foot"><div className="chips">{examples.map((x) => <button type="button" key={x} className="eg" onClick={() => setText((t) => (t.trim() ? `${t.trimEnd()}\n${x}` : x))}>{x}</button>)}</div>
+          <button className="btn accent pillish" disabled={!text.trim()}>Ordenar<ArrowRight size={16} /></button></div>}
       </form>}
     </Panel>
   );
@@ -239,7 +251,6 @@ function Hero() {
   const { state, idx, today } = useUi();
   const active = state.habits.filter((h) => !h.archived), due = habitsFor(active, idx, today, today);
   const pct = due.length ? Math.round((due.reduce((a, h) => a + progressOn(h, idx, today), 0) / due.length) * 100) : 0;
-  const year = Number(today.slice(0, 4)), first = `${year}-01-01`, next = `${year + 1}-01-01`, left = diffDays(next, today);
   const hour = new Date().getHours(), hi = hour >= 5 && hour < 12 ? 'Buenos días' : hour >= 12 && hour < 19 ? 'Buenas tardes' : 'Buenas noches';
   const waiting = due.filter((h) => !isMet(h, idx, today));
   return (
@@ -248,8 +259,6 @@ function Hero() {
         <h1 className="date"><span>{formatDay(today, { month: 'short' }).replace('.', '')}</span> {Number(today.slice(8))}</h1></div>
         <PctRing value={pct / 100} size={112}><strong>{pct}<sup>%</sup></strong><small>hoy</small></PctRing></div>
       <p className="hello"><b>{hi}{state.settings.name && `, ${state.settings.name}`}.</b> <span>{!due.length ? 'Agrega un hábito para empezar.' : waiting[0] ? `Sigue: ${waiting[0].name.toLocaleLowerCase('es')}` : 'Completaste todo lo de hoy.'}</span></p>
-      <div className="year"><p className="mono"><span>{left} {left === 1 ? 'día' : 'días'} para {year + 1}</span><span>{formatDay(today, { month: 'long', year: 'numeric' })}</span></p>
-        <span className="bar"><i style={{ width: `${(diffDays(today, first) / diffDays(next, first)) * 100}%` }} /></span></div>
     </section>
   );
 }
@@ -286,7 +295,7 @@ export function Home() {
       case 'goals': return <GoalsCard />;
       case 'routines': return <RoutinesCard />;
       case 'countdown': return <Countdown />;
-      case 'habits': return active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${done}/${due.length} hoy`} className="grow">{due.length ? <ul className="rows">{due.map((h) => <HabitRow key={h.id} h={h} />)}</ul> : <p className="muted">Hoy es día de descanso.</p>}</Panel> : <Starter />;
+      case 'habits': return active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${done}/${due.length} hoy`} className="grow"><DayList due={due} /></Panel> : <Starter />;
       case 'streaks': return <Streaks habits={active} />;
       case 'water': return fed(id, Water);
       case 'move': case 'calm': return fed(id, Move);
@@ -301,12 +310,9 @@ export function Home() {
   if (state.widgets) return <div className="free">{state.widgets.map((w) => { const x = part(w.id); return x && <div key={w.id} data-size={w.size}>{x}</div>; })}{!state.widgets.length && <Panel title="Tu inicio está vacío"><Link tab="inicio" sub="widgets" className="btn accent">Elegir widgets</Link></Panel>}</div>;
   return (
     <div className="home">
-      <div className="lead">{part('hero')}{part('quick')}{part('goals')}</div>
-      <div className="board">
-        <div className="col">{part('habits')}{part('streaks')}</div>
-        <div className="mosaic">{part('water')}{part('sleep')}{part('move')}{part('reading')}{part('checkin')}{part('line')}</div>
-      </div>
-      {part('map')}
+      <div className="col">{part('hero')}{part('habits')}</div>
+      <div className="col">{part('quick')}{part('water')}{part('goals')}</div>
+      <Link tab="inicio" sub="widgets" className="linkish">Agregar más a tu inicio</Link>
     </div>
   );
 }

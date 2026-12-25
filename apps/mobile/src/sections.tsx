@@ -11,7 +11,7 @@ import { DayMark, PctRing, YearMap } from './marks';
 import { CheckIn, ENERGY, MOODS, Move, OneLine, Sleep, streakText, Water } from './panels';
 import { Empty } from './screens';
 import { randomUUID, store } from './storage';
-import { Big, Card, Chip, Mono, Pad, Panel, s, tap, Text, useUi } from './ui';
+import { Bar, Big, Card, Chip, Mono, Pad, Panel, s, tap, Text, useUi } from './ui';
 
 const useGo = () => {
   const router = useRouter();
@@ -171,21 +171,19 @@ export function Stats() {
   const rate = (from: string, to: string) => { const r = shown.map((h) => consistency(h, idx, from, to, today)), due = r.reduce((a, x) => a + x.due, 0), done = r.reduce((a, x) => a + x.done, 0); return { due, done, pct: due ? Math.round((done / due) * 100) : null }; };
   const now = rate(month, end), before = rate(monthStart(last), last), st = one ? streakOf(one, idx, today) : { ...activeDayStreak(active, idx, today), unit: 'días' };
   const days = Array.from({ length: Number(end.slice(8)) }, (_, i) => addDays(month, i));
-  const box = (label: string, big: string, note: string) => <Card style={{ flexGrow: 1, flexBasis: 150, gap: 4 }}><Mono style={{ color: c.label }}>{label}</Mono><Big>{big}</Big><Text dim size={14}>{note}</Text></Card>;
+  const figure = (label: string, big: string) => <View style={{ flex: 1, gap: 2 }}><Mono size={11}>{label}</Mono><Big size={36}>{big}</Big></View>;
   return (
     <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}><Chip label="Todos" on={!one} onPress={() => setPick('')} />{active.map((h) => <Chip key={h.id} label={h.name} on={h === one} onPress={() => setPick(h.id)} />)}</ScrollView>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
-        {box('CONSTANCIA', now.pct === null ? '–' : `${now.pct}%`, now.pct !== null && before.pct !== null ? `${now.pct >= before.pct ? '+' : ''}${now.pct - before.pct} puntos frente al mes anterior` : 'Sin mes anterior para comparar')}
-        {box('RACHA', String(st.current), `${streakText(st.current, st.unit).split(' ')[1]} · mejor: ${st.best}`)}
-        {box('COMPLETADOS', String(now.done), `de ${now.due} programados en el mes`)}</View>
+      {one && <View style={s.row}><Pad label="‹ Todos" name="Volver a todos los hábitos" onPress={() => setPick('')} style={{ paddingHorizontal: 16 }} /><Text bold style={{ flex: 1 }}>{one.name}</Text></View>}
+      <Card><View style={{ flexDirection: 'row', gap: 10 }}>{figure('Constancia', now.pct === null ? '–' : `${now.pct}%`)}{figure(`Racha, ${st.unit}`, String(st.current))}{figure('Completados', String(now.done))}</View>
+        <Text dim size={14}>{now.pct !== null && before.pct !== null ? `${now.pct >= before.pct ? '+' : ''}${now.pct - before.pct} puntos frente al mes anterior. ` : ''}Mejor racha: {streakText(st.best, st.unit)}.</Text></Card>
       <Panel title={formatDay(month, { month: 'long', year: 'numeric' })} icon={ChartNoAxesColumn}>
         <View style={s.row}><Pad label="‹ Anterior" name="Mes anterior" onPress={() => setMonth(monthStart(last))} style={{ flex: 1 }} /><Pad label="Siguiente ›" name="Mes siguiente" disabled={end >= today} onPress={() => setMonth(addDays(end, 1))} style={{ flex: 1 }} /></View>
         {one ? <View><View style={{ flexDirection: 'row' }}>{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <Mono key={i} style={{ width: `${100 / 7}%`, textAlign: 'center' }}>{d}</Mono>)}</View><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{Array.from({ length: weekday(month) }, (_, i) => <View key={i} style={{ width: `${100 / 7}%` }} />)}
           {days.map((d) => { const z = statusOn(one, idx, d, today); return <View key={d} accessible accessibilityLabel={`${formatDay(d)}: ${statusNames[z]}`} style={{ width: `${100 / 7}%`, height: 52, alignItems: 'center', justifyContent: 'center', gap: 3 }}><Mono size={11}>{Number(d.slice(8))}</Mono><DayMark status={z} color={c.glow} /></View>; })}</View></View>
           : active.map((h) => { const r = consistency(h, idx, month, end, today); return <Pressable key={h.id} accessibilityRole="button" accessibilityLabel={`${h.name}: ${r.pct === null ? 'sin datos' : `${r.pct} por ciento`}. Ver su mes`} onPress={() => setPick(h.id)} style={{ gap: 6, minHeight: 48 }}>
-            <View style={[s.row, { justifyContent: 'space-between' }]}><Text bold size={15}>{h.name}</Text><Mono style={{ color: c.label }}>{r.pct === null ? '–' : `${r.pct}%`}</Mono></View>
-            <View style={{ flexDirection: 'row', gap: 2 }}>{days.map((d) => { const z = statusOn(h, idx, d, today); return <View key={d} style={{ flex: 1, height: 14, borderRadius: 3, backgroundColor: z === 'completed' ? c.glow : z === 'partial' ? `${c.glow}80` : c.track, opacity: d > today || z === 'rest' || z === 'paused' ? 0.4 : 1 }} />; })}</View></Pressable>; })}
+            <View style={[s.row, { justifyContent: 'space-between' }]}><Text bold size={15}>{h.name}</Text><Mono>{r.pct === null ? '–' : `${r.pct}%`}</Mono></View>
+            <Bar value={(r.pct ?? 0) / 100} /></Pressable>; })}
       </Panel>
       <Panel title="Mapa de constancia" icon={Pulse} meta="12 meses"><YearMap habits={shown} /></Panel>
     </>

@@ -29,7 +29,7 @@ function Preview() {
   }, []);
   const host = useMemo<Host>(() => ({
     getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, account: null,
-    notice: sample && <p className="banner"><span>Vista previa con datos ficticios. Lo que cambies se guarda solo en este navegador.</span>
+    notice: sample && <p className="banner"><span>Datos de ejemplo</span>
       <button className="btn small" onClick={() => store.replace({ ...emptyState(), settings: store.getState().settings })}>Empezar en blanco</button></p>,
   }), [sample]);
   return <App host={host} route={route} />;

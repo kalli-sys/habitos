@@ -5,7 +5,7 @@ import { canTime, clockText, logTimer, moveItem, routineToday, timeText, undoDay
 import { PctRing } from './charts';
 import { Link, useUi } from './context';
 import { Sheet } from './HabitDialogs';
-import { HabitRow, Panel, Starter } from './panels';
+import { Fold, HabitRow, Panel, Starter } from './panels';
 
 const ordered = (list: Routine[]) => [...list].sort((a, b) => (a.at ?? '99').localeCompare(b.at ?? '99'));
 
@@ -23,7 +23,7 @@ export function Routines() {
           <section key={r.id} className="card routine"><header><PctRing value={(t.pct ?? 0) / 100} size={76}><strong className="small-num">{t.pct === null ? '–' : `${t.pct}%`}</strong></PctRing>
             <div><h3>{r.name}</h3><p className="mono">{[r.at && timeText(r.at), t.due.length ? `${t.done} de ${t.due.length} hoy` : 'hoy descansa'].filter(Boolean).join(' · ')}</p></div>
             <button className="icon-btn" aria-label={`Editar ${r.name}`} onClick={() => setEdit({ r })}><Pencil size={17} /></button></header>
-            <ul className="rows">{t.due.map((h) => { const m = r.items.find((i) => i.habitId === h.id)?.minutes; return <HabitRow key={h.id} h={h} side={m && canTime(h) ? <button className="chip" aria-label={`Iniciar temporizador de ${m} minutos para ${h.name}`} onClick={() => startTimer(h.id, m)}><TimerIcon size={15} />{m} min</button> : undefined} />; })}</ul>
+            {t.due.length > 0 && <Fold label="Ver hábitos"><ul className="rows">{t.due.map((h) => { const m = r.items.find((i) => i.habitId === h.id)?.minutes; return <HabitRow key={h.id} h={h} side={m && canTime(h) ? <button className="chip" aria-label={`Iniciar temporizador de ${m} minutos para ${h.name}`} onClick={() => startTimer(h.id, m)}><TimerIcon size={15} />{m} min</button> : undefined} />; })}</ul></Fold>}
           </section>
         );
       })}</div>

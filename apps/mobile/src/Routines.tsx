@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { ArrowDown, ArrowUp, Pencil, Plus, Repeat2, Timer as TimerIcon, X, type LucideIcon } from 'lucide-react-native';
 import { areaNames, canTime, clockText, DEFAULT_WIDGETS, logTimer, moveItem, routineToday, sizeNames, timeText, undoDay, widgetHabit, WIDGETS, type Routine, type WidgetSize } from '@habitos/core';
 import { PctRing } from './marks';
-import { HabitRow } from './panels';
+import { Fold, HabitRow } from './panels';
 import { Empty } from './screens';
 import { store } from './storage';
 import { Bar, Big, Card, Mono, Pad, Panel, s, success, tap, Text, useUi } from './ui';
@@ -28,7 +28,7 @@ export function Routines() {
         <Card key={r.id}><View style={[s.row, { gap: 14 }]}><PctRing size={72} value={(t.pct ?? 0) / 100}><Big size={22}>{t.pct === null ? '–' : `${t.pct}%`}</Big></PctRing>
           <View style={{ flex: 1, gap: 3 }}><Big size={26}>{r.name.toLocaleUpperCase('es')}</Big><Mono>{[r.at && timeText(r.at), t.due.length ? `${t.done} de ${t.due.length} hoy` : 'hoy descansa'].filter(Boolean).join(' · ')}</Mono></View>
           <IconButton icon={Pencil} label={`Editar ${r.name}`} onPress={() => router.push({ pathname: '/rutina', params: { id: r.id } })} /></View>
-          <View>{t.due.map((h) => { const m = r.items.find((i) => i.habitId === h.id)?.minutes; return <HabitRow key={h.id} h={h} side={m && canTime(h) ? <Pressable accessibilityRole="button" accessibilityLabel={`Iniciar temporizador de ${m} minutos para ${h.name}`} onPress={() => { tap(); startTimer(h.id, m); }} style={[s.row, { minHeight: 44, paddingHorizontal: 13, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised, gap: 6 }]}><TimerIcon size={15} color={c.ink} /><Text size={14}>{m} min</Text></Pressable> : undefined} />; })}</View>
+          {t.due.length > 0 && <Fold label="Ver hábitos">{t.due.map((h) => { const m = r.items.find((i) => i.habitId === h.id)?.minutes; return <HabitRow key={h.id} h={h} side={m && canTime(h) ? <Pressable accessibilityRole="button" accessibilityLabel={`Iniciar temporizador de ${m} minutos para ${h.name}`} onPress={() => { tap(); startTimer(h.id, m); }} style={[s.row, { minHeight: 44, paddingHorizontal: 13, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised, gap: 6 }]}><TimerIcon size={15} color={c.ink} /><Text size={14}>{m} min</Text></Pressable> : undefined} />; })}</Fold>}
         </Card>); })}
       <Pad lit label="Nueva rutina" onPress={create} />
     </>
