@@ -20,22 +20,22 @@ export default function Layout() {
       tabBar={({ state, navigateToTab }) => (
         <View pointerEvents="box-none" style={wide ? undefined : { position: 'absolute', left: 10, right: 10, bottom: inset.bottom + 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
         <View accessibilityRole="tablist" style={wide
-          ? { width: 208, flex: 1, paddingTop: inset.top + 24, paddingLeft: inset.left + 12, paddingRight: 12, gap: 2, backgroundColor: c.bg, borderRightWidth: 1, borderRightColor: c.line }
-          : { flex: 1, maxWidth: 400, flexDirection: 'row', padding: 5, borderRadius: 32, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line }}>
+          ? { width: 208, flex: 1, paddingTop: inset.top + 24, paddingLeft: inset.left + 12, paddingRight: 12, gap: 2, backgroundColor: c.bg, borderRightWidth: 1, borderRightColor: `${c.ink}12` }
+          : { flex: 1, maxWidth: 400, flexDirection: 'row', paddingHorizontal: 6, borderRadius: 30, backgroundColor: c.raised, borderWidth: 1, borderColor: `${c.ink}14` }}>
           {TABS.map((t) => {
             const r = state.routes.find((x) => x.name === route(t.id)), on = state.routes[state.index] === r, I = glyph[t.id];
             return (
               <Pressable key={t.id} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => { tap(); if (r) navigateToTab(r.key); }}
-                style={wide ? { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 46, paddingHorizontal: 12, borderRadius: 12, backgroundColor: on ? c.pill : 'transparent' }
-                  : { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 8, borderRadius: 27, backgroundColor: on ? c.pill : 'transparent' }}>
-                <I size={22} strokeWidth={1.9} color={on ? c.onPill : c.ink2} />
-                <Text size={wide ? 16 : 11} bold style={{ color: on ? c.onPill : c.ink2 }} numberOfLines={1} maxFontSizeMultiplier={wide ? undefined : 1.3}>{t.label}</Text>
+                style={wide ? { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 46, paddingHorizontal: 12, borderRadius: 12, backgroundColor: on ? c.raised : 'transparent' }
+                  : { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, height: 58 }}>
+                <I size={22} strokeWidth={on && !wide ? 2.1 : 1.6} color={on ? c.ink : wide ? c.ink2 : c.ink3} />
+                <Text size={wide ? 16 : 11} bold style={{ color: on ? c.ink : wide ? c.ink2 : c.ink3 }} numberOfLines={1} maxFontSizeMultiplier={wide ? undefined : 1.3}>{t.label}</Text>
               </Pressable>
             );
           })}
-          {wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => router.push('/registrar')} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 48, paddingHorizontal: 12, borderRadius: 24, backgroundColor: c.glow }}><Plus size={22} color={c.onAccent} /><Text bold style={{ color: c.onAccent }}>Registrar</Text></Pressable>}
+          {wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => router.push('/registrar')} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 48, paddingHorizontal: 12, borderRadius: 24, backgroundColor: c.pill }}><Plus size={20} color={c.onPill} /><Text bold style={{ color: c.onPill }}>Registrar</Text></Pressable>}
         </View>
-        {!wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => { tap(); router.push('/registrar'); }} style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: c.glow }}><Plus size={26} strokeWidth={2.4} color={c.onAccent} /></Pressable>}
+        {!wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => { tap(); router.push('/registrar'); }} style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: c.pill }}><Plus size={25} strokeWidth={1.8} color={c.onPill} /></Pressable>}
         </View>
       )}>
       {TABS.map((t) => <Tabs.Screen key={t.id} name={route(t.id)} options={{ title: t.label }} />)}

@@ -9,7 +9,7 @@ import { capital, Fold, MOODS } from './panels';
 import { audioUri, importPhotos, photoUri, saveAudio, takePhoto, type Imported } from './photos';
 import { IconButton } from './Routines';
 import { store } from './storage';
-import { Big, Button, Card, Chip, Field, Group, Small, Pad, Panel, s, success, Text, useUi, Title } from './ui';
+import { Big, Button, Card, Chip, Field, Group, Small, Pad, Panel, s, success, Text, useUi, Title, typeface } from './ui';
 
 // Listas ------------------------------------------------------------------------
 export function Entries() {
@@ -140,7 +140,7 @@ export function Reader({ entry: e }: { entry: Entry }) {
 function Written({ text }: { text: string }) {
   const { c } = useUi();
   return <View style={{ gap: 4 }}>{blocksOf(text.trim()).map((b, i) => {
-    const title = b.type === 'title', body = <RNText accessibilityRole={title ? 'header' : undefined} style={{ flex: 1, color: b.type === 'quote' ? c.ink2 : c.ink, fontSize: title ? 20 : 17, lineHeight: title ? 28 : 27, fontWeight: title ? '700' : '400' }}>{b.spans.map((x, n) => <RNText key={n} style={{ fontWeight: x.bold ? '700' : undefined, fontStyle: x.italic ? 'italic' : undefined }}>{x.text}</RNText>)}</RNText>;
+    const title = b.type === 'title', body = <RNText accessibilityRole={title ? 'header' : undefined} style={typeface({ flex: 1, color: b.type === 'quote' ? c.ink2 : c.ink, fontSize: title ? 21 : 17, lineHeight: title ? 28 : 27, fontWeight: title ? '500' : '400' })}>{b.spans.map((x, n) => <RNText key={n} style={{ ...(x.bold && { fontFamily: typeface({ fontWeight: '600' }).fontFamily }), ...(x.italic && { fontStyle: 'italic' }) }}>{x.text}</RNText>)}</RNText>;
     return b.type === 'item' ? <View key={i} style={{ flexDirection: 'row' }}><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.glow, marginTop: 11, marginHorizontal: 7 }} />{body}</View> : b.type === 'quote' ? <View key={i} style={{ flexDirection: 'row', borderLeftWidth: 3, borderColor: c.glow, paddingLeft: 13, marginVertical: 4 }}>{body}</View> : <View key={i} style={{ flexDirection: 'row' }}>{body}</View>;
   })}</View>;
 }
@@ -199,11 +199,11 @@ export function EntryEditor({ start, isNew }: { start: Entry; isNew: boolean }) 
   return (
     <Page head={<><Pad label={isNew && isBlank(e) ? 'Volver' : 'Listo'} onPress={done} style={{ paddingHorizontal: 18 }} /><View style={{ flex: 1 }} /><Small accessibilityLiveRegion="polite">{status}</Small></>}>
       {error !== '' && <Text accessibilityRole="alert" style={{ color: '#FF6F86' }}>{error}</Text>}
-      <TextInput accessibilityLabel="Título" placeholder="Título" placeholderTextColor={c.ink3} value={e.title} maxLength={120} onChangeText={(title) => set({ title })} style={{ color: c.ink, fontFamily: 'BigShoulders_800ExtraBold', fontSize: 36, minHeight: 48, padding: 0 }} />
+      <TextInput accessibilityLabel="Título" placeholder="Título" placeholderTextColor={c.ink3} value={e.title} maxLength={120} onChangeText={(title) => set({ title })} style={typeface({ color: c.ink, fontWeight: '500', fontSize: 30, letterSpacing: -0.7, minHeight: 48, padding: 0 })} />
       <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>{tools.map(([f, I]) => <IconButton key={f} icon={I} label={formatNames[f]} onPress={() => mark(f)} />)}
         <IconButton icon={ImagePlus} label="Agregar fotos" disabled={busy || full} onPress={() => void add(() => importPhotos(Math.min(12, 40 - e.photos.length)))} /><IconButton icon={Camera} label="Tomar foto" disabled={busy || full} onPress={() => void add(takePhoto)} /><IconButton icon={Mic} label="Grabar nota de voz" disabled={recording || e.audios.length >= 20} onPress={() => setRecording(true)} /></ScrollView>
       {recording && <Recorder onClose={() => setRecording(false)} onClip={(x) => set({ audios: [...now.current.audios, x] })} />}
-      <TextInput ref={body} multiline scrollEnabled={false} autoFocus={isNew} accessibilityLabel="Texto" placeholder="Escribe lo que quieras recordar" placeholderTextColor={c.ink3} value={e.text} maxLength={50000} selection={force} onSelectionChange={(x) => { sel.current = x.nativeEvent.selection; if (force) setForce(undefined); }} onChangeText={(text) => set({ text })} style={{ color: c.ink, fontSize: 17, lineHeight: 26, minHeight: 180, padding: 0, textAlignVertical: 'top' }} />
+      <TextInput ref={body} multiline scrollEnabled={false} autoFocus={isNew} accessibilityLabel="Texto" placeholder="Escribe lo que quieras recordar" placeholderTextColor={c.ink3} value={e.text} maxLength={50000} selection={force} onSelectionChange={(x) => { sel.current = x.nativeEvent.selection; if (force) setForce(undefined); }} onChangeText={(text) => set({ text })} style={typeface({ color: c.ink, fontSize: 17, lineHeight: 26, minHeight: 180, padding: 0, textAlignVertical: 'top' })} />
       {e.photos.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{e.photos.map((p, i) => <View key={p} style={{ width: '31.5%', aspectRatio: 1 }}><Photo id={p} label={`Foto ${i + 1}`} style={{ width: '100%', height: '100%', borderRadius: 14 }} /><View style={{ position: 'absolute', right: 2, bottom: 2, flexDirection: 'row', backgroundColor: '#090B12B8', borderRadius: 22 }}>{i > 0 && <Action icon={ChevronLeft} label={`Mover foto ${i + 1} antes`} onPress={() => { const l = [...now.current.photos]; [l[i - 1], l[i]] = [l[i]!, l[i - 1]!]; set({ photos: l }); }} />}<Action icon={X} label={`Quitar foto ${i + 1}`} onPress={() => { const old = now.current.photos; set({ photos: old.filter((x) => x !== p) }); toast('Foto quitada', () => set({ photos: old })); }} /></View></View>)}</View>}
       {e.audios.map((a) => <Clip key={a.id} {...a} onRemove={() => { const old = now.current.audios; set({ audios: old.filter((x) => x.id !== a.id) }); toast('Audio quitado', () => set({ audios: old })); }} />)}
       <Panel title="Detalles"><Group label="¿Cómo te sentías?">{MOODS.map((m, i) => <Chip key={m} label={m} on={e.mood === i + 1} onPress={() => set({ mood: e.mood === i + 1 ? undefined : i + 1 })} />)}</Group>

@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Trash2, X } from 'lucide-react-native';
 import { addDays, AREA_IDS, areaNames, canTime, formatDay, goalUnitFor, isDayKey, moveItem, type Goal, type MapNode, type Routine } from '@habitos/core';
 import { IconButton } from './Routines';
 import { randomUUID, store } from './storage';
-import { Button, Chip, Field, Group, s, success, Text, useUi } from './ui';
+import { Button, Chip, Field, Group, s, success, Text, useUi, typeface } from './ui';
 
 const num = (t: string) => Number(t.replace(',', '.'));
 
@@ -99,7 +99,7 @@ export function RoutineForm({ routine }: { routine?: Routine }) {
       <Field label="Nombre" value={name} maxLength={60} placeholder="Rutina de mañana" onChangeText={setName} />
       <Field label="Horario de 24 horas (opcional)" value={at} maxLength={5} placeholder="07:30" keyboardType="numbers-and-punctuation" onChangeText={setAt} />
       {items.length > 0 && <Group label="Orden y temporizador en minutos"><View style={{ width: '100%', gap: 10 }}>{items.map((i, n) => { const h = state.habits.find((x) => x.id === i.habitId); return h && <View key={i.habitId} style={{ borderBottomWidth: 1, borderBottomColor: c.line, paddingBottom: 8 }}><Text bold>{n + 1}. {h.name}</Text>
-        <View style={[s.row, { gap: 2 }]}><View style={{ flex: 1 }}>{canTime(h) && <TextInput accessibilityLabel={`Minutos para ${h.name}`} placeholder="Sin tiempo" placeholderTextColor={c.ink3} keyboardType="number-pad" value={i.minutes} onChangeText={(t) => setItems(items.map((x) => (x === i ? { ...x, minutes: t.replace(/\D/g, '').slice(0, 3) } : x)))} style={{ maxWidth: 120, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, color: c.ink, paddingHorizontal: 12, fontSize: 16 }} />}</View>
+        <View style={[s.row, { gap: 2 }]}><View style={{ flex: 1 }}>{canTime(h) && <TextInput accessibilityLabel={`Minutos para ${h.name}`} placeholder="Sin tiempo" placeholderTextColor={c.ink3} keyboardType="number-pad" value={i.minutes} onChangeText={(t) => setItems(items.map((x) => (x === i ? { ...x, minutes: t.replace(/\D/g, '').slice(0, 3) } : x)))} style={{ maxWidth: 120, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, color: c.ink, paddingHorizontal: 12, fontSize: 16, fontFamily: typeface().fontFamily }} />}</View>
           <IconButton icon={ArrowUp} label={`Subir ${h.name}`} disabled={!n} onPress={() => setItems(moveItem(items, n, n - 1))} /><IconButton icon={ArrowDown} label={`Bajar ${h.name}`} disabled={n === items.length - 1} onPress={() => setItems(moveItem(items, n, n + 1))} /><IconButton icon={X} label={`Quitar ${h.name}`} onPress={() => setItems(items.filter((x) => x !== i))} /></View></View>; })}</View></Group>}
       {free.length > 0 && <Group label="Agregar hábitos">{free.map((h) => <Chip key={h.id} label={h.name} on={false} onPress={() => setItems([...items, { habitId: h.id, minutes: '' }])} />)}</Group>}
       <Problem text={error} /><Button label={routine ? 'Guardar cambios' : 'Crear rutina'} color={c.glow} onPress={save} />

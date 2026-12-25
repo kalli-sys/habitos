@@ -1,19 +1,30 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, Line, Path, Rect } from 'react-native-svg';
 import { addDays, dayIntensity, statusOn, weekStart, type DayStatus, type Habit } from '@habitos/core';
 import { useUi } from './ui';
 
 /** Anillo de avance con contenido al centro. */
-export function PctRing({ value, size = 108, color, track, children }: { value: number; size?: number; color?: string; track?: string; children?: ReactNode }) {
+export function PctRing({ value, size = 108, width = 4, color, track, children }: { value: number; size?: number; /** Grosor, en centésimas del tamaño. */ width?: number; color?: string; track?: string; children?: ReactNode }) {
   const { c } = useUi();
-  const r = 45, round = 2 * Math.PI * r;
+  const r = 50 - width / 2 - 0.5, round = 2 * Math.PI * r;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} viewBox="0 0 100 100" style={{ position: 'absolute' }}>
-        <Circle cx={50} cy={50} r={r} fill="none" stroke={track ?? c.track} strokeWidth={8} />
-        {value > 0 && <G rotation={-90} origin="50, 50"><Circle cx={50} cy={50} r={r} fill="none" stroke={color ?? c.glow} strokeWidth={8} strokeLinecap="round" strokeDasharray={[Math.min(1, value) * round, round]} /></G>}
+        <Circle cx={50} cy={50} r={r} fill="none" stroke={track ?? c.track} strokeWidth={width} />
+        {value > 0 && <G rotation={-90} origin="50, 50"><Circle cx={50} cy={50} r={r} fill="none" stroke={color ?? c.glow} strokeWidth={width} strokeLinecap="round" strokeDasharray={[Math.min(1, value) * round, round]} /></G>}
       </Svg>
+      {children}
+    </View>
+  );
+}
+
+/** Esfera del día: sesenta marcas, como las de un reloj, que se encienden con el avance. */
+export function Dial({ value, size = 140, children }: { value: number; size?: number; children?: ReactNode }) {
+  const { c } = useUi(), lit = Math.round(Math.min(1, value) * 60);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} viewBox="0 0 100 100" style={{ position: 'absolute' }}>{Array.from({ length: 60 }, (_, i) => { const t = (i / 60) * 2 * Math.PI - Math.PI / 2, a = i % 5 ? 45.5 : 48; return <Line key={i} x1={50 + Math.cos(t) * a} y1={50 + Math.sin(t) * a} x2={50 + Math.cos(t) * 39.5} y2={50 + Math.sin(t) * 39.5} stroke={i < lit ? c.glow : c.track} strokeWidth={1.15} strokeLinecap="round" />; })}</Svg>
       {children}
     </View>
   );

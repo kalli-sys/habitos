@@ -3,7 +3,7 @@ import { Image, Text as RNText, View, type ViewProps } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { background, BOARD, goalProgress, inkPath, inkWidth, NOTE, type Board, type BoardItem } from '@habitos/core';
 import { photoUri } from './photos';
-import { useUi } from './ui';
+import { typeface, useUi } from './ui';
 
 /** Dibujo del tablero a cualquier tamaño. `onSize` informa el alto real de cada texto, en unidades del tablero. */
 export function BoardView({ board, live, selected, onSize, plain, box, children, ...rest }: { board: Board; live?: BoardItem | null; selected?: string | null; onSize?: (id: string, h: number) => void; /** Sin porcentajes ni selección, para guardarlo como imagen. */ plain?: boolean; box?: Ref<ComponentRef<typeof View>>; children?: ReactNode } & ViewProps) {
@@ -23,8 +23,8 @@ export function BoardView({ board, live, selected, onSize, plain, box, children,
             <View accessible={!plain} accessibilityLabel={i.text || (g ? `Foto de ${g.name}` : 'Foto')} onLayout={(e) => onSize?.(i.id, e.nativeEvent.layout.height / k)}
               style={{ transform: [{ rotate: `${i.r}deg` }], ...(photo && { height: i.h * k }), ...(note && { backgroundColor: NOTE.paper, padding: size * NOTE.pad, borderRadius: 14 * k }), ...(selected === i.id && !plain && { outlineWidth: 2, outlineColor: NOTE.paper, outlineStyle: 'solid', outlineOffset: 3 }) }}>
               {photo ? <>{picture(i.real ?? i.photo, { width: '100%', height: '100%', borderRadius: 18 * k })}{i.real && picture(i.photo, { position: 'absolute', left: '5%', bottom: '5%', width: '28%', height: '28%', borderRadius: 10 * k, borderWidth: 5 * k, borderColor: '#fff' })}</>
-                : <RNText allowFontScaling={false} style={note ? { fontSize: size, lineHeight: size * 1.35, color: NOTE.ink, fontWeight: '500' } : { fontSize: size, lineHeight: size * 1.04, color: i.color, fontFamily: 'BigShoulders_800ExtraBold', textAlign: 'center' }}>{note ? i.text : i.text?.toLocaleUpperCase('es')}</RNText>}
-              {tag && <View style={{ position: 'absolute', ...(photo ? { right: 14 * k, top: 14 * k } : { alignSelf: 'center', bottom: -46 * k }), backgroundColor: '#0C0F1C', borderRadius: 40 * k, paddingHorizontal: 16 * k, paddingVertical: 6 * k }}><RNText allowFontScaling={false} style={{ color: NOTE.paper, fontWeight: '600', fontSize: Math.max(7, 28 * k) }}>{tag}</RNText></View>}
+                : <RNText allowFontScaling={false} style={note ? typeface({ fontSize: size, lineHeight: size * 1.35, color: NOTE.ink, fontWeight: '500' }) : { fontSize: size, lineHeight: size * 1.04, color: i.color, fontFamily: 'BigShoulders_800ExtraBold', textAlign: 'center' }}>{note ? i.text : i.text?.toLocaleUpperCase('es')}</RNText>}
+              {tag && <View style={{ position: 'absolute', ...(photo ? { right: 14 * k, top: 14 * k } : { alignSelf: 'center', bottom: -46 * k }), backgroundColor: '#0C110E', borderRadius: 40 * k, paddingHorizontal: 16 * k, paddingVertical: 6 * k }}><RNText allowFontScaling={false} style={typeface({ color: NOTE.paper, fontWeight: '600', fontSize: Math.max(7, 28 * k) })}>{tag}</RNText></View>}
             </View>
           </View>
         );

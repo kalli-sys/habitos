@@ -6,11 +6,11 @@
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#090B12",
+    "backgroundColor": "#0A0D0C",
     "icon": "./assets/icon.png",
     "ios": { "supportsTablet": true, "bundleIdentifier": "app.habitos.mobile" },
-    "android": { "package": "app.habitos.mobile", "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#090B12" } },
+    "android": { "package": "app.habitos.mobile", "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#0A0D0C" } },
     "web": { "bundler": "metro", "output": "single" },
-    "plugins": ["expo-router", "expo-sqlite", ["expo-image-picker", { "photosPermission": "Habitos usa las fotos que elijas para tu diario y tus tableros.", "cameraPermission": "Habitos usa la cámara solo cuando tomas una foto para tu diario.", "microphonePermission": "Habitos usa el micrófono solo cuando grabas una nota de voz." }], ["expo-audio", { "microphonePermission": "Habitos usa el micrófono solo cuando grabas una nota de voz.", "enableBackgroundPlayback": false }], ["expo-splash-screen", { "backgroundColor": "#090B12", "image": "./assets/icon.png", "imageWidth": 160 }]]
+    "plugins": ["expo-router", "expo-sqlite", ["expo-image-picker", { "photosPermission": "Habitos usa las fotos que elijas para tu diario y tus tableros.", "cameraPermission": "Habitos usa la cámara solo cuando tomas una foto para tu diario.", "microphonePermission": "Habitos usa el micrófono solo cuando grabas una nota de voz." }], ["expo-audio", { "microphonePermission": "Habitos usa el micrófono solo cuando grabas una nota de voz.", "enableBackgroundPlayback": false }], ["expo-splash-screen", { "backgroundColor": "#0A0D0C", "image": "./assets/icon.png", "imageWidth": 160 }]]
   }
 }

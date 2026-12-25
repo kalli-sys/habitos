@@ -30,15 +30,15 @@ export function TabScreen({ id }: { id: TabId }) {
   };
   const error = store.saveError();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: inset.top + 16, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 16, gap: 14, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: inset.top + 20, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 18, gap: 18, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
       <View style={[s.row, { alignItems: 'flex-start' }]}>
-        <View style={{ flex: 1, gap: 4 }}><Title size={29}>{home ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</Title>
+        <View style={{ flex: 1, gap: 4 }}><Title size={32}>{home ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</Title>
           <Text dim>{home ? capital(formatDay(today)) : cur.hint}</Text></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/ajustes')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Settings size={21} color={c.ink2} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/ajustes')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Settings size={21} strokeWidth={1.6} color={c.ink2} /></Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, borderRadius: 26, backgroundColor: c.card, maxWidth: wide ? 460 : undefined }} contentContainerStyle={{ flexGrow: 1, padding: 4 }}>
-        {subs.map((x) => <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: x.id === sub }} onPress={() => setSub(x.id)}
-          style={{ flexGrow: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 22, backgroundColor: x.id === sub ? c.raised : 'transparent' }}><Text size={15} style={{ fontWeight: '600', color: x.id === sub ? c.ink : c.ink2 }}>{x.label}</Text></Pressable>)}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -18, borderBottomWidth: 1, borderColor: `${c.ink}14` }} contentContainerStyle={{ paddingHorizontal: 18, gap: 24 }}>
+        {subs.map((x) => { const on = x.id === sub; return <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setSub(x.id)} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text bold style={{ color: on ? c.ink : c.ink3 }}>{x.label}</Text><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1.5, borderRadius: 1, backgroundColor: on ? c.ink : 'transparent' }} /></Pressable>; })}
       </ScrollView>
       {error && <Card><Text accessibilityRole="alert">{error}</Text></Card>}
       {views[`${id}/${sub}`]}
