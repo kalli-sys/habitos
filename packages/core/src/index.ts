@@ -6,6 +6,7 @@ export * from './schema';
 export * from './store';
 export * from './goals';
 export * from './day';
+export * from './ink';
 export * from './quick';
 export * from './routines';
 export * from './widgets';

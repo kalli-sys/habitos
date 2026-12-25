@@ -4,14 +4,14 @@ import type { AppState } from './store';
 import { boardPhotos } from './vision';
 
 export const newEntry = (id: string, day: DayKey, patch: Partial<Entry> = {}): Entry =>
-  ({ id, day, title: '', text: '', photos: [], audios: [], tags: [], favorite: false, versions: [], at: '', updatedAt: '', ...patch });
+  ({ id, day, title: '', text: '', photos: [], audios: [], pages: [], tags: [], favorite: false, versions: [], at: '', updatedAt: '', ...patch });
 /** Una entrada en blanco no se guarda. */
-export const isBlank = (e: Entry) => !e.title.trim() && !e.text.trim() && !e.photos.length && !e.audios.length && !e.place?.trim() && !e.song?.title.trim();
+export const isBlank = (e: Entry) => !e.title.trim() && !e.text.trim() && !e.photos.length && !e.audios.length && !e.pages.length && !e.place?.trim() && !e.song?.title.trim();
 
-/** Fotos y audios en uso. Todo lo demás se puede borrar del dispositivo. */
+/** Fotos, audios y hojas en uso. Todo lo demás se puede borrar del dispositivo. */
 export function usedFiles(s: Pick<AppState, 'boards' | 'entries'>): Set<string> {
   const used = boardPhotos(s.boards);
-  for (const e of s.entries) { e.photos.forEach((p) => used.add(p)); e.audios.forEach((a) => used.add(a.id)); }
+  for (const e of s.entries) { e.photos.forEach((p) => used.add(p)); e.audios.forEach((a) => used.add(a.id)); e.pages.forEach((p) => { if (p.ink) used.add(p.ink); p.old?.forEach((o) => used.add(o.ink)); }); }
   return used;
 }
 

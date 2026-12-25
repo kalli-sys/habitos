@@ -54,6 +54,8 @@ export const entrySchema = z.object({
   id: z.uuid(), day, title: z.string().max(120, 'Usa un título de 120 caracteres o menos'), text: z.string().max(50_000, 'Esta entrada ya es muy larga. Continúa en otra.'),
   /** Identificadores: los archivos se guardan aparte. */
   photos: z.array(file).max(40, 'Cada entrada admite 40 fotos'), audios: z.array(z.object({ id: file, seconds: z.number().min(0).max(36_000) })).max(20, 'Cada entrada admite 20 audios'),
+  /** Hojas manuscritas en orden. Los trazos van en el archivo `ink`; `old` guarda cómo estaba la hoja en sesiones anteriores. */
+  pages: z.array(z.object({ id: z.uuid(), paper: z.enum(['blank', 'lined', 'grid', 'dots']), tone: z.enum(['light', 'dark']), ink: file.optional(), old: z.array(z.object({ at: z.string(), ink: file })).max(5).optional() })).max(60, 'Cada entrada admite 60 hojas').default([]),
   mood: z.number().int().min(1).max(5).optional(), place: z.string().max(120).optional(),
   song: z.object({ title: z.string().max(120), artist: z.string().max(120).optional() }).optional(),
   tags: z.array(z.string().min(1).max(30)).max(12), favorite: z.boolean(),

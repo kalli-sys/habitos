@@ -1,0 +1,197 @@
+import { z } from 'zod';
+import type { Entry } from './schema';
+
+/** Medidas de una hoja. Todo lo escrito usa estas unidades, sin importar la pantalla. */
+export const PAGE = { w: 1000, h: 1414 };
+export const INK_TOOLS = ['pen', 'pencil', 'fountain', 'brush', 'marker'] as const;
+export type InkTool = (typeof INK_TOOLS)[number];
+export const inkToolNames: Record<InkTool, string> = { pen: 'Bolígrafo', pencil: 'Lápiz', fountain: 'Pluma', brush: 'Pincel', marker: 'Resaltador' };
+
+const hex = z.string().regex(/^#[0-9A-F]{6}$/i), num = z.number().min(-20_000).max(20_000);
+/** Los puntos van seguidos, de cuatro en cuatro: x, y, presión (0 a 1) e inclinación (0 vertical, 1 acostado). */
+export const penStrokeSchema = z.object({
+  id: z.string().min(1).max(40), tool: z.enum(INK_TOOLS), color: hex, width: z.number().min(0.5).max(200), alpha: z.number().min(0.05).max(1),
+  pts: z.array(num).min(4).max(80_000).refine((p) => p.length % 4 === 0),
+});
+export const penTextSchema = z.object({ id: z.string().min(1).max(40), x: num, y: num, w: z.number().min(20).max(4000), size: z.number().min(6).max(400), color: hex, text: z.string().min(1).max(2000), lines: z.array(z.string()).max(400) });
+export const sheetSchema = z.object({ v: z.literal(1), strokes: z.array(penStrokeSchema).max(20_000), texts: z.array(penTextSchema).max(200) });
+export type PenStroke = z.infer<typeof penStrokeSchema>;
+export type PenText = z.infer<typeof penTextSchema>;
+export type InkSheet = z.infer<typeof sheetSchema>;
+export type InkPage = Entry['pages'][number];
+
+export const PAPERS = ['blank', 'lined', 'grid', 'dots'] as const;
+export const paperNames: Record<(typeof PAPERS)[number], string> = { blank: 'En blanco', lined: 'Rayado', grid: 'Cuadriculado', dots: 'Punteado' };
+export const paperTones = { light: { name: 'Claro', fill: '#FBF9F2', rule: '#C9D0E6' }, dark: { name: 'Oscuro', fill: '#161A27', rule: '#353C55' } } as const;
+/** Líneas o puntos de la hoja como un solo trazo. Los puntos son líneas de largo cero con punta redonda. */
+export function paperPath(paper: InkPage['paper']): string {
+  const gap = 48, top = 96; let d = '';
+  if (paper === 'lined') for (let y = top + gap; y < PAGE.h - 20; y += gap) d += `M0 ${y}H${PAGE.w}`;
+  if (paper === 'grid') { for (let y = gap; y < PAGE.h; y += gap) d += `M0 ${y}H${PAGE.w}`; for (let x = 20 + gap; x < PAGE.w; x += gap) d += `M${x} 0V${PAGE.h}`; }
+  if (paper === 'dots') for (let y = gap; y < PAGE.h; y += gap) for (let x = 20; x < PAGE.w; x += gap) d += `M${x} ${y}h0`;
+  return d;
+}
+
+export const PEN_COLORS = ['#1B1E2E', '#3D4FD6', '#D43D5E', '#1E8A5F', '#C77A12', '#8A4FD1', '#FBF7E8', '#93A1FF', '#FFE86B', '#FF8FA8', '#7FD8B0'];
+export const penColorNames = ['Tinta', 'Azul', 'Rojo', 'Verde', 'Ocre', 'Morado', 'Crema', 'Lavanda', 'Amarillo', 'Rosa', 'Menta'];
+
+export const emptySheet = (): InkSheet => ({ v: 1, strokes: [], texts: [] });
+export const isBlankSheet = (s: InkSheet) => !s.strokes.length && !s.texts.length;
+/** null si el archivo falta o no se entiende: nunca se confunde con una hoja vacía. */
+export function readSheet(json: string | undefined | null): InkSheet | null {
+  if (!json) return null;
+  try { const r = sheetSchema.safeParse(JSON.parse(json)); return r.success ? r.data : null; } catch { return null; }
+}
+
+// Dibujo -----------------------------------------------------------------------
+const one = (n: number) => Math.round(n * 10) / 10;
+function widthAt(s: PenStroke, i: number, dir: number): number {
+  const p = s.pts[i * 4 + 2]!, t = s.pts[i * 4 + 3]!;
+  switch (s.tool) {
+    case 'pen': return s.width * (0.75 + 0.5 * p);
+    case 'pencil': return s.width * (0.55 + 0.9 * p) * (1 + 2.2 * t);
+    // La punta de la pluma es plana y va a 45 grados: el grosor cambia con la dirección.
+    case 'fountain': return s.width * (0.35 + 0.95 * Math.abs(Math.sin(dir - Math.PI / 4))) * (0.7 + 0.6 * p);
+    case 'brush': return s.width * (0.15 + 1.7 * p);
+    case 'marker': return s.width;
+  }
+}
+/** Contorno del trazo, listo para rellenar. Sirve igual en un lienzo que en SVG. */
+export function strokePath(s: PenStroke): string {
+  const n = s.pts.length / 4, X = (i: number) => s.pts[i * 4]!, Y = (i: number) => s.pts[i * 4 + 1]!;
+  const dot = (x: number, y: number, r: number) => `M${one(x - r)} ${one(y)}a${one(r)} ${one(r)} 0 1 0 ${one(2 * r)} 0a${one(r)} ${one(r)} 0 1 0 ${one(-2 * r)} 0Z`;
+  if (n === 1 || (n === 2 && X(0) === X(1) && Y(0) === Y(1))) return dot(X(0), Y(0), Math.max(0.5, widthAt(s, 0, 0) / 2));
+  const dir: number[] = [];
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = X(b) - X(a), dy = Y(b) - Y(a); dir.push(dx || dy ? Math.atan2(dy, dx) : dir[i - 1] ?? 0); }
+  const raw = dir.map((d, i) => widthAt(s, i, d));
+  // El promedio con los vecinos evita escalones cuando la presión cambia de golpe.
+  const half = raw.map((_, i) => { let sum = 0, k = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) { sum += raw[j]!; k++; } return Math.max(0.4, sum / k / 2); });
+  const L: number[][] = [], R: number[][] = []; let joints = '';
+  for (let i = 0; i < n; i++) {
+    const nx = -Math.sin(dir[i]!) * half[i]!, ny = Math.cos(dir[i]!) * half[i]!;
+    L.push([X(i) + nx, Y(i) + ny]); R.push([X(i) - nx, Y(i) - ny]);
+    if (i > 0 && i < n - 1) { const ax = X(i) - X(i - 1), ay = Y(i) - Y(i - 1), bx = X(i + 1) - X(i), by = Y(i + 1) - Y(i); if (ax * bx + ay * by < 0.7 * Math.hypot(ax, ay) * Math.hypot(bx, by)) joints += dot(X(i), Y(i), half[i]!); }
+  }
+  const side = (P: number[][]) => { let d = ''; for (let i = 1; i < P.length - 1; i++) d += `Q${one(P[i]![0]!)} ${one(P[i]![1]!)} ${one((P[i]![0]! + P[i + 1]![0]!) / 2)} ${one((P[i]![1]! + P[i + 1]![1]!) / 2)}`; const e = P[P.length - 1]!; return `${d}L${one(e[0]!)} ${one(e[1]!)}`; };
+  const cap = (h: number, to: number[]) => `A${one(h)} ${one(h)} 0 0 0 ${one(to[0]!)} ${one(to[1]!)}`;
+  R.reverse();
+  return `M${one(L[0]![0]!)} ${one(L[0]![1]!)}${side(L)}${cap(half[n - 1]!, R[0]!)}${side(R)}${cap(half[0]!, L[0]!)}Z${joints}`;
+}
+/** El resaltador va siempre debajo de lo escrito. */
+export const inkOrder = (strokes: PenStroke[]) => [...strokes.filter((s) => s.tool === 'marker'), ...strokes.filter((s) => s.tool !== 'marker')];
+
+// Selección ----------------------------------------------------------------------
+export interface Box { x: number; y: number; w: number; h: number }
+const boxes = new WeakMap<PenStroke, Box>();
+export function strokeBox(s: PenStroke): Box {
+  let b = boxes.get(s);
+  if (!b) { let x = Infinity, y = Infinity, X = -Infinity, Y = -Infinity; for (let i = 0; i < s.pts.length; i += 4) { x = Math.min(x, s.pts[i]!); X = Math.max(X, s.pts[i]!); y = Math.min(y, s.pts[i + 1]!); Y = Math.max(Y, s.pts[i + 1]!); } const m = s.width / 2; b = { x: x - m, y: y - m, w: X - x + 2 * m, h: Y - y + 2 * m }; boxes.set(s, b); }
+  return b;
+}
+export const LINE = 1.35;
+export const textBox = (t: PenText): Box => ({ x: t.x, y: t.y, w: t.w, h: Math.max(1, t.lines.length) * t.size * LINE });
+export function unionBox(list: Box[]): Box | null {
+  if (!list.length) return null;
+  const x = Math.min(...list.map((b) => b.x)), y = Math.min(...list.map((b) => b.y));
+  return { x, y, w: Math.max(...list.map((b) => b.x + b.w)) - x, h: Math.max(...list.map((b) => b.y + b.h)) - y };
+}
+function toSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+export function touches(s: PenStroke, x: number, y: number, reach: number): boolean {
+  const b = strokeBox(s), r = reach + s.width / 2;
+  if (x < b.x - reach || y < b.y - reach || x > b.x + b.w + reach || y > b.y + b.h + reach) return false;
+  for (let i = 0; i < s.pts.length; i += 4) { const j = Math.min(i + 4, s.pts.length - 4); if (toSegment(x, y, s.pts[i]!, s.pts[i + 1]!, s.pts[j]!, s.pts[j + 1]!) <= r) return true; }
+  return false;
+}
+/** Borra solo lo que toca el borrador. Devuelve los pedazos que quedan, o el mismo trazo si no lo tocó. */
+export function eraseAt(s: PenStroke, x: number, y: number, r: number, uuid: () => string): PenStroke[] {
+  if (!touches(s, x, y, r)) return [s];
+  const pts: number[] = [];
+  // Una recta larga puede tener solo dos puntos: se agregan intermedios para poder cortarla.
+  for (let i = 0; i < s.pts.length; i += 4) {
+    if (i) { const d = Math.hypot(s.pts[i]! - s.pts[i - 4]!, s.pts[i + 1]! - s.pts[i - 3]!), k = Math.floor(d / Math.max(2, r / 3)); for (let j = 1; j < k; j++) for (let q = 0; q < 4; q++) pts.push(s.pts[i - 4 + q]! + ((s.pts[i + q]! - s.pts[i - 4 + q]!) * j) / k); }
+    pts.push(...s.pts.slice(i, i + 4));
+  }
+  const out: PenStroke[] = []; let run: number[] = [];
+  const close = () => { if (run.length >= 8) out.push({ ...s, id: uuid(), pts: run.map((n) => Math.round(n * 100) / 100) }); run = []; };
+  for (let i = 0; i < pts.length; i += 4) if (Math.hypot(pts[i]! - x, pts[i + 1]! - y) <= r + s.width / 2) close(); else run.push(...pts.slice(i, i + 4));
+  close();
+  return out;
+}
+export function inside(x: number, y: number, poly: [number, number][]): boolean {
+  let on = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, ay] = poly[i]!, [bx, by] = poly[j]!; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) on = !on; }
+  return on;
+}
+/** Lo que encierra el lazo. Un toque sin arrastrar elige lo que esté debajo. */
+export function lasso(sheet: InkSheet, poly: [number, number][]): Set<string> {
+  const span = unionBox(poly.map(([x, y]) => ({ x, y, w: 0, h: 0 })));
+  if (!span) return new Set();
+  if (span.w < 14 && span.h < 14) {
+    const [x, y] = poly[0]!, t = [...sheet.texts].reverse().find((q) => { const b = textBox(q); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }), s = t ?? [...inkOrder(sheet.strokes)].reverse().find((q) => touches(q, x, y, 14));
+    return new Set(s ? [s.id] : []);
+  }
+  const got = new Set<string>();
+  for (const s of sheet.strokes) { let k = 0; const n = s.pts.length / 4; for (let i = 0; i < n; i++) if (inside(s.pts[i * 4]!, s.pts[i * 4 + 1]!, poly)) k++; if (k > n / 2) got.add(s.id); }
+  for (const t of sheet.texts) { const b = textBox(t); if (inside(b.x + b.w / 2, b.y + b.h / 2, poly)) got.add(t.id); }
+  return got;
+}
+export const selectionBox = (sheet: InkSheet, ids: Set<string>) => unionBox([...sheet.strokes.filter((s) => ids.has(s.id)).map(strokeBox), ...sheet.texts.filter((t) => ids.has(t.id)).map(textBox)]);
+/** Escala la selección desde (ox, oy) y luego la mueve. */
+export function transform(sheet: InkSheet, ids: Set<string>, m: { dx?: number; dy?: number; k?: number; ox?: number; oy?: number }): InkSheet {
+  const { dx = 0, dy = 0, k = 1, ox = 0, oy = 0 } = m, X = (x: number) => Math.round((ox + (x - ox) * k + dx) * 100) / 100, Y = (y: number) => Math.round((oy + (y - oy) * k + dy) * 100) / 100;
+  return { ...sheet, strokes: sheet.strokes.map((s) => (ids.has(s.id) ? { ...s, width: Math.min(200, Math.max(0.5, s.width * k)), pts: s.pts.map((v, i) => (i % 4 === 0 ? X(v) : i % 4 === 1 ? Y(v) : v)) } : s)),
+    texts: sheet.texts.map((t) => (ids.has(t.id) ? { ...t, x: X(t.x), y: Y(t.y), w: Math.min(4000, Math.max(20, t.w * k)), size: Math.min(400, Math.max(6, t.size * k)) } : t)) };
+}
+
+// Figuras ------------------------------------------------------------------------
+export const SHAPES = ['line', 'arrow', 'rect', 'ellipse', 'triangle'] as const;
+export type Shape = (typeof SHAPES)[number];
+export const shapeNames: Record<Shape, string> = { line: 'Línea recta', arrow: 'Flecha', rect: 'Rectángulo', ellipse: 'Círculo', triangle: 'Triángulo' };
+/** Une los vértices con puntos parejos y refuerza las esquinas para que no se redondeen. */
+function trace(v: [number, number][]): number[] {
+  const out: number[] = [], add = (x: number, y: number) => out.push(Math.round(x * 100) / 100, Math.round(y * 100) / 100, 0.5, 0);
+  for (let i = 1; i < v.length; i++) { const [ax, ay] = v[i - 1]!, [bx, by] = v[i]!, d = Math.hypot(bx - ax, by - ay), e = Math.min(0.2, 1 / Math.max(1, d)); if (i === 1) add(ax, ay); for (const t of [e, 0.25, 0.5, 0.75, 1 - e, 1]) add(ax + (bx - ax) * t, ay + (by - ay) * t); }
+  return out;
+}
+export function shapePoints(shape: Shape, ax: number, ay: number, bx: number, by: number): number[] {
+  if (shape === 'line' || shape === 'arrow') {
+    // Cerca de un ángulo recto o de 45 grados se endereza sola, como con una regla.
+    const d = Math.hypot(bx - ax, by - ay), a = Math.atan2(by - ay, bx - ax), snap = Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
+    if (Math.abs(a - snap) < 0.06) { bx = ax + Math.cos(snap) * d; by = ay + Math.sin(snap) * d; }
+    if (shape === 'line') return trace([[ax, ay], [bx, by]]);
+    const h = Math.min(60, d * 0.35), z = Math.atan2(by - ay, bx - ax), tip = (q: number): [number, number] => [bx - Math.cos(z + q) * h, by - Math.sin(z + q) * h];
+    return trace([[ax, ay], [bx, by], tip(0.5), [bx, by], tip(-0.5)]);
+  }
+  if (shape === 'rect') return trace([[ax, ay], [bx, ay], [bx, by], [ax, by], [ax, ay]]);
+  if (shape === 'triangle') return trace([[(ax + bx) / 2, ay], [bx, by], [ax, by], [(ax + bx) / 2, ay]]);
+  const out: number[] = [], cx = (ax + bx) / 2, cy = (ay + by) / 2, rx = Math.abs(bx - ax) / 2, ry = Math.abs(by - ay) / 2;
+  for (let i = 0; i <= 64; i++) { const t = (i / 64) * 2 * Math.PI; out.push(Math.round((cx + Math.cos(t) * rx) * 100) / 100, Math.round((cy + Math.sin(t) * ry) * 100) / 100, 0.5, 0); }
+  return out;
+}
+function corners(p: [number, number][], eps: number): [number, number][] {
+  if (p.length < 3) return p;
+  let far = 0, at = 0; const [ax, ay] = p[0]!, [bx, by] = p[p.length - 1]!;
+  p.forEach(([x, y], i) => { const d = toSegment(x, y, ax, ay, bx, by); if (d > far) { far = d; at = i; } });
+  return far > eps ? [...corners(p.slice(0, at + 1), eps).slice(0, -1), ...corners(p.slice(at), eps)] : [p[0]!, p[p.length - 1]!];
+}
+/** Figura que más se parece a lo trazado a mano, o null si no se parece a ninguna. */
+export function straighten(pts: number[]): number[] | null {
+  const p: [number, number][] = []; let len = 0;
+  for (let i = 0; i < pts.length; i += 4) { p.push([pts[i]!, pts[i + 1]!]); if (i) len += Math.hypot(pts[i]! - pts[i - 4]!, pts[i + 1]! - pts[i - 3]!); }
+  if (p.length < 3 || len < 60) return null;
+  const a = p[0]!, z = p[p.length - 1]!, chord = Math.hypot(z[0] - a[0], z[1] - a[1]);
+  if (chord > 0.2 * len) return p.every(([x, y]) => toSegment(x, y, ...a, ...z) < Math.max(6, chord * 0.07)) ? shapePoints('line', ...a, ...z) : null;
+  const b = unionBox(p.map(([x, y]) => ({ x, y, w: 0, h: 0 })))!; let area = 0;
+  p.forEach(([x, y], i) => { const [q, r] = p[(i + 1) % p.length]!; area += (x * r - q * y) / 2; });
+  const fill = Math.abs(area) / Math.max(1, b.w * b.h), far = p.reduce((m, q, i) => (Math.hypot(q[0] - a[0], q[1] - a[1]) > Math.hypot(p[m]![0] - a[0], p[m]![1] - a[1]) ? i : m), 0);
+  // Una forma cerrada se parte en dos para hallar sus esquinas; el inicio cuenta solo si de verdad dobla.
+  let c = [...corners(p.slice(0, far + 1), len * 0.035).slice(0, -1), ...corners([...p.slice(far), a], len * 0.035).slice(0, -1)];
+  c = c.filter((q, i) => toSegment(...q, ...c[(i + c.length - 1) % c.length]!, ...c[(i + 1) % c.length]!) > len * 0.03);
+  if (c.length === 3 && fill < 0.7) return trace([...c, c[0]!]);
+  if (c.length === 4 && fill > 0.8) return shapePoints('rect', b.x, b.y, b.x + b.w, b.y + b.h);
+  if (c.length === 4) return fill > 0.66 ? shapePoints('ellipse', b.x, b.y, b.x + b.w, b.y + b.h) : trace([...c, c[0]!]);
+  return fill > 0.62 && fill < 0.9 ? shapePoints('ellipse', b.x, b.y, b.x + b.w, b.y + b.h) : null;
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
-  dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
+  strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
 const today = '2026-12-24'; // jueves
@@ -280,4 +280,39 @@ describe('día y ritmo', () => {
     expect(stepText(habit({ kind: 'quantity', unit: 'páginas', step: 5 }))).toBe('+5');
   });
   it('no muestra secciones que aún no funcionan', () => TABS.forEach((t) => { expect(openSubs(t).length).toBeGreaterThan(0); expect(openSubs(t).every((s) => !s.phase)).toBe(true); }));
+});
+
+describe('escritura a mano', () => {
+  const line = (id: string, pts: [number, number][]): PenStroke => ({ id, tool: 'pen', color: '#1B1E2E', width: 4, alpha: 1, pts: pts.flatMap(([x, y]) => [x, y, 0.5, 0]) });
+  let k = 0; const next = () => `n${++k}`;
+  it('dibuja puntos y trazos sin valores inválidos', () => {
+    for (const p of [[[5, 5]], [[5, 5], [5, 5]], [[0, 0], [50, 0], [0, 0], [50, 50]]] as [number, number][][]) expect(strokePath(line('a', p))).not.toMatch(/NaN|Infinity/);
+  });
+  it('el borrador corta una recta de dos puntos y deja intacto lo que no toca', () => {
+    const s = line('a', [[0, 100], [400, 100]]), cut = eraseAt(s, 200, 100, 20, next);
+    expect(cut).toHaveLength(2); expect(Math.max(...cut[0]!.pts.filter((_, i) => i % 4 === 0))).toBeLessThan(180);
+    expect(eraseAt(s, 200, 300, 20, next)[0]).toBe(s);
+    expect(eraseAt(line('b', [[10, 10], [12, 12]]), 11, 11, 20, next)).toHaveLength(0);
+  });
+  it('el lazo elige por mayoría, y un toque elige lo de abajo', () => {
+    const sheet = { v: 1 as const, strokes: [line('a', [[10, 10], [20, 20], [30, 30]]), line('b', [[300, 300], [320, 300]])], texts: [] };
+    expect([...lasso(sheet, [[0, 0], [100, 0], [100, 100], [0, 100]])]).toEqual(['a']);
+    expect([...lasso(sheet, [[310, 302]])]).toEqual(['b']);
+    const moved = transform(sheet, new Set(['a']), { k: 2, ox: 10, oy: 10, dx: 5 });
+    expect(moved.strokes[0]!.pts.slice(8, 10)).toEqual([55, 50]); expect(moved.strokes[0]!.width).toBe(8); expect(moved.strokes[1]).toBe(sheet.strokes[1]);
+  });
+  it('endereza líneas, círculos, rectángulos y triángulos, y respeta lo demás', () => {
+    const wob = (i: number) => Math.sin(i * 1.7) * 3, path = (v: [number, number][]) => v.slice(1).flatMap((b, j) => Array.from({ length: 20 }, (_, i) => [v[j]![0] + ((b[0] - v[j]![0]) * i) / 20 + wob(i), v[j]![1] + ((b[1] - v[j]![1]) * i) / 20 + wob(i + 3), 0.5, 0])).flat();
+    const same = (a: number[] | null, b: number[]) => { expect(a).not.toBeNull(); expect(a!.length).toBe(b.length); };
+    same(straighten(path([[0, 0], [300, 20]])), shapePoints('line', 0, 0, 300, 20));
+    same(straighten(path([[0, 0], [300, 0], [300, 200], [0, 200], [2, 4]])), shapePoints('rect', 0, 0, 300, 200));
+    same(straighten(path([[150, 0], [300, 260], [0, 260], [148, 4]])), shapePoints('triangle', 0, 0, 300, 260));
+    same(straighten(Array.from({ length: 60 }, (_, i) => [200 + Math.cos((i / 60) * 6.28) * 120 + wob(i), 200 + Math.sin((i / 60) * 6.28) * 90 + wob(i), 0.5, 0]).flat()), shapePoints('ellipse', 0, 0, 9, 9));
+    expect(straighten(path([[0, 0], [100, 100], [200, 0], [300, 100]]))).toBeNull();
+  });
+  it('un archivo dañado no pasa por hoja vacía, y las hojas cuentan como contenido y archivos en uso', () => {
+    expect(readSheet('{"v":1}')).toBeNull(); expect(readSheet(undefined)).toBeNull(); expect(readSheet('{"v":1,"strokes":[],"texts":[]}')).not.toBeNull();
+    const e = newEntry(uuid(), today, { pages: [{ id: uuid(), paper: 'lined', tone: 'light', ink: 'i2', old: [{ at: '', ink: 'i1' }] }] });
+    expect(isBlank(e)).toBe(false); expect([...usedFiles({ boards: [], entries: [e] })]).toEqual(['i2', 'i1']);
+  });
 });
