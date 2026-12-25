@@ -21,7 +21,7 @@ export interface TextBlock { type: 'text' | 'title' | 'item' | 'quote'; spans: S
 const prefix = { title: '# ', item: '- ', quote: '> ' } as const;
 const marks = { bold: '**', italic: '_' } as const;
 export type Format = keyof typeof prefix | keyof typeof marks;
-export const formatNames: Record<Format, string> = { bold: 'Negrita', italic: 'Cursiva', title: 'Título', item: 'Lista', quote: 'Cita' };
+export const formatNames: Record<Format, string> = { bold: 'Negrita', italic: 'Cursiva', title: 'Subtítulo', item: 'Lista', quote: 'Cita' };
 
 function spansOf(text: string, on: Omit<Span, 'text'> = {}): Span[] {
   const m = /\*\*(.+?)\*\*|(?<![\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/u.exec(text);

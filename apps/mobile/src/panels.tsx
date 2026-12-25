@@ -10,6 +10,7 @@ import { Glass, PctRing, YearMap } from './marks';
 import { RoutinesCard } from './Routines';
 import { Empty, WIDE } from './screens';
 import { store } from './storage';
+import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
 import { Bar, Big, Card, Mono, Pad, Panel, s, success, tap, Text, useUi } from './ui';
 
@@ -209,11 +210,11 @@ function Streaks({ habits }: { habits: Habit[] }) {
   );
 }
 
-export function OneLine({ past: shown = true }: { past?: boolean }) {
+export function OneLine() {
   const { state, today, c } = useUi();
-  const text = state.lines.find((l) => l.day === today)?.text ?? '', past = !shown ? [] : state.lines.filter((l) => l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
+  const text = state.entries.find((l) => l.line && l.day === today)?.text ?? '', past = state.entries.filter((l) => l.line && l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
   return <Panel title="Una línea al día" icon={PenLine} meta={text ? 'guardada' : undefined}><Area value={text} onChange={(t) => store.setLine(today, t)} label="¿Qué vale la pena recordar de hoy?" placeholder="¿Qué vale la pena recordar de hoy?" />
-    {past.map((l) => <Text key={l.day} dim size={15}><Mono style={{ color: c.label }}>{formatDay(l.day, { weekday: 'short', day: 'numeric' })}</Mono> {l.text}</Text>)}</Panel>;
+    {past.map((l) => <Text key={l.id} dim size={15}><Mono style={{ color: c.label }}>{formatDay(l.day, { weekday: 'short', day: 'numeric' })}</Mono> {l.text}</Text>)}</Panel>;
 }
 
 const ranked = ({ state, idx, today }: ReturnType<typeof useUi>) => state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) }));
@@ -249,6 +250,7 @@ export function Home() {
       case 'sleep': return <Sleep />;
       case 'checkin': return <CheckIn />;
       case 'line': return <OneLine />;
+      case 'journal': return <JournalCard />;
       case 'map': return active.length ? <Panel title="Mapa de constancia" icon={Activity} meta="12 meses"><YearMap habits={active} /></Panel> : null;
       default: return null;
     }

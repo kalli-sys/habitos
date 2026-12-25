@@ -253,4 +253,8 @@ describe('metas, rueda y mapa', () => {
     expect([...usedFiles({ boards: [], entries: [a, b] })]).toEqual(['p', 'a']);
     let e = a; for (let i = 0; i < 12; i++) e = withVersion(e, { title: '', text: String(i), updatedAt: '' }); expect(e.versions).toHaveLength(10); expect(e.versions[0]!.text).toBe('11');
   });
+  it('la línea del día es una sola entrada y vacía se quita', () => {
+    const s = mem(); s.setLine(today, 'a'); s.setLine(today, 'ab'); expect(s.getState().entries).toMatchObject([{ text: 'ab', line: true }]);
+    s.setLine(today, ''); expect(s.getState().entries).toHaveLength(0);
+  });
 });

@@ -8,7 +8,7 @@ import {
   type Goal, type MapNode,
 } from '@habitos/core';
 import { DayMark, PctRing, YearMap } from './marks';
-import { CheckIn, ENERGY, MOODS, Move, OneLine, Sleep, streakText, Water } from './panels';
+import { CheckIn, ENERGY, MOODS, Move, Sleep, streakText, Water } from './panels';
 import { Empty } from './screens';
 import { randomUUID, store } from './storage';
 import { Bar, Big, Card, Chip, Mono, Pad, Panel, s, tap, Text, useUi } from './ui';
@@ -153,13 +153,6 @@ export function Emotions() {
         <Text><Text bold>{formatDay(pick)}. </Text>{sel?.mood ? `Ánimo: ${MOODS[sel.mood - 1]!.toLowerCase()}` : 'Sin registro de ánimo'}{sel?.energy ? ` · Energía: ${ENERGY[sel.energy - 1]!.toLowerCase()}` : ''}</Text>
       </Panel></>
   );
-}
-
-export function Entries() {
-  const { state } = useUi();
-  const list = [...state.lines].sort((a, b) => (a.day < b.day ? 1 : -1));
-  return <><OneLine past={false} /><Panel title="Tus líneas" icon={NotebookPen} meta={String(list.length)}>{list.map((l) => <View key={l.day} style={[s.row, { gap: 14, alignItems: 'flex-start' }]}><View style={{ width: 42, alignItems: 'center' }}><Big size={28}>{Number(l.day.slice(8))}</Big><Mono size={11}>{formatDay(l.day, { month: 'short' }).replace('.', '')}</Mono></View><Text style={{ flex: 1 }}>{l.text}</Text></View>)}
-    {!list.length && <Text dim>Escribe la primera arriba. Se guarda sola.</Text>}<Text dim size={14}>Por ahora el diario guarda una nota de texto por día. Fotografías, audio, lugares y Apple Pencil llegan en las fases 10 a 13.</Text></Panel></>;
 }
 
 export function Stats() {

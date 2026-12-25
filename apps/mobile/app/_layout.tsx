@@ -5,7 +5,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { boardPhotos } from '@habitos/core';
+import { usedFiles } from '@habitos/core';
 import { useEffect } from 'react';
 import { cleanPhotos } from '../src/photos';
 import { store } from '../src/storage';
@@ -14,8 +14,8 @@ import { Text, UiProvider, useUi } from '../src/ui';
 
 export default function Layout() {
   const [ready, failed] = useFonts({ BigShoulders_800ExtraBold, JetBrainsMono_500Medium });
-  // Si algo no se pudo leer, no se borra ninguna foto: podría pertenecer a lo que falta.
-  useEffect(() => { try { if (!store.saveError()) cleanPhotos(boardPhotos(store.getState().boards)); } catch { /* se intenta de nuevo en el próximo inicio */ } }, []);
+  // Si algo no se pudo leer, no se borra ningún archivo: podría pertenecer a lo que falta.
+  useEffect(() => { try { if (!store.saveError()) cleanPhotos(usedFiles(store.getState())); } catch { /* se intenta de nuevo en el próximo inicio */ } }, []);
   // Si una fuente no carga, la app abre igual con la del sistema.
   if (!ready && !failed) return null;
   return <SafeAreaProvider><UiProvider><Screens /></UiProvider></SafeAreaProvider>;
@@ -34,6 +34,8 @@ function Screens() {
         <Stack.Screen name="habito/[id]" options={{ ...modal, title: '' }} />
         <Stack.Screen name="habito/editar" options={{ ...modal, title: 'Editar hábito' }} />
         <Stack.Screen name="meta" options={{ ...modal, title: 'Meta' }} />
+        <Stack.Screen name="entrada" />
+        <Stack.Screen name="escribir" />
         <Stack.Screen name="tablero" options={{ gestureEnabled: false }} />
         <Stack.Screen name="tablero-nuevo" options={{ ...modal, title: 'Tablero' }} />
         <Stack.Screen name="elemento" options={{ ...modal, title: 'Elemento' }} />
