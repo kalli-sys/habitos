@@ -26,6 +26,9 @@ function Screens() {
         <Stack.Screen name="nuevo" options={{ ...modal, title: 'Nuevo hábito' }} />
         <Stack.Screen name="habito/[id]" options={{ ...modal, title: '' }} />
         <Stack.Screen name="habito/editar" options={{ ...modal, title: 'Editar hábito' }} />
+        <Stack.Screen name="meta" options={{ ...modal, title: 'Meta' }} />
+        <Stack.Screen name="idea" options={{ ...modal, title: 'Editar idea' }} />
+        <Stack.Screen name="areas" options={{ ...modal, title: 'Áreas de tu rueda' }} />
         <Stack.Screen name="ajustes" options={{ ...modal, title: 'Ajustes' }} />
       </Stack>
       {message && <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: inset.bottom + 96, alignItems: 'center' }}>

@@ -1,0 +1,80 @@
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Trash2 } from 'lucide-react-native';
+import { addDays, AREA_IDS, areaNames, formatDay, goalUnitFor, isDayKey, type Goal, type MapNode } from '@habitos/core';
+import { randomUUID, store } from './storage';
+import { Button, Chip, Field, Group, s, success, Text, useUi } from './ui';
+
+const num = (t: string) => Number(t.replace(',', '.'));
+
+function Form({ children }: { children: ReactNode }) {
+  const { c } = useUi();
+  return <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>;
+}
+function Problem({ text }: { text: string }) {
+  const { area } = useUi();
+  return text ? <Text accessibilityRole="alert" style={{ color: area('health') }}>{text}</Text> : null;
+}
+/** Eliminar pide confirmar aquí mismo y después se puede deshacer. */
+function Remove({ ask, label, onRemove }: { ask: string; label: string; onRemove: () => void }) {
+  const [sure, setSure] = useState(false);
+  return sure ? <View style={{ gap: 10 }}><Text>{ask}</Text><Button danger label="Sí, eliminar" onPress={onRemove} /><Button label="Cancelar" onPress={() => setSure(false)} /></View> : <Button danger label={label} onPress={() => setSure(true)} />;
+}
+const Bin = ({ label, ...p }: { label: string; onPress: () => void; disabled?: boolean }) => { const { c } = useUi(); return <Pressable accessibilityRole="button" accessibilityLabel={label} {...p} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: p.disabled ? 0.35 : 1 }}><Trash2 size={18} color={c.ink2} /></Pressable>; };
+
+export function GoalForm({ goal, seed }: { goal?: Goal; seed?: string }) {
+  const { state, today, c, area, toast } = useUi();
+  const router = useRouter();
+  const year = Number(today.slice(0, 4)) + (today.slice(5) > '09' ? 1 : 0);
+  const [g, setG] = useState<Goal>(() => goal ?? { id: randomUUID(), name: seed ?? '', area: 'goals', unit: '', target: 10, manual: 0, start: today, due: `${year}-12-31`, steps: [], archived: false, updatedAt: '' });
+  const [target, setTarget] = useState(String(g.target)), [manual, setManual] = useState(String(g.manual)), [due, setDue] = useState(g.due ?? ''), [step, setStep] = useState(''), [error, setError] = useState('');
+  const set = (p: Partial<Goal>) => setG((x) => ({ ...x, ...p }));
+  const habit = state.habits.find((h) => h.id === g.habitId);
+  function save() {
+    if (due && !isDayKey(due)) { setError('Escribe la fecha límite como año-mes-día, por ejemplo 2027-12-31.'); return; }
+    try { store.saveGoal({ ...g, target: num(target), manual: num(manual) || 0, due: due || undefined }); success(); toast(goal ? 'Meta guardada' : 'Meta creada'); router.back(); } catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <Form>
+      <Field label="Nombre" value={g.name} maxLength={120} placeholder="Leer 30 libros" onChangeText={(name) => set({ name })} />
+      <Group label="Avanza con un hábito"><Chip label="No, lo anoto yo" on={!habit} onPress={() => set({ habitId: undefined })} />{state.habits.filter((h) => !h.archived || h.id === g.habitId).map((h) => <Chip key={h.id} label={`${h.name} (${goalUnitFor(h)})`} on={h === habit} onPress={() => set({ habitId: h.id, unit: goalUnitFor(h), area: h.area })} />)}</Group>
+      <View style={s.wrap}><Field label="Objetivo" value={target} onChangeText={setTarget} keyboardType="decimal-pad" /><Field label="Unidad" value={g.unit} editable={!habit} maxLength={20} placeholder="libros" onChangeText={(unit) => set({ unit })} /><Field label={habit ? 'Avance anterior' : 'Llevas'} value={manual} onChangeText={setManual} keyboardType="decimal-pad" /></View>
+      <Group label="Fecha límite">{([['Sin fecha', ''], ['En un mes', addDays(today, 30)], ['En tres meses', addDays(today, 90)], [`Fin de ${year}`, `${year}-12-31`]] as const).map(([l, d]) => <Chip key={l} label={l} on={due === d} onPress={() => setDue(d)} />)}</Group>
+      <Field label={isDayKey(due) ? formatDay(due, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Otra fecha (año-mes-día)'} value={due} onChangeText={setDue} placeholder="2027-12-31" maxLength={10} />
+      <Group label="Etapas"><View style={{ width: '100%', gap: 6 }}>{g.steps.map((x) => <View key={x.id} style={s.row}><Pressable accessibilityRole="checkbox" accessibilityState={{ checked: x.done }} accessibilityLabel={x.name} onPress={() => set({ steps: g.steps.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) })} style={[s.row, { flex: 1, minHeight: 44 }]}><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: x.done ? c.glow : c.ink3, backgroundColor: x.done ? c.glow : 'transparent' }} /><Text dim={x.done} style={{ flex: 1 }}>{x.name}</Text></Pressable><Bin label={`Quitar ${x.name}`} onPress={() => set({ steps: g.steps.filter((y) => y.id !== x.id) })} /></View>)}
+        <Field label="Nueva etapa" value={step} maxLength={120} onChangeText={setStep} /><Button label="Agregar etapa" disabled={!step.trim()} onPress={() => { set({ steps: [...g.steps, { id: randomUUID(), name: step.trim(), done: false }] }); setStep(''); }} /></View></Group>
+      <Group label="Categoría">{AREA_IDS.map((a) => <Chip key={a} dot color={area(a)} label={areaNames[a]} on={a === g.area} onPress={() => set({ area: a })}><View style={[s.row]}><Text size={15}>{areaNames[a]}</Text></View></Chip>)}</Group>
+      <Problem text={error} /><Button label={goal ? 'Guardar cambios' : 'Crear meta'} color={c.glow} onPress={save} />
+      {goal && <Remove label="Eliminar meta" ask="¿Eliminar esta meta?" onRemove={() => { const before = store.getState(); store.removeGoal(goal.id); toast('Meta eliminada', () => store.replace(before)); router.back(); }} />}
+    </Form>
+  );
+}
+
+export function NodeForm({ node }: { node: MapNode }) {
+  const { state, c, toast } = useUi();
+  const router = useRouter();
+  const [label, setLabel] = useState(node.label), [goalId, setGoalId] = useState(node.goalId ?? ''), [error, setError] = useState('');
+  const kids = state.map.filter((n) => n.parent === node.id).length;
+  return (
+    <Form>
+      <Field label="Nombre" value={label} onChangeText={setLabel} maxLength={60} selectTextOnFocus />
+      <Group label="Meta vinculada"><Chip label="Ninguna" on={!goalId} onPress={() => setGoalId('')} />{state.goals.map((g) => <Chip key={g.id} label={g.name} on={g.id === goalId} onPress={() => setGoalId(g.id)} />)}</Group>
+      <Problem text={error} /><Button label="Guardar" color={c.glow} onPress={() => { try { store.saveNode({ ...node, label, goalId: goalId || undefined }); router.back(); } catch (e) { setError((e as Error).message); } }} />
+      <Remove label={node.parent ? 'Quitar del mapa' : 'Eliminar el mapa'} ask={kids ? 'También se quitarán todas sus ramas.' : '¿Quitar esta idea?'} onRemove={() => { const before = store.getState(); router.back(); store.removeNode(node.id); toast(`${node.label} quitada del mapa`, () => store.replace(before)); }} />
+    </Form>
+  );
+}
+
+export function AreasForm() {
+  const { state, c, toast } = useUi();
+  const router = useRouter();
+  const [list, setList] = useState(state.areas), [error, setError] = useState('');
+  return (
+    <Form>
+      {list.map((a, i) => <View key={a.id} style={[s.row, { alignItems: 'flex-end' }]}><Field label={`Área ${i + 1}`} value={a.name} maxLength={24} onChangeText={(name) => setList(list.map((x) => (x.id === a.id ? { ...x, name } : x)))} /><Bin label={`Quitar ${a.name}`} disabled={list.length <= 3} onPress={() => setList(list.filter((x) => x.id !== a.id))} /></View>)}
+      {list.length < 12 && <Button label="Agregar área" onPress={() => setList([...list, { id: randomUUID(), name: '' }])} />}
+      <Problem text={error} /><Button label="Guardar áreas" color={c.glow} onPress={() => { try { store.setAreas(list); toast('Áreas guardadas'); router.back(); } catch (e) { setError((e as Error).message); } }} />
+    </Form>
+  );
+}

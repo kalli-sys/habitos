@@ -6,6 +6,7 @@ import { Plus, Settings } from 'lucide-react-native';
 import { habitsFor, isMet, ruleText, scheduleOn, statusOn, TABS, targetText, type Habit, type TabId } from '@habitos/core';
 import { store } from './storage';
 import { HabitRow, Home } from './panels';
+import { Activity, Emotions, Entries, GoalMap, Goals, Health, Stats, Wheel } from './sections';
 import { Big, Button, Card, Mono, Panel, s, Text, useUi } from './ui';
 
 export const WIDE = 720;
@@ -18,10 +19,11 @@ export function TabScreen({ id }: { id: TabId }) {
   const tab = TABS.find((t) => t.id === id)!;
   const [sub, setSub] = useState(tab.subs[0]!.id);
   const cur = tab.subs.find((x) => x.id === sub)!;
-  const views: Record<string, ReactNode> = { 'inicio/resumen': <Home />, 'habitos/hoy': <Today />, 'habitos/todos': <All /> };
+  const views: Record<string, ReactNode> = {
+    'inicio/resumen': <Home />, 'habitos/hoy': <Today />, 'habitos/todos': <All />, 'inicio/actividad': <Activity />, 'habitos/estadisticas': <Stats />,
+    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />,
+  };
   const error = store.saveError();
-  // Funcionan en la web, pero aún no se llevan al móvil.
-  const about = cur.about ?? 'Esta sección ya funciona en la versión web y llegará al móvil en la siguiente entrega.';
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: inset.top + 16, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 16, gap: 14, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
       <View style={[s.row, { justifyContent: 'space-between' }]}>
@@ -37,7 +39,7 @@ export function TabScreen({ id }: { id: TabId }) {
       </ScrollView>
       {error && <Card><Text accessibilityRole="alert">{error}</Text></Card>}
       {views[`${id}/${sub}`] ?? <Card style={{ alignItems: 'center', paddingVertical: 48 }}>
-        <Big size={30} style={{ textAlign: 'center' }}>{cur.label.toLocaleUpperCase('es')}</Big><Text dim style={{ textAlign: 'center' }}>{about}</Text>
+        <Big size={30} style={{ textAlign: 'center' }}>{cur.label.toLocaleUpperCase('es')}</Big><Text dim style={{ textAlign: 'center' }}>{cur.about}</Text>
         {cur.phase && <Text dim size={14}>Se construye en la fase {cur.phase} del plan.</Text>}</Card>}
     </ScrollView>
   );

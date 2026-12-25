@@ -13,8 +13,8 @@ import { Bar, Big, Card, Mono, Pad, Panel, s, success, tap, Text, useUi } from '
 
 const units: Record<string, string> = { días: 'día', semanas: 'semana', meses: 'mes' };
 export const streakText = (n: number, unit: string) => `${n} ${n === 1 ? units[unit] : unit}`;
-const MOODS = ['Muy mal', 'Mal', 'Neutral', 'Bien', 'Excelente'];
-const ENERGY = ['Vacía', 'Baja', 'Estable', 'Alta', 'Plena'];
+export const MOODS = ['Muy mal', 'Mal', 'Neutral', 'Bien', 'Excelente'];
+export const ENERGY = ['Vacía', 'Baja', 'Estable', 'Alta', 'Plena'];
 
 function useLogging() {
   const { idx, today, toast } = useUi();
@@ -44,7 +44,7 @@ export function HabitRow({ h, note }: { h: Habit; note?: string }) {
   const met = isMet(h, idx, today), binary = isBinary(h.kind), ceiling = h.kind === 'limit' || h.kind === 'reduction', st = streakOf(h, idx, today);
   const detail = note ?? (binary ? ruleText(scheduleOn(h, today).rule) : `${formatNumber(valueOn(h, idx, today) ?? 0)}/${formatNumber(targetOn(h, today))} ${h.unit}`);
   return (
-    <View style={[s.row, { minHeight: 58, borderBottomWidth: 1, borderBottomColor: c.line }]}>
+    <View style={[s.row, { minHeight: 58, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: c.line }]}>
       {!note && <Pressable onPress={() => log(h)} accessibilityRole={binary ? 'checkbox' : 'button'} accessibilityState={binary ? { checked: met } : undefined}
         accessibilityLabel={binary ? `${h.name} completado` : ceiling ? `Registrar ${h.name}` : `Sumar ${h.step} ${h.unit} a ${h.name}`} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
         {met ? <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center' }}><Check size={17} strokeWidth={3} color={c.onAccent} /></View>
@@ -116,7 +116,7 @@ function Area({ value, onChange, label, placeholder }: { value: string; onChange
     style={{ minHeight: 78, textAlignVertical: 'top', borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised, color: c.ink, padding: 14, fontSize: 16 }} />;
 }
 
-function Water({ h }: { h: Habit }) {
+export function Water({ h }: { h: Habit }) {
   const { idx, today, c } = useUi();
   const log = useLogging();
   const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today), glasses = h.unit === 'ml' && h.step === 250, n = Math.max(1, Math.round(t / h.step));
@@ -130,7 +130,7 @@ function Water({ h }: { h: Habit }) {
   );
 }
 
-function Sleep() {
+export function Sleep() {
   const { state, today, c } = useUi();
   const by = new Map(state.sleep.map((x) => [x.day, x.hours])), days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const known = days.flatMap((d) => by.get(d) ?? []), avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0, v = by.get(today), max = Math.max(9, ...known);
@@ -146,7 +146,7 @@ function Sleep() {
   );
 }
 
-function Move({ h }: { h: Habit }) {
+export function Move({ h }: { h: Habit }) {
   const { idx, today } = useUi();
   const log = useLogging();
   const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today), a = h.step, b = h.step * 2;
@@ -173,7 +173,7 @@ function Reading({ h }: { h: Habit }) {
   );
 }
 
-function CheckIn() {
+export function CheckIn() {
   const { state, today, c } = useUi();
   const now = state.checkins.find((x) => x.day === today);
   const scale = (k: 'mood' | 'energy', title: string, names: string[]) => (
@@ -197,9 +197,9 @@ function Streaks({ habits }: { habits: Habit[] }) {
   );
 }
 
-function OneLine() {
+export function OneLine({ past: shown = true }: { past?: boolean }) {
   const { state, today, c } = useUi();
-  const text = state.lines.find((l) => l.day === today)?.text ?? '', past = state.lines.filter((l) => l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
+  const text = state.lines.find((l) => l.day === today)?.text ?? '', past = !shown ? [] : state.lines.filter((l) => l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
   return <Panel title="Una línea al día" icon={PenLine} meta={text ? 'guardada' : undefined}><Area value={text} onChange={(t) => store.setLine(today, t)} label="¿Qué vale la pena recordar de hoy?" placeholder="¿Qué vale la pena recordar de hoy?" />
     {past.map((l) => <Text key={l.day} dim size={15}><Mono style={{ color: c.label }}>{formatDay(l.day, { weekday: 'short', day: 'numeric' })}</Mono> {l.text}</Text>)}</Panel>;
 }
