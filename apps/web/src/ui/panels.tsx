@@ -9,6 +9,7 @@ import { PctRing, YearMap } from './charts';
 import { Link, useUi } from './context';
 import { streakText } from './HabitDialogs';
 import { RoutinesCard } from './Routines';
+import { VisionCard } from './Vision';
 
 export function Panel({ title, icon: I, meta, className = '', children, style }: { title: string; icon?: LucideIcon; meta?: ReactNode; className?: string; children: ReactNode; style?: React.CSSProperties }) {
   return (
@@ -294,6 +295,7 @@ export function Home() {
       case 'quick': return <QuickLog />;
       case 'goals': return <GoalsCard />;
       case 'routines': return <RoutinesCard />;
+      case 'vision': return <VisionCard />;
       case 'countdown': return <Countdown />;
       case 'habits': return active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${done}/${due.length} hoy`} className="grow"><DayList due={due} /></Panel> : <Starter />;
       case 'streaks': return <Streaks habits={active} />;

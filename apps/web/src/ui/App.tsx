@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Plus, Settings as Gear } from 'lucide-react';
-import { resolveRoute, TABS, type Goal, type Habit, type Store } from '@habitos/core';
+import { boardPhotos, resolveRoute, TABS, type Goal, type Habit, type Store } from '@habitos/core';
 import { Link, logIndex, UiContext, useStoreState, useToday, type Host, type Ui } from './context';
 import { HabitForm, HabitSheet } from './HabitDialogs';
 import { tabIcons } from './icons';
@@ -12,6 +12,8 @@ import { Activity, All, Planned, Stats, Today } from './screens';
 import { Routines, TimerBar, type Timing } from './Routines';
 import { Settings } from './Settings';
 import { Emotions, Entries, Health } from './Wellness';
+import { cleanPhotos } from './photos';
+import { Vision } from './Vision';
 import { Wheel } from './Wheel';
 import { Widgets } from './Widgets';
 
@@ -40,6 +42,8 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     const el = document.documentElement;
     el.dataset.mode = theme; el.dataset.motion = motion;
   }, [theme, motion]);
+  // Si algo no se pudo leer, no se borra ninguna foto: podría pertenecer a lo que falta.
+  useEffect(() => { if (!store.saveError()) void cleanPhotos(boardPhotos(store.getState().boards)).catch(() => {}); }, [store]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);
   useEffect(() => {
     const sync = (e: StorageEvent) => { if (e.key?.startsWith('habitos.state')) store.reload(); };
@@ -59,7 +63,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const screens: Record<string, React.ReactNode> = {
     'inicio/resumen': <Home />, 'inicio/actividad': <Activity />, 'inicio/widgets': <Widgets />,
     'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
-    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />,
+    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />,
     'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,
     'diario/entradas': <Entries />,
   };

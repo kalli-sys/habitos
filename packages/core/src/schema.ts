@@ -71,6 +71,21 @@ export const routineSchema = z.object({
   items: z.array(z.object({ habitId: z.uuid(), minutes: z.number().int().min(1, 'El temporizador va de 1 a 240 minutos').max(240, 'El temporizador va de 1 a 240 minutos').optional() })).min(1, 'Agrega al menos un hábito').max(40),
   updatedAt: stamp,
 });
+const place = z.number().min(-2000).max(4000);
+export const boardItemSchema = z.object({
+  id: z.uuid(), kind: z.enum(['photo', 'quote', 'note']), x: place, y: place, w: z.number().min(10).max(4000), h: z.number().min(10).max(6000), r: z.number().min(-180).max(180),
+  /** Identificador de la foto; el archivo se guarda aparte. */
+  photo: z.string().max(80).optional(), text: z.string().max(400).optional(), color: z.string().regex(/^#[0-9A-F]{6}$/i).optional(), size: z.number().min(8).max(600).optional(),
+  goalId: z.uuid().optional(), doneOn: day.optional(),
+  /** Foto de cómo ocurrió, cuando la aspiración se cumple. */
+  real: z.string().max(80).optional(),
+});
+/** Cada punto es x, y y presión. */
+export const strokeSchema = z.object({ id: z.uuid(), color: z.string().regex(/^#[0-9A-F]{6}$/i), width: z.number().min(1).max(80), points: z.array(z.tuple([z.number(), z.number(), z.number()])).min(1).max(5000) });
+export const boardSchema = z.object({
+  id: z.uuid(), name: z.string().trim().min(1, 'Escribe un nombre').max(60), year: z.number().int().min(2000, 'Escribe un año válido').max(2200, 'Escribe un año válido'), background: z.string().max(40),
+  items: z.array(boardItemSchema).max(200, 'Este tablero ya tiene 200 elementos'), strokes: z.array(strokeSchema).max(2000), updatedAt: stamp,
+});
 export const widgetSchema = z.object({ id: z.string().max(40), size: z.enum(['s', 'm', 'l']) });
 
 export const DEFAULT_AREAS = [
@@ -92,9 +107,13 @@ export const stateSchema = z.object({
   goals: z.array(goalSchema).default([]),
   map: z.array(mapNodeSchema).default([]),
   routines: z.array(routineSchema).default([]),
+  boards: z.array(boardSchema).default([]),
   /** Distribución elegida del inicio. Sin ella se usa la inicial. */
   widgets: z.array(widgetSchema).optional(),
 });
+export type Board = z.infer<typeof boardSchema>;
+export type BoardItem = z.infer<typeof boardItemSchema>;
+export type InkStroke = z.infer<typeof strokeSchema>;
 export type Routine = z.infer<typeof routineSchema>;
 export type WidgetPlace = z.infer<typeof widgetSchema>;
 export type Goal = z.infer<typeof goalSchema>;

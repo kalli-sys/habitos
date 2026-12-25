@@ -1,7 +1,7 @@
 import type { DayKey } from './dates';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
 import { z } from 'zod';
-import { DEFAULT_AREAS, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, stateSchema, type Checkin, type Goal, type MapNode, type Routine, type Settings, type WidgetPlace } from './schema';
+import { boardSchema, DEFAULT_AREAS, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, stateSchema, type Board, type Checkin, type Goal, type MapNode, type Routine, type Settings, type WidgetPlace } from './schema';
 
 export type AppState = Omit<z.infer<typeof stateSchema>, 'habits' | 'logs'> & { habits: Habit[]; logs: Log[] };
 
@@ -10,7 +10,7 @@ export interface KeyValue { get(key: string): string | null; set(key: string, va
 
 export const emptyState = (): AppState => ({
   version: 1, settings: { name: '', theme: 'dark', motion: 'system' }, habits: [], logs: [],
-  sleep: [], checkins: [], lines: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [],
+  sleep: [], checkins: [], lines: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [],
 });
 
 const KEY = 'habitos.state';
@@ -37,6 +37,8 @@ export interface Store {
   saveNode(n: MapNode): void;
   /** Quita una burbuja y todas sus ramas. */
   removeNode(id: string): void;
+  saveBoard(b: Board): void;
+  removeBoard(id: string): void;
   saveRoutine(r: Routine): void;
   /** Quita la rutina; sus hábitos y registros se conservan. */
   removeRoutine(id: string): void;
@@ -123,7 +125,7 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
       commit({ ...state, goals: put(state.goals, next, (x) => x.id === g.id) });
     },
     removeGoal(id) {
-      commit({ ...state, goals: state.goals.filter((g) => g.id !== id), map: state.map.map((n) => (n.goalId === id ? { ...n, goalId: undefined, updatedAt: stamp() } : n)) });
+      commit({ ...state, goals: state.goals.filter((g) => g.id !== id), boards: state.boards.map((b) => (b.items.some((i) => i.goalId === id) ? { ...b, items: b.items.map((i) => (i.goalId === id ? { ...i, goalId: undefined } : i)), updatedAt: stamp() } : b)), map: state.map.map((n) => (n.goalId === id ? { ...n, goalId: undefined, updatedAt: stamp() } : n)) });
     },
     saveNode(n) {
       const next = { ...n, label: n.label.trim(), updatedAt: stamp() };
@@ -135,6 +137,12 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
       for (let size = 0; size !== gone.size;) { size = gone.size; for (const n of state.map) if (n.parent && gone.has(n.parent)) gone.add(n.id); }
       commit({ ...state, map: state.map.filter((n) => !gone.has(n.id)) });
     },
+    saveBoard(b) {
+      const next = { ...b, name: b.name.trim(), updatedAt: stamp() };
+      check(boardSchema, next);
+      commit({ ...state, boards: put(state.boards, next, (x) => x.id === b.id) });
+    },
+    removeBoard: (id) => commit({ ...state, boards: state.boards.filter((b) => b.id !== id) }),
     saveRoutine(r) {
       const next = { ...r, name: r.name.trim(), updatedAt: stamp() };
       check(routineSchema, next);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
-  goalProgress, parseQuick, latestWheel, routineToday, moveItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
+  goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
 const today = '2026-12-24'; // jueves
@@ -198,5 +198,21 @@ describe('metas, rueda y mapa', () => {
   it('el inicio se reordena y se restablece', () => {
     const s = mem(); s.setWidgets(moveItem(DEFAULT_WIDGETS, 0, 2)); expect(s.getState().widgets![2]!.id).toBe('hero');
     s.setWidgets(undefined); expect(s.getState().widgets).toBeUndefined(); expect(moveItem([1, 2], 0, 5)).toEqual([1, 2]);
+  });
+  const item = (p: Partial<BoardItem> = {}): BoardItem => ({ id: uuid(), kind: 'photo', x: 500, y: 500, w: 400, h: 300, r: 0, ...p });
+  const board = (p: Partial<Board> = {}): Board => ({ id: uuid(), name: 'Mi visión', year: 2027, background: 'noche', items: [], strokes: [], updatedAt: '', ...p });
+  it('los elementos del tablero se mueven, giran y escalan dentro de límites', () => {
+    expect(moveTo(item(), -80, 9000)).toMatchObject({ x: 0, y: 1250 });
+    expect(turn(item(), 2, 3)).toMatchObject({ w: 800, h: 600, r: 0 }); expect(turn(item({ r: 170 }), 1, 30).r).toBe(-160);
+    expect(turn(item(), 0.01, 0).w).toBe(90);
+  });
+  it('el trazo conserva sus puntos y el borrador lo encuentra entre ellos', () => {
+    const s = { id: uuid(), color: '#FFFFFF', width: 6, points: [[0, 0, 0.5], [400, 0, 0.5]] as [number, number, number][] };
+    expect(strokeNear(s, 200, 10)).toBe(true); expect(strokeNear(s, 200, 90)).toBe(false); expect(inkPath(s)).toBe('M0 0L400 0');
+  });
+  it('eliminar una meta conserva la foto del tablero y quita solo el vínculo', () => {
+    const s = mem(), g = goal({}); s.saveGoal(g); const b = board({ items: [item({ goalId: g.id, photo: 'p1', real: 'p2' })] }); s.saveBoard(b); s.removeGoal(g.id);
+    expect(s.getState().boards[0]!.items[0]).toMatchObject({ photo: 'p1', goalId: undefined }); expect([...boardPhotos(s.getState().boards)]).toEqual(['p1', 'p2']);
+    expect(() => s.saveBoard(board({ name: ' ' }))).toThrow('nombre');
   });
 });

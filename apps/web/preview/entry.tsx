@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { createStore, dayOf, emptyState, sampleState, type KeyValue } from '@habitos/core';
 import { App } from '../src/ui/App';
 import type { Host } from '../src/ui/context';
+import { putPhoto } from '../src/ui/photos';
+import { sampleBoard, sampleRoutines, scenes } from './sample-board';
 
 const memory = new Map<string, string>();
 const kv: KeyValue = {
@@ -13,7 +15,14 @@ const kv: KeyValue = {
 // La primera vista previa usó otra clave: se conserva lo que la persona haya creado, no el ejemplo antiguo.
 const old = kv.get('habitos.vista');
 if (old && !old.includes('00000000-0000-4000-8000-') && !kv.get('habitos.vista2')) kv.set('habitos.vista2', old);
-const store = createStore(kv, { uuid: () => crypto.randomUUID(), key: 'habitos.vista2', initial: () => sampleState(dayOf(new Date())) });
+const store = createStore(kv, { uuid: () => crypto.randomUUID(), key: 'habitos.vista2', initial: () => ({ ...sampleState(dayOf(new Date())), boards: [sampleBoard] }) });
+// Quien ya tenía el ejemplo recibe también las secciones nuevas, una sola vez y sin tocar lo demás.
+const raw = kv.get('habitos.vista2');
+if (raw && raw.includes('"00000000-0000-4000-8000-000000000001"') && !raw.includes('"boards":')) {
+  const s = store.getState(), has = new Set(s.habits.map((h) => h.id));
+  store.replace({ ...s, boards: [sampleBoard], routines: s.routines.length ? s.routines : sampleRoutines.filter((r) => r.items.every((i) => has.has(i.habitId))) });
+}
+for (const [id, svg] of Object.entries(scenes)) void putPhoto(`data:image/svg+xml,${encodeURIComponent(svg)}`, id).catch(() => {});
 const isSample = () => store.getState().habits.some((h) => h.id.startsWith('00000000-0000-4000'));
 const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;
 const read = (): [string?, string?] => location.hash.slice(1).split('-') as [string?, string?];

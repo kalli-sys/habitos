@@ -27,7 +27,7 @@ export const TABS: Tab[] = [
   { id: 'metas', label: 'Metas', area: 'goals', subs: [
     { id: 'objetivos', label: 'Objetivos' },
     { id: 'mapa', label: 'Mapa de objetivos' },
-    { id: 'vision', label: 'Vision Board', phase: 9, about: 'Tableros con tus fotografías, frases y dibujos, vinculados con tus metas.' },
+    { id: 'vision', label: 'Vision Board' },
   ] },
   { id: 'bienestar', label: 'Bienestar', area: 'wellness', subs: [
     { id: 'salud', label: 'Salud' },

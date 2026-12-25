@@ -14,6 +14,7 @@ export const WIDGETS: WidgetInfo[] = [
   { id: 'routines', name: 'Rutinas', about: 'Porcentaje de cada rutina', size: 's' },
   { id: 'streaks', name: 'Rachas', about: 'Tus cumplimientos seguidos', size: 'm' },
   { id: 'goals', name: 'Metas', about: 'Avance de tus objetivos', size: 's' },
+  { id: 'vision', name: 'Vision Board', about: 'Tu tablero más reciente', size: 's' },
   { id: 'countdown', name: 'Cuenta regresiva', about: 'Días que faltan para tu próxima meta', size: 's' },
   { id: 'water', name: 'Hidratación', about: 'Agua de hoy', size: 's', needs: 'water' },
   { id: 'sleep', name: 'Sueño', about: 'Horas de los últimos siete días', size: 's' },
