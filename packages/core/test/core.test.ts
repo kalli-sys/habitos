@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
-  goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
+  dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
 const today = '2026-12-24'; // jueves
@@ -257,4 +257,27 @@ describe('metas, rueda y mapa', () => {
     const s = mem(); s.setLine(today, 'a'); s.setLine(today, 'ab'); expect(s.getState().entries).toMatchObject([{ text: 'ab', line: true }]);
     s.setLine(today, ''); expect(s.getState().entries).toHaveLength(0);
   });
+});
+
+describe('día y ritmo', () => {
+  it('resume un día con lo parcial incluido', () => {
+    const a = habit(), b = habit({ kind: 'quantity', unit: 'páginas', step: 5, target: 20 });
+    const idx = indexLogs([{ id: uuid(), habitId: a.id, day: today, value: 1, at: '', updatedAt: '' }, { id: uuid(), habitId: b.id, day: today, value: 10, at: '', updatedAt: '' }]);
+    expect(dayProgress([a, b], idx, today, today)).toMatchObject({ done: 1, pct: 75 });
+    expect(dayProgress([], idx, today, today)).toMatchObject({ done: 0, pct: 0 });
+  });
+  it('mide el ritmo solo si hay fecha límite', () => {
+    const g = { ...sampleState(today).goals[0]!, start: '2026-01-01', due: '2027-01-01' };
+    const p = goalProgress(g, [], new Map(), '2026-07-02');
+    expect(goalPace(g, { ...p, pct: 70, done: false }, '2026-07-02')).toBe('ahead');
+    expect(goalPace(g, { ...p, pct: 50, done: false }, '2026-07-02')).toBe('steady');
+    expect(goalPace(g, { ...p, pct: 20, done: false }, '2026-07-02')).toBe('behind');
+    expect(goalPace({ ...g, due: undefined }, { ...p, pct: 20, done: false }, '2026-07-02')).toBeNull();
+  });
+  it('cuenta el agua en vasos', () => {
+    const w = habit({ kind: 'accumulate', unit: 'ml', step: 250 });
+    expect(amountText(w, 1250, 2000)).toBe('5 de 8 vasos'); expect(stepText(w)).toBe('+1');
+    expect(stepText(habit({ kind: 'quantity', unit: 'páginas', step: 5 }))).toBe('+5');
+  });
+  it('no muestra secciones que aún no funcionan', () => TABS.forEach((t) => { expect(openSubs(t).length).toBeGreaterThan(0); expect(openSubs(t).every((s) => !s.phase)).toBe(true); }));
 });

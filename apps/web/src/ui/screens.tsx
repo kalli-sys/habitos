@@ -1,26 +1,26 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Hourglass, Trash2 } from 'lucide-react';
 import {
-  activeDayStreak, addDays, consistency, formatDay, formatNumber, habitsFor, isBinary, isMet, monthEnd, monthStart, ruleText, scheduleOn,
+  activeDayStreak, addDays, consistency, dayProgress, formatDay, formatNumber, isBinary, isMet, monthEnd, monthStart, ruleText, scheduleOn,
   statusNames, statusOn, streakOf, targetText, type Habit, type SubTab,
 } from '@habitos/core';
-import { areaVar, DayMark, StatusKey, YearMap } from './charts';
+import { areaVar, YearMap } from './charts';
 import { useUi } from './context';
 import { streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
-import { DayList, Fold, Panel, Starter } from './panels';
+import { DayList, DayStrip, Fold, Panel, Starter } from './panels';
 
 export function Today() {
   const { state, idx, today } = useUi();
+  const [day, setDay] = useState(today);
   const active = state.habits.filter((h) => !h.archived);
   if (!active.length) return <Starter />;
-  const due = habitsFor(active, idx, today, today);
-  const rest = active.filter((h) => !due.includes(h));
+  const { due, done } = dayProgress(active, idx, day, today), rest = active.filter((h) => !due.includes(h));
   return (
-    <div className="stack narrow">
-      <Panel title="Hábitos de hoy" meta={`${due.filter((h) => isMet(h, idx, today)).length}/${due.length}`}><DayList due={due} />
-        {rest.length > 0 && <Fold label="Hoy no tocan" count={rest.length}><ul className="habits">{rest.map((h) => <Listed key={h.id} h={h} note={{ paused: 'En pausa', rest: 'Descanso o meta del periodo cumplida' }[statusOn(h, idx, today, today) as 'paused' | 'rest'] ?? 'Fuera de sus fechas'} />)}</ul></Fold>}</Panel>
+    <div className="stack narrow"><DayStrip day={day} onPick={setDay} />
+      <Panel title={day === today ? 'Hoy' : <span className="cap">{formatDay(day)}</span>} meta={`${done} de ${due.length}`}><DayList due={due} day={day} />
+        {rest.length > 0 && <Fold label="No tocan este día" count={rest.length}><ul className="habits">{rest.map((h) => <Listed key={h.id} h={h} note={{ paused: 'En pausa', rest: 'Descanso o meta del periodo cumplida' }[statusOn(h, idx, day, today) as 'paused' | 'rest'] ?? 'Fuera de sus fechas'} />)}</ul></Fold>}</Panel>
     </div>
   );
 }
@@ -49,7 +49,7 @@ export function All() {
 }
 
 export function Stats() {
-  const { state, idx, today, openHabit } = useUi();
+  const { state, idx, today } = useUi();
   const active = state.habits.filter((h) => !h.archived);
   const [pick, setPick] = useState('');
   const [month, setMonth] = useState(monthStart(today));
@@ -63,13 +63,6 @@ export function Stats() {
   const pct = (r: { done: number; due: number }) => (r.due ? Math.round((r.done / r.due) * 100) : null);
   const a = pct(now), b = pct(before);
   const st = one ? streakOf(one, idx, today) : { ...activeDayStreak(active, idx, today), unit: 'días' };
-  const table = <>
-        <div className="scroll"><table className="matrix"><thead><tr><th scope="col"><span className="sr">Hábito</span></th>{days.map((d) => <th key={d} scope="col" data-today={d === today}>{Number(d.slice(8))}</th>)}<th scope="col">Total</th></tr></thead>
-          <tbody>{shown.map((h) => { const r = consistency(h, idx, month, end, today); return <tr key={h.id} style={{ color: areaVar(h.area) }}><th scope="row"><button onClick={() => openHabit(h.id)}>{h.name}</button></th>
-            {days.map((d) => { const s = statusOn(h, idx, d, today); return <td key={d} title={`${formatDay(d)}: ${statusNames[s]}`}><DayMark status={s} size={16} /><span className="sr">{statusNames[s]}</span></td>; })}
-            <td className="tot">{r.pct === null ? '–' : `${r.pct}%`}</td></tr>; })}</tbody></table></div>
-        <StatusKey only={['completed', 'partial', 'pending', 'missed', 'rest', 'paused']} />
-      </>;
   return (
     <div className="stack">
       {one && <div className="row"><button className="btn" onClick={() => setPick('')}><ChevronLeft size={17} />Todos</button><b>{one.name}</b></div>}
@@ -81,11 +74,28 @@ export function Stats() {
         <header><h2 className="cap">{formatDay(month, { month: 'long', year: 'numeric' })}</h2><span className="row">
           <button className="icon-btn" aria-label="Mes anterior" onClick={() => setMonth(monthStart(addDays(month, -1)))}><ChevronLeft size={20} /></button>
           <button className="icon-btn" aria-label="Mes siguiente" disabled={end >= today} onClick={() => setMonth(addDays(end, 1))}><ChevronRight size={20} /></button></span></header>
-        {!one && <ul className="rates">{active.map((h) => { const r = consistency(h, idx, month, end, today); return <li key={h.id}><button onClick={() => setPick(h.id)} aria-label={`${h.name}: ${r.pct === null ? 'sin datos' : `${r.pct} por ciento`}. Ver solo este hábito`}><b>{h.name}</b><span className="mono">{r.pct === null ? '–' : `${r.pct}%`}</span><span className="bar"><i style={{ width: `${r.pct ?? 0}%` }} /></span></button></li>; })}</ul>}
-        {one ? table : <Fold label="Ver día por día">{table}</Fold>}
+        <MonthGrid habits={shown} days={days} onName={one ? undefined : setPick} />
       </section>
       <section className="card map"><header><h2>Últimos doce meses</h2></header><YearMap habits={shown} idx={idx} today={today} area={one?.area} /></section>
     </div>
+  );
+}
+
+/** Cuadrícula del mes: cada cuadro marca o desmarca ese día. */
+function MonthGrid({ habits, days, onName }: { habits: Habit[]; days: string[]; onName?: (id: string) => void }) {
+  const { store, idx, today, openHabit, toast } = useUi();
+  const box = useRef<HTMLDivElement>(null), first = days[0]!;
+  // Empieza mostrando los días más recientes.
+  useEffect(() => { const b = box.current, t = b?.querySelector<HTMLElement>('[data-today=true]'); if (b) b.scrollLeft = t ? t.offsetLeft - b.clientWidth + t.offsetWidth + 8 : 0; }, [first]);
+  function mark(h: Habit, d: string) {
+    if (h.kind === 'limit' || h.kind === 'reduction') { openHabit(h.id); return; }
+    const before = idx.get(h.id)?.get(d), met = isMet(h, idx, d);
+    store.toggle(h, d, !met); toast(`${h.name}, ${formatDay(d, { day: 'numeric', month: 'long' })}: ${met ? 'registro quitado' : 'completado'}`, () => store.setDay(h.id, d, before ?? null));
+  }
+  return (
+    <div className="month-grid" ref={box}><table><thead><tr><th scope="col"><span className="sr">Hábito</span></th>{days.map((d) => <th key={d} scope="col" data-today={d === today}>{Number(d.slice(8))}</th>)}</tr></thead>
+      <tbody>{habits.map((h) => { const r = consistency(h, idx, first, days[days.length - 1]!, today); return <tr key={h.id}><th scope="row"><button onClick={() => (onName ? onName(h.id) : openHabit(h.id))}><b>{h.name}</b><small>{r.pct === null ? 'sin datos' : `${r.pct}%`}</small></button></th>
+        {days.map((d) => { const s = statusOn(h, idx, d, today), off = d > today || d < h.start; return <td key={d}><button data-s={s} disabled={off} aria-pressed={s === 'completed'} aria-label={`${h.name}, ${formatDay(d)}: ${statusNames[s]}`} onClick={() => mark(h, d)}><i /></button></td>; })}</tr>; })}</tbody></table></div>
   );
 }
 

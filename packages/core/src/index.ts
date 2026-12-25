@@ -5,6 +5,7 @@ export * from './habits';
 export * from './schema';
 export * from './store';
 export * from './goals';
+export * from './day';
 export * from './quick';
 export * from './routines';
 export * from './widgets';

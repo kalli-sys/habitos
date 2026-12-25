@@ -1,18 +1,20 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Activity, ArrowRight, BookOpen, Check, ChevronDown, Droplet, Flame, Hourglass, Minus, Moon, PenLine, Plus, Repeat2, Sparkles, Target, Footprints, X, type LucideIcon } from 'lucide-react';
+import { Activity, Angry, BookOpen, Check, ChevronDown, Droplet, Flame, Frown, Hourglass, Laugh, Meh, Minus, Moon, PenLine, Plus, Repeat2, Smile, Sparkles, Target, Footprints, type LucideIcon } from 'lucide-react';
 import {
-  addDays, formatDay, formatNumber, goalProgress, habitsFor, isBinary, isMet, logIndex, parseQuick, progressOn, ruleText, scheduleOn, streakOf,
-  targetOn, valueOn, weekStart, widgetHabit, type Habit, type QuickItem,
+  activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, inGlasses, isBinary, isMet, logIndex, progressOn, ruleText, scheduleOn, stepText, streakOf,
+  targetOn, valueOn, weekStart, widgetHabit, type Habit,
 } from '@habitos/core';
-import { PctRing, YearMap } from './charts';
+import { areaVar, PctRing, YearMap } from './charts';
 import { Link, useUi } from './context';
 import { streakText } from './HabitDialogs';
+import { HabitIcon } from './icons';
 import { RoutinesCard } from './Routines';
+import { QuickForm } from './Quick';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
 
-export function Panel({ title, icon: I, meta, className = '', children, style }: { title: string; icon?: LucideIcon; meta?: ReactNode; className?: string; children: ReactNode; style?: React.CSSProperties }) {
+export function Panel({ title, icon: I, meta, className = '', children, style }: { title: ReactNode; icon?: LucideIcon; meta?: ReactNode; className?: string; children: ReactNode; style?: React.CSSProperties }) {
   return (
     <section className={`card ${className}`} style={style}>
       <header>{I && <span className="badge"><I size={15} strokeWidth={2.2} aria-hidden /></span>}<h2>{title}</h2>{meta && <span className="meta">{meta}</span>}</header>
@@ -23,8 +25,9 @@ export function Panel({ title, icon: I, meta, className = '', children, style }:
 
 const vibrate = () => { try { navigator.vibrate?.(12); } catch { /* sin vibración */ } };
 
-export function useLogging() {
-  const { store, today, toast, openHabit } = useUi();
+/** Registra en `day`, que por omisión es hoy. */
+export function useLogging(on?: string) {
+  const { store, today: now, toast, openHabit } = useUi(), today = on ?? now;
   return (h: Habit, amount = h.step) => {
     vibrate();
     const before = logIndex(store.getState()).get(h.id)?.get(today);
@@ -42,32 +45,40 @@ export function useLogging() {
   };
 }
 
-/** Fila de hábito: el círculo registra y el nombre abre el detalle. */
-export function HabitRow({ h, side }: { h: Habit; /** Sustituye la racha. */ side?: ReactNode }) {
-  const { idx, today, openHabit } = useUi();
-  const log = useLogging();
+/** Fila de hábito: icono, avance y racha; el botón de la derecha dice cuánto suma y el nombre abre el detalle. */
+export function HabitRow({ h, side, day }: { h: Habit; /** Sustituye la racha. */ side?: ReactNode; /** Día que se marca. */ day?: string }) {
+  const { idx, today: now, openHabit } = useUi(), today = day ?? now;
+  const log = useLogging(day);
   const met = isMet(h, idx, today), binary = isBinary(h.kind), ceiling = h.kind === 'limit' || h.kind === 'reduction';
-  const s = streakOf(h, idx, today), p = progressOn(h, idx, today);
-  const detail = binary ? ruleText(scheduleOn(h, today).rule) : `${formatNumber(valueOn(h, idx, today) ?? 0)}/${formatNumber(targetOn(h, today))} ${h.unit}`;
+  const s = streakOf(h, idx, now), p = progressOn(h, idx, today);
+  const detail = binary ? ruleText(scheduleOn(h, today).rule) : amountText(h, valueOn(h, idx, today) ?? 0, targetOn(h, today));
   return (
-    <li className="row-h" data-done={met}>
-      <button className="circle" onClick={() => log(h)} {...(binary ? { role: 'checkbox', 'aria-checked': met } : {})}
-        aria-label={binary ? `${h.name} completado` : ceiling ? `Registrar ${h.name}` : `Sumar ${h.step} ${h.unit} a ${h.name}`}>
-        <svg viewBox="0 0 36 36" aria-hidden><circle cx="18" cy="18" r="15" className="rim" />{!met && p > 0 && <circle cx="18" cy="18" r="15" className="part" pathLength={100} strokeDasharray={`${p * 100} 100`} transform="rotate(-90 18 18)" />}{met && <circle cx="18" cy="18" r="16" className="full" />}</svg>
-        {met ? <Check size={17} strokeWidth={3} /> : !binary && <Plus size={15} strokeWidth={2.6} />}
-      </button>
-      <button className="name" onClick={() => openHabit(h.id)} aria-label={`${h.name}, ${detail}. Ver detalle`}><b>{h.name}</b><small>{detail}</small></button>
-      {side ?? <span className="streak" title="Racha">{s.current > 0 ? `${s.current}${{ días: 'd', semanas: 's', meses: 'm' }[s.unit]}` : ''}</span>}
+    <li className="row-h" data-done={met} style={{ '--c': areaVar(h.area) } as React.CSSProperties}>
+      <button className="name" onClick={() => openHabit(h.id)} aria-label={`${h.name}, ${detail}. Ver detalle`}><span className="tile"><HabitIcon name={h.icon} /></span>
+        <span className="what"><b>{h.name}</b><small><span>{detail}</span>{!side && s.current > 1 && <span className="streak"><Flame size={14} aria-hidden />{streakText(s.current, s.unit)}</span>}</small>
+          {!binary && !ceiling && !met && <span className="bar"><i style={{ width: `${p * 100}%` }} /></span>}</span></button>
+      {side}
+      <button className="mark-it" data-add={!binary && !met} onClick={() => (met && !binary ? openHabit(h.id) : log(h))} {...(binary ? { role: 'checkbox', 'aria-checked': met } : {})}
+        aria-label={binary ? `${h.name} completado` : met ? `${h.name} completado. Cambiar cantidad` : ceiling ? `Registrar ${h.name}` : `Sumar ${formatNumber(h.step)} ${h.unit} a ${h.name}`}>
+        {binary || met ? <Check size={22} strokeWidth={3} /> : ceiling ? <Plus size={20} strokeWidth={2.6} /> : stepText(h)}</button>
     </li>
   );
 }
 
-/** Los pendientes a la vista; lo ya hecho queda guardado hasta que se abra. */
-export function DayList({ due }: { due: Habit[] }) {
-  const { idx, today } = useUi();
-  const wait = due.filter((h) => !isMet(h, idx, today)), done = due.filter((h) => isMet(h, idx, today));
-  return <>{wait.length > 0 ? <ul className="rows">{wait.map((h) => <HabitRow key={h.id} h={h} />)}</ul> : <p className="muted">{due.length ? 'Completaste todo lo de hoy.' : 'Hoy es día de descanso.'}</p>}
-    {done.length > 0 && <Fold label="Completados" count={done.length}><ul className="rows">{done.map((h) => <HabitRow key={h.id} h={h} />)}</ul></Fold>}</>;
+/** Primero lo pendiente y después lo hecho, siempre a la vista: un toque marca o desmarca. */
+export function DayList({ due, day }: { due: Habit[]; day?: string }) {
+  const { idx, today } = useUi(), on = day ?? today;
+  const list = [...due.filter((h) => !isMet(h, idx, on)), ...due.filter((h) => isMet(h, idx, on))];
+  return list.length ? <ul className="rows">{list.map((h) => <HabitRow key={h.id} h={h} day={day} />)}</ul> : <p className="muted">Día de descanso.</p>;
+}
+/** Los últimos siete días. Elegir uno muestra sus hábitos para revisarlos o marcarlos. */
+export function DayStrip({ day, onPick }: { day: string; onPick: (d: string) => void }) {
+  const { state, idx, today } = useUi();
+  return (
+    <div className="strip-days" role="group" aria-label="Elegir día">{Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => { const { pct } = dayProgress(state.habits, idx, d, today); return (
+      <button key={d} aria-pressed={d === day} aria-label={`${d === today ? 'Hoy, ' : ''}${formatDay(d)}, ${pct} por ciento`} onClick={() => onPick(d)}><small>{d === today ? 'Hoy' : formatDay(d, { weekday: 'short' }).replace('.', '')}</small>
+        <span><svg viewBox="0 0 36 36" aria-hidden><circle cx="18" cy="18" r="16" className="track" />{pct > 0 && <circle cx="18" cy="18" r="16" className="part" pathLength={100} strokeDasharray={`${pct} 100`} transform="rotate(-90 18 18)" />}</svg>{Number(d.slice(8))}</span></button>); })}</div>
+  );
 }
 export function Fold({ label, count, children }: { label: string; count?: number; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -99,24 +110,18 @@ export function PlusMinus({ onLess, onMore, less, more, canLess }: { onLess: () 
   return <span className="pm"><button className="round" aria-label={less} disabled={!canLess} onClick={onLess}><Minus size={17} /></button><button className="round lit" aria-label={more} onClick={onMore}><Plus size={17} /></button></span>;
 }
 
+/** Cada vaso se toca para llenarlo; tocar el último lleno lo vacía. */
 export function Water({ h }: { h: Habit }) {
-  const { idx, today } = useUi();
+  const { idx, store, today } = useUi();
   const log = useLogging();
-  const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today), p = Math.min(1, v / t);
-  const n = Math.max(1, Math.round(t / h.step)), glasses = h.unit === 'ml' && h.step === 250;
+  const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today), n = Math.max(1, Math.round(t / h.step)), glasses = inGlasses(h), full = Math.floor(v / h.step + 0.001);
+  const fill = (i: number) => { vibrate(); store.setDay(h.id, today, full === i + 1 ? (i ? i * h.step : null) : (i + 1) * h.step); };
+  const left = Math.max(0, n - full);
   return (
-    <Panel title="Agua" icon={Droplet} className="water" meta={glasses ? `${formatNumber(v / 1000)} de ${formatNumber(t / 1000)} L` : undefined}>
-      <div className="water-in">
-        <svg viewBox="0 0 70 96" aria-hidden>
-          <defs><clipPath id="glass"><path d="M5 4h60l-5 82a7 7 0 0 1-7 6H17a7 7 0 0 1-7-6z" /></clipPath><linearGradient id="wet" x2="0" y2="1"><stop stopColor="var(--glow2)" /><stop offset="1" stopColor="var(--glow)" /></linearGradient></defs>
-          <g clipPath="url(#glass)"><rect width="70" height="96" fill="var(--raised)" opacity=".6" /><rect x="19" y="8" width="5" height="80" rx="2.5" fill="var(--pill)" opacity=".6" />
-            <g className="fill" style={{ transform: `translateY(${(1 - p) * 86}px)` }}><path d="M0 8q17-5 35 0t35 0v92H0z" fill="url(#wet)" /></g></g>
-          <path d="M5 4h60l-5 82a7 7 0 0 1-7 6H17a7 7 0 0 1-7-6z" fill="none" stroke="var(--ink3)" strokeWidth="1.5" />
-        </svg>
-        <div><p className="num">{glasses ? formatNumber(v / 250) : formatNumber(v)}<span>/{glasses ? n : `${formatNumber(t)} ${h.unit}`}</span></p>
-          {n <= 14 && <span className="drops" aria-hidden>{Array.from({ length: n }, (_, i) => <i key={i} data-on={v >= (i + 1) * h.step} />)}</span>}
-          <PlusMinus canLess={v > 0} less={`Restar ${h.step} ${h.unit}`} more={`Sumar ${h.step} ${h.unit}`} onLess={() => log(h, -h.step)} onMore={() => log(h)} /></div>
-      </div>
+    <Panel title="Agua" icon={Droplet} className="water">
+      <p className="lead-num"><b>{glasses ? formatNumber(v / 250) : formatNumber(v)}</b> de {glasses ? `${n} vasos` : `${formatNumber(t)} ${h.unit}`}<span>{left ? (glasses ? `Te ${left === 1 ? 'falta 1' : `faltan ${left}`}` : '') : 'Listo por hoy'}</span></p>
+      {n <= 12 ? <div className="glasses">{Array.from({ length: n }, (_, i) => <button key={i} data-on={i < full} aria-pressed={i < full} aria-label={glasses ? `Vaso ${i + 1}` : `${formatNumber((i + 1) * h.step)} ${h.unit}`} onClick={() => fill(i)} />)}</div>
+        : <><span className="bar"><i style={{ width: `${Math.min(100, (v / t) * 100)}%` }} /></span><PlusMinus canLess={v > 0} less={`Restar ${h.step} ${h.unit}`} more={`Sumar ${h.step} ${h.unit}`} onLess={() => log(h, -h.step)} onMore={() => log(h)} /></>}
     </Panel>
   );
 }
@@ -172,14 +177,16 @@ export function Reading({ h }: { h: Habit }) {
 export const MOODS = ['Muy mal', 'Mal', 'Neutral', 'Bien', 'Excelente'];
 export const ENERGY = ['Vacía', 'Baja', 'Estable', 'Alta', 'Plena'];
 
-export function CheckIn() {
+const faces = [Angry, Frown, Meh, Smile, Laugh];
+export function MoodPicker() {
   const { state, store, today } = useUi();
-  const c = state.checkins.find((x) => x.day === today);
-  const Scale = ({ k, title, names }: { k: 'mood' | 'energy'; title: string; names: string[] }) => (
-    <fieldset className="scale5"><legend>{title}</legend><div>{names.map((n, i) => <button key={n} aria-pressed={c?.[k] === i + 1} onClick={() => { vibrate(); store.setCheckin(today, { [k]: c?.[k] === i + 1 ? undefined : i + 1 }); }}>
-      <svg viewBox="0 0 30 16" aria-hidden>{[0, 1, 2, 3, 4].map((j) => <rect key={j} x={j * 6 + 1} width="3.6" rx="1.4" height={j <= i ? 3 + j * 2.8 : 2.4} y={16 - (j <= i ? 3 + j * 2.8 : 2.4)} />)}</svg>{n}</button>)}</div></fieldset>
-  );
-  return <Panel title="Cómo estás" icon={Activity} className="checkin">{Scale({ k: 'mood', title: 'Ánimo', names: MOODS })}{Scale({ k: 'energy', title: 'Energía', names: ENERGY })}</Panel>;
+  const mood = state.checkins.find((x) => x.day === today)?.mood;
+  return <div className="faces">{MOODS.map((n, i) => { const I = faces[i]!; return <button key={n} aria-pressed={mood === i + 1} onClick={() => { vibrate(); store.setCheckin(today, { mood: mood === i + 1 ? undefined : i + 1 }); }}><span><I size={26} strokeWidth={1.8} aria-hidden /></span><small>{n}</small></button>; })}</div>;
+}
+export function CheckIn({ energy = true }: { energy?: boolean }) {
+  const { state, store, today } = useUi();
+  const e = state.checkins.find((x) => x.day === today)?.energy;
+  return <Panel title="¿Cómo te sientes?" icon={Activity} className="checkin"><MoodPicker />{energy && <fieldset className="scale5"><legend>Energía</legend><div>{ENERGY.map((n, i) => <button key={n} aria-pressed={e === i + 1} onClick={() => { vibrate(); store.setCheckin(today, { energy: e === i + 1 ? undefined : i + 1 }); }}>{n}</button>)}</div></fieldset>}</Panel>;
 }
 
 const MARKS = [3, 7, 14, 21, 30, 60, 100, 180, 365, 730, 1095];
@@ -208,59 +215,14 @@ export function OneLine() {
   );
 }
 
-const describe = (i: QuickItem, today: string) => {
-  const when = i.type === 'unknown' || i.day === today ? '' : ` · ${formatDay(i.day, { weekday: 'long', day: 'numeric' })}`;
-  if (i.type === 'habit') return [i.habit.name, `${isBinary(i.habit.kind) ? 'completado' : `+${formatNumber(i.value)} ${i.habit.unit}`}${when}`];
-  if (i.type === 'sleep') return ['Sueño', `${formatNumber(i.hours)} h${when}`];
-  if (i.type === 'mood') return ['Ánimo', `${MOODS[i.mood - 1]}${when}`];
-  return [i.text, 'no lo reconocí'];
-};
-
-export function QuickLog() {
-  const { state, store, today, toast } = useUi();
-  const [text, setText] = useState('');
-  const [items, setItems] = useState<QuickItem[] | null>(null);
-  const [open, setOpen] = useState(false);
-  const good = items?.filter((i) => i.type !== 'unknown') ?? [];
-  const sort = () => setItems(parseQuick(text, state.habits, today));
-  function save() {
-    const before = store.getState();
-    for (const i of good) {
-      if (i.type === 'habit') { if (isBinary(i.habit.kind)) store.toggle(i.habit, i.day, true); else store.addLog(i.habit.id, i.day, i.value); }
-      else if (i.type === 'sleep') store.setSleep(i.day, i.hours);
-      else if (i.type === 'mood') store.setCheckin(i.day, { mood: i.mood });
-    }
-    const n = good.length;
-    setItems(null); setText(''); setOpen(false);
-    toast(`${n} ${n === 1 ? 'registro guardado' : 'registros guardados'}`, () => store.replace(before));
-  }
-  const examples = ['leí 20 páginas', 'dormí 7 horas y media', 'tomé 2 vasos de agua'];
-  return (
-    <Panel title="Cuéntame tu día" icon={Sparkles} className="quick" meta={open ? 'una idea por línea' : undefined}>
-      {items ? <>
-        <ul className="found">{items.map((i, n) => { const [a, b] = describe(i, today); return <li key={n} data-bad={i.type === 'unknown'}><b>{a}</b><span className="mono">{b}</span><button className="icon-btn" aria-label={`Quitar ${a}`} onClick={() => { const l = items.filter((_, x) => x !== n); setItems(l.length ? l : null); }}><X size={16} /></button></li>; })}</ul>
-        <div className="row"><button className="btn accent" disabled={!good.length} onClick={save}>Guardar {good.length || ''}</button><button className="btn" onClick={() => setItems(null)}>Corregir</button></div>
-      </> : <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) sort(); }}>
-        <textarea id="quick" data-open={open} rows={open ? 3 : 1} value={text} onFocus={() => setOpen(true)} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) sort(); }} placeholder={open ? 'leí 20 páginas\ntomé dos vasos de agua' : 'Escribe lo que hiciste hoy'} aria-label="Cuéntame tu día" />
-        {open && <div className="quick-foot"><div className="chips">{examples.map((x) => <button type="button" key={x} className="eg" onClick={() => setText((t) => (t.trim() ? `${t.trimEnd()}\n${x}` : x))}>{x}</button>)}</div>
-          <button className="btn accent pillish" disabled={!text.trim()}>Ordenar<ArrowRight size={16} /></button></div>}
-      </form>}
-    </Panel>
-  );
-}
-
-function Hero() {
+function Hero({ day }: { day: string }) {
   const { state, idx, today } = useUi();
-  const active = state.habits.filter((h) => !h.archived), due = habitsFor(active, idx, today, today);
-  const pct = due.length ? Math.round((due.reduce((a, h) => a + progressOn(h, idx, today), 0) / due.length) * 100) : 0;
-  const hour = new Date().getHours(), hi = hour >= 5 && hour < 12 ? 'Buenos días' : hour >= 12 && hour < 19 ? 'Buenas tardes' : 'Buenas noches';
-  const waiting = due.filter((h) => !isMet(h, idx, today));
+  const { due, done, pct } = dayProgress(state.habits, idx, day, today), wait = due.find((h) => !isMet(h, idx, day)), run = activeDayStreak(state.habits.filter((h) => !h.archived), idx, today).current;
+  const near = day === today ? 'hoy' : formatDay(day, { weekday: 'long' });
   return (
-    <section className="card hero">
-      <div className="hero-top"><div><p className="mono weekday">{formatDay(today, { weekday: 'long' })}</p>
-        <h1 className="date"><span>{formatDay(today, { month: 'short' }).replace('.', '')}</span> {Number(today.slice(8))}</h1></div>
-        <PctRing value={pct / 100} size={112}><strong>{pct}<sup>%</sup></strong><small>hoy</small></PctRing></div>
-      <p className="hello"><b>{hi}{state.settings.name && `, ${state.settings.name}`}.</b> <span>{!due.length ? 'Agrega un hábito para empezar.' : waiting[0] ? `Sigue: ${waiting[0].name.toLocaleLowerCase('es')}` : 'Completaste todo lo de hoy.'}</span></p>
+    <section className="card hero"><PctRing value={pct / 100} size={104} width={10}><strong>{pct}<sup>%</sup></strong></PctRing>
+      <div><h2>{!due.length ? (state.habits.length ? 'Día de descanso' : 'Tu día empieza aquí') : wait ? `${done} de ${due.length} hábitos ${near}` : day === today ? 'Completaste tu día' : 'Día completo'}</h2>
+        <p>{wait ? `Sigue: ${wait.name.toLocaleLowerCase('es')}` : state.habits.length ? 'Disfruta lo que sigue.' : 'Agrega tu primer hábito.'}</p>{run > 1 && <p className="run"><Flame size={16} aria-hidden />{run} días seguidos</p>}</div>
     </section>
   );
 }
@@ -288,17 +250,17 @@ function Countdown() {
 export function Home() {
   const { state, idx, today } = useUi();
   const active = state.habits.filter((h) => !h.archived);
-  const due = habitsFor(active, idx, today, today), done = due.filter((h) => isMet(h, idx, today)).length;
+  const [day, setDay] = useState(today), { due, done } = dayProgress(active, idx, day, today);
   const fed = (id: string, W: (p: { h: Habit }) => ReactNode) => { const h = widgetHabit(id, state.habits); return h && <W h={h} />; };
   const part = (id: string): ReactNode => {
     switch (id) {
-      case 'hero': return <Hero />;
-      case 'quick': return <QuickLog />;
+      case 'hero': return <Hero day={day} />;
+      case 'quick': return <Panel title="Cuéntame tu día" icon={Sparkles} className="quick"><QuickForm /></Panel>;
       case 'goals': return <GoalsCard />;
       case 'routines': return <RoutinesCard />;
       case 'vision': return <VisionCard />;
       case 'countdown': return <Countdown />;
-      case 'habits': return active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${done}/${due.length} hoy`} className="grow"><DayList due={due} /></Panel> : <Starter />;
+      case 'habits': return active.length ? <Panel title={day === today ? 'Hábitos de hoy' : <span className="cap">{formatDay(day)}</span>} icon={Repeat2} meta={`${done} de ${due.length}`} className="grow"><DayList due={due} day={day} /></Panel> : <Starter />;
       case 'streaks': return <Streaks habits={active} />;
       case 'water': return fed(id, Water);
       case 'move': case 'calm': return fed(id, Move);
@@ -311,12 +273,13 @@ export function Home() {
       default: return null;
     }
   };
-  if (state.widgets) return <div className="free">{state.widgets.map((w) => { const x = part(w.id); return x && <div key={w.id} data-size={w.size}>{x}</div>; })}{!state.widgets.length && <Panel title="Tu inicio está vacío"><Link tab="inicio" sub="widgets" className="btn accent">Elegir widgets</Link></Panel>}</div>;
+  const strip = active.length > 0 && <DayStrip day={day} onPick={setDay} />;
+  if (state.widgets) return <div className="free">{strip}{state.widgets.map((w) => { const x = part(w.id); return x && <div key={w.id} data-size={w.size}>{x}</div>; })}{!state.widgets.length && <Panel title="Tu inicio está vacío"><Link tab="inicio" sub="widgets" className="btn accent">Elegir widgets</Link></Panel>}</div>;
   return (
-    <div className="home">
+    <div className="home">{strip}
       <div className="col">{part('hero')}{part('habits')}</div>
-      <div className="col">{part('quick')}{part('water')}{part('goals')}</div>
-      <Link tab="inicio" sub="widgets" className="linkish">Agregar más a tu inicio</Link>
+      <div className="col">{part('water')}<CheckIn energy={false} />{part('goals')}</div>
+      <Link tab="inicio" sub="widgets" className="linkish">Cambiar lo que veo aquí</Link>
     </div>
   );
 }

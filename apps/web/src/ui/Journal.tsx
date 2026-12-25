@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, ArrowLeftRight, Bold, ChevronLeft, ChevronRight, Heading, Heart, ImagePlus, Italic, List, Mic, Music, PenLine, Plus, Quote, Search, Square, Trash2, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Bold, ChevronLeft, ChevronRight, Heading, Heart, ImagePlus, Italic, List, Mic, Music, PenLine, Plus, Quote, RefreshCw, Search, Square, Trash2, X, type LucideIcon } from 'lucide-react';
 import { addDays, applyFormat, blocksOf, byMonth, clock, dayLabel, entryName, findEntries, formatDay, formatNames, isBlank, monthEnd, monthStart, newEntry, parseTags, plainText, promptFor, tagsOf, weekday, withVersion, type Entry, type Format } from '@habitos/core';
 import { importAudio, useRecorder } from './audio';
 import { useUi } from './context';
@@ -9,11 +9,13 @@ import { importPhoto, usePhoto, volatile } from './photos';
 
 type View = { name: 'list' } | { name: 'read'; id: string } | { name: 'edit'; entry: Entry; isNew: boolean };
 
-export function Journal({ mode }: { mode: 'entries' | 'photos' | 'favorites' }) {
+export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<boolean> }) {
   const { state, today } = useUi();
   const [view, setView] = useState<View>({ name: 'list' });
   const back = () => setView({ name: 'list' }), read = (id: string) => setView({ name: 'read', id });
   const write = (patch: Partial<Entry> = {}, day = today) => setView({ name: 'edit', entry: newEntry(crypto.randomUUID(), day, patch), isNew: true });
+  const begin = useRef(write);
+  useEffect(() => { if (compose?.current) { compose.current = false; begin.current(); } }, [compose]);
   const place = view.name === 'list' ? '' : view.name === 'read' ? view.id : view.entry.id;
   useEffect(() => { window.scrollTo(0, 0); }, [place, view.name]);
   if (view.name === 'edit') return <Editor key={view.entry.id} start={view.entry} isNew={view.isNew} onDone={(id) => (id ? read(id) : back())} />;
@@ -40,7 +42,7 @@ function Entries({ onOpen, onWrite }: { onOpen: (id: string) => void; onWrite: (
   );
   return (
     <div className="journal split"><div className="journal-main">
-      <section className="card ask"><p>{ask}</p><div className="row"><button className="btn accent" onClick={() => onWrite({ text: `> ${ask}\n` })}><PenLine size={16} />Responder</button><button className="btn" onClick={() => onWrite()}><Plus size={16} />Entrada nueva</button><button className="linkish" onClick={() => setSkip(skip + 1)}>Otra pregunta</button></div></section>
+      <section className="card ask"><div className="between"><p>{ask}</p><button className="round" aria-label="Otra pregunta" title="Otra pregunta" onClick={() => setSkip(skip + 1)}><RefreshCw size={17} /></button></div><div className="row"><button className="btn accent" onClick={() => onWrite({ text: `> ${ask}\n` })}><PenLine size={16} />Responder</button><button className="btn" onClick={() => onWrite()}><Plus size={16} />Entrada nueva</button></div></section>
       {some && <div><label className="find"><Search size={17} aria-hidden /><input id="j-find" type="search" value={q} placeholder="Buscar en tu diario" aria-label="Buscar en tu diario" onChange={(e) => setQ(e.target.value)} /></label>
         {!wide && <Fold label="Calendario y filtros">{filters}</Fold>}
         {(q || tag || mood || day) ? <div className="row found-line" role="status"><span className="muted">{list.length} {list.length === 1 ? 'entrada' : 'entradas'}{day && ` del ${formatDay(day, { day: 'numeric', month: 'long' })}`}</span><button className="linkish" onClick={clear}>Quitar filtros</button>{day && day <= today && !list.length && <button className="linkish" onClick={() => onWrite({}, day)}>Escribir ese día</button>}</div> : null}</div>}

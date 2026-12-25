@@ -1,13 +1,14 @@
 'use client';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Plus, Settings as Gear } from 'lucide-react';
-import { resolveRoute, TABS, usedFiles, type Goal, type Habit, type Store } from '@habitos/core';
+import { formatDay, greeting, openSubs, resolveRoute, TABS, usedFiles, type Goal, type Habit, type Store } from '@habitos/core';
 import { Link, logIndex, UiContext, useStoreState, useToday, type Host, type Ui } from './context';
 import { HabitForm, HabitSheet } from './HabitDialogs';
 import { tabIcons } from './icons';
 import { GoalMap } from './GoalMap';
 import { Goals, GoalSheet } from './Goals';
 import { Home } from './panels';
+import { QuickSheet } from './Quick';
 import { Activity, All, Planned, Stats, Today } from './screens';
 import { Routines, TimerBar, type Timing } from './Routines';
 import { Settings } from './Settings';
@@ -35,6 +36,8 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const [goal, setGoal] = useState<{ g: Goal | null; seed?: string } | null>(null);
   const [msg, setMsg] = useState<{ text: string; undo?: () => void; n: number } | null>(null);
   const [timer, setTimer] = useState<Timing | null>(null);
+  const [quick, setQuick] = useState(false);
+  const compose = useRef(false), [composed, setComposed] = useState(0);
   const settings = route[0] === 'ajustes';
   const { tab, sub } = resolveRoute(route[0], route[1]);
   const { theme, motion } = state.settings;
@@ -57,6 +60,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     host, store, state, idx: logIndex(state), today,
     openHabit: setOpen, editHabit: (h) => setEdit({ h }), editGoal: (g, seed) => setGoal({ g, seed }),
     startTimer: (habitId, minutes) => setTimer({ habitId, minutes, endsAt: Date.now() + minutes * 60_000 }),
+    openQuick: () => setQuick(true), startEntry: () => { compose.current = true; setComposed((n) => n + 1); host.go('diario', 'entradas'); },
     toast: (text, undo) => setMsg({ text, undo, n: Date.now() }),
   }), [host, store, state, today]);
 
@@ -66,7 +70,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />,
     'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,
-    'diario/entradas': <Journal key="e" mode="entries" />, 'diario/fotografias': <Journal key="p" mode="photos" />, 'diario/favoritos': <Journal key="f" mode="favorites" />,
+    'diario/entradas': <Journal key={`e${composed}`} mode="entries" compose={compose} />, 'diario/fotografias': <Journal key="p" mode="photos" />, 'diario/favoritos': <Journal key="f" mode="favorites" />,
   };
   const error = store.saveError();
   return (
@@ -76,33 +80,28 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
         <header className="bar-top">
           <Link tab="inicio" className="brand"><Mark /><span>Habitos</span></Link>
           <nav className="pills" aria-label="Principal">{TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={17} strokeWidth={2} aria-hidden />{t.label}</Link>; })}</nav>
-          <div className="row end"><Clock />{(tab.id === 'habitos' || tab.id === 'inicio') && !settings && <button className="round lit" aria-label="Nuevo hábito" onClick={() => setEdit({ h: null })}><Plus size={19} /></button>}
-            {tab.id === 'metas' && !settings && <button className="round lit" aria-label="Nueva meta" onClick={() => setGoal({ g: null })}><Plus size={19} /></button>}
+          <div className="row end"><button className="round lit add-top" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={20} /></button>
             <Link tab="ajustes" className="round" aria-label="Ajustes" aria-current={settings ? 'page' : undefined}><Gear size={18} /></Link></div>
         </header>
-        <main id="main" tabIndex={-1} data-calm={!settings && (tab.id === 'inicio' || tab.id === 'habitos')}>
-          {host.notice}
+        <main id="main" tabIndex={-1} data-calm>
           {error && <p className="banner" role="alert">{error}</p>}
-          <div className="top">{key !== 'inicio/resumen' || settings ? <h1>{settings ? 'Ajustes' : sub.label}</h1> : null}
-            {!settings && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{tab.subs.map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>
+          <div className="top"><div><h1>{settings ? 'Ajustes' : key === 'inicio/resumen' ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</h1>
+            <p className="muted">{settings ? 'Tu perfil, la apariencia y tus datos.' : key === 'inicio/resumen' ? <span className="cap">{formatDay(today)}</span> : sub.hint}</p></div>
+            {!settings && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{openSubs(tab).map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>
           {settings ? <Settings /> : screens[key] ?? <Planned sub={sub} />}
+          {host.notice}
         </main>
-        <nav className="dock" aria-label="Principal">
+        <div className="dock-area"><nav className="dock" aria-label="Principal">
           {TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={22} strokeWidth={1.9} aria-hidden /><span>{t.label}</span></Link>; })}
-        </nav>
+        </nav><button className="add" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={26} strokeWidth={2.4} /></button></div>
         <div className="toast-area">{timer && <TimerBar key={timer.endsAt} timer={timer} onEnd={() => setTimer(null)} />}<div role="status">{msg && <div className="toast" key={msg.n}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Deshacer</button>}</div>}</div></div>
+        {quick && <QuickSheet onClose={() => setQuick(false)} />}
         {open && !edit && <HabitSheet key={open} id={open} onClose={() => setOpen(null)} />}
         {goal && <GoalSheet key={goal.g?.id ?? 'nueva'} goal={goal.g} seed={goal.seed} onClose={() => setGoal(null)} />}
         {edit && <HabitForm habit={edit.h} onClose={() => { setEdit(null); }} />}
       </div>
     </UiContext.Provider>
   );
-}
-
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t); }, []);
-  return <time className="mono clock">{now.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}</time>;
 }
 
 /** Cinco arcos, uno por pestaña. */

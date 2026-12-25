@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/big-shoulders';
-import '@fontsource-variable/jetbrains-mono';
 import './globals.css';
 import { cssVars, surfaces } from '@habitos/core';
 

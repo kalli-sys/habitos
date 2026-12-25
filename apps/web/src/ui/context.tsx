@@ -19,6 +19,10 @@ export interface Ui {
   editGoal: (g: Goal | null, seed?: string) => void;
   /** Al terminar, los minutos se registran en el hábito. */
   startTimer: (habitId: string, minutes: number) => void;
+  /** Abre el registro rápido. */
+  openQuick: () => void;
+  /** Va al diario con una entrada nueva abierta. */
+  startEntry: () => void;
   toast: (text: string, undo?: () => void) => void;
 }
 export const UiContext = createContext<Ui | null>(null);
