@@ -71,7 +71,9 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,
     'diario/entradas': <Journal key={`e${composed}`} mode="entries" compose={compose} />, 'diario/fotografias': <Journal key="p" mode="photos" />, 'diario/favoritos': <Journal key="f" mode="favorites" />,
   };
-  const error = store.saveError();
+  const error = store.saveError(), heading = settings ? 'Ajustes' : tab.label;
+  const top = useRef<HTMLHeadingElement>(null), [small, setSmall] = useState(false);
+  useEffect(() => { const h = top.current; if (!h) return; const o = new IntersectionObserver(([x]) => setSmall(!x!.isIntersecting && x!.boundingClientRect.top < 60), { rootMargin: '-46px 0px 0px' }); o.observe(h); return () => o.disconnect(); }, []);
   return (
     <UiContext.Provider value={ui}>
       <div className="shell">
@@ -84,7 +86,8 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
         </aside>
         <main id="main" tabIndex={-1}>
           {error && <p className="banner" role="alert">{error}</p>}
-          <div className="top"><div><h1>{settings ? 'Ajustes' : key === 'inicio/resumen' ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</h1>
+          <div className="navbar" data-on={small} aria-hidden>{heading}</div>
+          <div className="top"><div><h1 ref={top}>{settings ? 'Ajustes' : key === 'inicio/resumen' ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</h1>
             <p className="muted">{settings ? 'Tu perfil, la apariencia y tus datos.' : key === 'inicio/resumen' ? <span className="cap">{formatDay(today)}</span> : sub.hint}</p></div>
             <Link tab="ajustes" className="gear" aria-label="Ajustes"><Gear size={21} strokeWidth={1.6} /></Link>
             {!settings && openSubs(tab).length > 1 && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{openSubs(tab).map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>

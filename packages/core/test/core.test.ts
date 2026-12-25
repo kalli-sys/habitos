@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
-  sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
+  plainText, textOf, placedIn, sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
 const today = '2026-12-24'; // jueves
@@ -296,6 +296,12 @@ describe('día y ritmo', () => {
   it('el cursor cae en la letra que se tocó aunque el renglón tenga formato', () => {
     expect(sourceAt('hola **mundo** azul', 7)).toBe(9); expect(sourceAt('- Pan de elote', 3)).toBe(5); expect(sourceAt('# Hola', 0)).toBe(2);
     expect(sourceAt('hola **mundo**', 10)).toBe(14); expect(sourceAt('', 0)).toBe(0); expect(sourceAt('a _b_ c', 3)).toBe(4);
+  });
+  it('los bloques se leen y se vuelven a escribir iguales', () => {
+    const t = '# Uno\n## Dos\ntexto **fuerte** y _suave_\n- a\n1. b\n2. c\n> cita\n! nota\n---\n![](foto-1)\n[](doc-1)\n';
+    expect(textOf(blocksOf(t))).toBe(t); expect(blocksOf(t).map((b) => b.type)).toEqual(['title', 'sub', 'text', 'item', 'num', 'num', 'quote', 'note', 'rule', 'photo', 'file', 'text']);
+    expect([...placedIn(t)]).toEqual(['foto-1', 'doc-1']); expect(plainText(t)).not.toContain('foto');
+    expect(textOf([{ type: 'text', spans: [{ text: 'hola ', bold: true }, { text: 'x' }] }])).toBe('**hola** x'); expect(sourceAt('12. hola', 2)).toBe(6);
   });
   it('lo que se quitó de la vista no aparece ni se abre', () => {
     expect(TABS.flatMap(openSubs).some((x) => x.id === 'vision')).toBe(false); expect(resolveRoute('metas', 'vision').sub.id).toBe('objetivos');

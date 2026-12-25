@@ -12,10 +12,20 @@ import { HabitIcon, habitIcons } from './icons';
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  // Solo cierra si el toque empezó fuera: el mismo toque que abre la hoja no debe cerrarla.
+  const outside = useRef(false);
+  // En el teléfono la hoja se cierra arrastrándola hacia abajo desde su encabezado.
+  const from = useRef<{ y: number; t: number } | null>(null);
+  const drag = {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (!matchMedia('(max-width: 719px)').matches || (e.target as HTMLElement).closest('button')) return; from.current = { y: e.clientY, t: e.timeStamp }; e.currentTarget.setPointerCapture(e.pointerId); ref.current!.dataset.drag = '1'; },
+    onPointerMove: (e: React.PointerEvent) => { if (from.current) ref.current!.style.transform = `translateY(${Math.max(0, e.clientY - from.current.y)}px)`; },
+    onPointerUp: (e: React.PointerEvent) => { const f = from.current, d = ref.current; if (!f || !d) return; from.current = null; delete d.dataset.drag; const y = e.clientY - f.y; if (y > 110 || (y > 30 && y / Math.max(1, e.timeStamp - f.t) > 0.6)) { d.style.transform = 'translateY(100%)'; setTimeout(() => d.close(), 180); } else d.style.transform = ''; },
+    onPointerCancel: () => { from.current = null; if (ref.current) { delete ref.current.dataset.drag; ref.current.style.transform = ''; } },
+  };
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
+    <dialog ref={ref} className="sheet" aria-label={title} onClose={onClose} onPointerDown={(e) => { outside.current = e.target === ref.current; }} onClick={(e) => { if (e.target === ref.current && outside.current) ref.current?.close(); }}>
       <div className="sheet-in">
-        <header><h2>{title}</h2><button className="icon-btn" aria-label="Cerrar" onClick={() => ref.current?.close()}><X size={20} /></button></header>
+        <header {...drag}><i className="sheet-grab" aria-hidden /><h2>{title}</h2><button className="icon-btn" aria-label="Cerrar" onClick={() => ref.current?.close()}><X size={20} /></button></header>
         {children}
       </div>
     </dialog>

@@ -17,11 +17,15 @@ export function usedFiles(s: Pick<AppState, 'boards' | 'entries'>): Set<string> 
 
 // Texto con formato ----------------------------------------------------------
 export interface Span { text: string; bold?: boolean; italic?: boolean }
-export interface TextBlock { type: 'text' | 'title' | 'item' | 'quote'; spans: Span[] }
+export type BlockType = 'text' | 'title' | 'sub' | 'item' | 'num' | 'quote' | 'note' | 'rule' | 'photo' | 'file';
+/** Cada renglón del texto es un bloque. Las fotos y los archivos guardan solo su identificador. */
+export interface TextBlock { type: BlockType; spans: Span[]; id?: string }
 const prefix = { title: '# ', item: '- ', quote: '> ' } as const;
+const heads: [BlockType, RegExp, string][] = [['sub', /^## /, '## '], ['title', /^# /, '# '], ['item', /^- /, '- '], ['num', /^\d+\. /, '1. '], ['quote', /^> /, '> '], ['note', /^! /, '! ']];
+export const blockNames: Record<BlockType, string> = { text: 'Texto', title: 'Título', sub: 'Subtítulo', item: 'Lista', num: 'Lista numerada', quote: 'Cita', note: 'Destacado', rule: 'Separador', photo: 'Imagen', file: 'Archivo' };
 const marks = { bold: '**', italic: '_' } as const;
 export type Format = keyof typeof prefix | keyof typeof marks;
-export const formatNames: Record<Format, string> = { bold: 'Negrita', italic: 'Cursiva', title: 'Subtítulo', item: 'Lista', quote: 'Cita' };
+export const formatNames: Record<Format, string> = { bold: 'Negrita', italic: 'Cursiva', title: 'Título', item: 'Lista', quote: 'Cita' };
 
 function spansOf(text: string, on: Omit<Span, 'text'> = {}): Span[] {
   const m = /\*\*(.+?)\*\*|(?<![\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/u.exec(text);
@@ -31,13 +35,33 @@ function spansOf(text: string, on: Omit<Span, 'text'> = {}): Span[] {
 /** Convierte lo escrito en bloques para mostrarlos. Nunca produce HTML. */
 export function blocksOf(text: string): TextBlock[] {
   return text.split('\n').map((line) => {
-    const type = (Object.keys(prefix) as (keyof typeof prefix)[]).find((k) => line.startsWith(prefix[k]));
-    return { type: type ?? 'text', spans: spansOf(type ? line.slice(2) : line) };
+    if (line === '---') return { type: 'rule', spans: [] };
+    const m = /^(!?)\[\]\(([\w-]{1,80})\)$/.exec(line);
+    if (m) return { type: m[1] ? 'photo' : 'file', spans: [], id: m[2]! };
+    const h = heads.find(([, r]) => r.test(line));
+    return { type: h?.[0] ?? 'text', spans: spansOf(h ? line.replace(h[1], '') : line) };
   });
 }
+/** Lo contrario de `blocksOf`. */
+export function textOf(blocks: TextBlock[]): string {
+  let n = 0;
+  return blocks.map((b) => {
+    n = b.type === 'num' ? n + 1 : 0;
+    if (b.type === 'rule') return '---';
+    if (b.type === 'photo' || b.type === 'file') return `${b.type === 'photo' ? '!' : ''}[](${b.id})`;
+    const body = b.spans.map((s) => {
+      // Los espacios quedan fuera de las marcas para que siempre se vuelvan a leer igual.
+      const [, a = '', t = '', z = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(s.text)!; if (!t) return s.text;
+      const i = s.italic && !t.includes('_') ? `_${t}_` : t; return `${a}${s.bold ? `**${i}**` : i}${z}`;
+    }).join('').replace(/\n/g, ' ');
+    return `${b.type === 'num' ? `${n}. ` : heads.find(([t]) => t === b.type)?.[2] ?? ''}${body}`;
+  }).join('\n');
+}
+/** Fotos y archivos puestos dentro del texto. */
+export const placedIn = (text: string): Set<string> => new Set(blocksOf(text).flatMap((b) => (b.id ? [b.id] : [])));
 /** Lugar en el texto original que corresponde a la letra `n` de un renglón ya con formato, para poner ahí el cursor. */
 export function sourceAt(line: string, n: number): number {
-  const b = blocksOf(line)[0]!, seen = b.spans.map((x) => x.text).join(''); let at = b.type === 'text' ? 0 : 2;
+  const b = blocksOf(line)[0]!, seen = b.spans.map((x) => x.text).join(''); let at = heads.find(([t]) => t === b.type)?.[1].exec(line)![0].length ?? 0;
   if (n >= seen.length) return line.length;
   for (let i = 0; i < n; i++) at = line.indexOf(seen[i]!, at) + 1;
   return at;
@@ -53,7 +77,7 @@ export function applyFormat(text: string, start: number, end: number, f: Format)
   }
   const from = text.lastIndexOf('\n', start - 1) + 1, stop = text.indexOf('\n', end), to = stop < 0 ? text.length : stop;
   const lines = text.slice(from, to).split('\n'), all = lines.every((l) => l.startsWith(prefix[f]));
-  const next = lines.map((l) => (all ? '' : prefix[f]) + l.replace(/^[#>-] /, '')).join('\n');
+  const next = lines.map((l) => (all ? '' : prefix[f]) + l.replace(/^(#{1,2}|[>!-]|\d+\.) /, '')).join('\n');
   const first = next.split('\n')[0]!.length - lines[0]!.length;
   return { text: text.slice(0, from) + next + text.slice(to), start: Math.max(from, start + first), end: Math.max(from, end + next.length - (to - from)) };
 }
@@ -103,6 +127,15 @@ export function fileInfo(f: { name: string; type: string; size: number }): strin
   const ext = /\.([\p{L}\p{N}]{1,5})$/u.exec(f.name)?.[1]?.toUpperCase(), kind = f.type === 'application/pdf' ? 'PDF' : f.type.startsWith('video/') ? 'Video' : f.type.startsWith('image/') ? 'Imagen' : ext ?? 'Archivo';
   return `${kind}, ${f.size < 1_000_000 ? `${Math.max(1, Math.round(f.size / 1000))} KB` : `${(f.size / 1_000_000).toFixed(1)} MB`}`;
 }
+
+/** Páginas para empezar con algo escrito. */
+export const TEMPLATES: { name: string; icon: string; title: string; text: string }[] = [
+  { name: 'Mi día', icon: '☀️', title: 'Mi día', text: '## Lo mejor de hoy\n\n## Lo que aprendí\n\n## Mañana quiero sentirme\n' },
+  { name: 'Gratitud', icon: '🌿', title: 'Gratitud', text: '! Tres cosas buenas de hoy, por pequeñas que sean.\n1. ' },
+  { name: 'Viaje', icon: '🧭', title: '', text: '## Dónde estuve\n\n## Lo que no quiero olvidar\n- \n## Lo que comí\n' },
+  { name: 'Idea', icon: '💡', title: '', text: '> Lo que se me ocurrió\n\n## Por qué me gusta\n' },
+];
+export const PAGE_ICONS = ['☀️', '🌙', '⭐️', '🌿', '🌸', '🌊', '⛰️', '🌧️', '🔥', '❤️', '🫶', '😊', '🥹', '😌', '😴', '💪', '🏃', '🧘', '🚴', '🏊', '📚', '✍️', '🎧', '🎬', '🎨', '📷', '☕️', '🍽️', '🥑', '🍰', '🏡', '🛋️', '✈️', '🧭', '🚗', '🎒', '🎉', '🎁', '👨‍👩‍👧', '🐶', '🐱', '💡', '🎯', '🏆', '🧠', '🕊️', '🙏', '📝'];
 
 export const PROMPTS = [
   '¿Qué agradeces del día de hoy?', '¿Qué aprendiste hoy?', '¿Cómo te sentiste durante el día?', '¿Qué momento te gustaría conservar?',

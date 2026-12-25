@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { FileText, Film, Paperclip, X } from 'lucide-react';
-import { fileInfo, MAX_FILE, type Entry } from '@habitos/core';
+import { FileText, Film, X } from 'lucide-react';
+import { fileInfo, MAX_FILE, type Entry, type TextBlock } from '@habitos/core';
 import { importAudio } from './audio';
 import { useUi } from './context';
 import { Sheet } from './HabitDialogs';
@@ -9,6 +9,12 @@ import { getPhoto, importPhoto, putPhoto, volatile } from './photos';
 
 type Doc = Entry['files'][number];
 const toUrl = (b: Blob) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error('No se pudo leer el archivo.')); r.readAsDataURL(b); });
+
+/** Lo mismo, pero también dice qué se agregó y en qué orden, para ponerlo dentro del texto. */
+export async function takeBlocks(list: File[], now: () => Entry, set: (p: Partial<Entry>) => void, toast: (m: string) => void): Promise<TextBlock[]> {
+  const had = new Set([...now().photos, ...now().files.map((f) => f.id)]); await takeIn(list, now, set, toast); const e = now();
+  return [...e.photos.filter((p) => !had.has(p)).map((id) => ({ type: 'photo' as const, spans: [], id })), ...e.files.filter((f) => !had.has(f.id)).map((f) => ({ type: 'file' as const, spans: [], id: f.id }))];
+}
 
 /** Reparte lo elegido: las imágenes van con las fotos, los audios con las notas de voz y lo demás como archivo. */
 export async function takeIn(list: File[], now: () => Entry, set: (p: Partial<Entry>) => void, toast: (m: string) => void): Promise<void> {
@@ -33,13 +39,7 @@ export async function takeIn(list: File[], now: () => Entry, set: (p: Partial<En
   if (volatile) toast('Este navegador no guarda archivos: se perderán al cerrar la página.');
 }
 
-/** Un solo botón: en el teléfono abre el menú del sistema con la fototeca, la cámara y los archivos. */
-export function AddFiles({ busy, onAdd }: { busy: boolean; onAdd: (f: File[]) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  return <><button className="icon-btn" aria-label="Agregar imágenes o archivos" title="Agregar imágenes o archivos" disabled={busy} onClick={() => ref.current?.click()}><Paperclip size={20} strokeWidth={1.6} /></button>
-    <input ref={ref} type="file" multiple hidden onChange={(x) => { const f = [...(x.target.files ?? [])]; x.target.value = ''; if (f.length) onAdd(f); }} /></>;
-}
-/** En la computadora también se puede arrastrar o pegar. */
+/** En la computadora también se puede arrastrar. */
 export function useDrop(onAdd: (f: File[]) => void) {
   const [over, setOver] = useState(false);
   return {
@@ -47,7 +47,6 @@ export function useDrop(onAdd: (f: File[]) => void) {
     onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } },
     onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); },
     onDrop: (e: React.DragEvent) => { const f = [...e.dataTransfer.files]; setOver(false); if (f.length) { e.preventDefault(); onAdd(f); } },
-    onPaste: (e: React.ClipboardEvent) => { const f = [...e.clipboardData.files]; if (f.length && !e.clipboardData.types.includes('text/plain')) { e.preventDefault(); onAdd(f); } },
   };
 }
 
@@ -55,12 +54,12 @@ export function Docs({ files, onRemove }: { files: Doc[]; onRemove?: (id: string
   const [open, setOpen] = useState<Doc | null>(null);
   if (!files.length) return null;
   return <><ul className="docs">{files.map((f) => { const I = f.type.startsWith('video/') ? Film : FileText; return <li key={f.id}><button onClick={() => setOpen(f)}><I size={21} strokeWidth={1.5} aria-hidden /><span><b>{f.name}</b><small>{fileInfo(f)}</small></span></button>{onRemove && <button className="icon-btn" aria-label={`Quitar ${f.name}`} onClick={() => onRemove(f.id)}><X size={17} /></button>}</li>; })}</ul>
-    {open && <Viewer doc={open} onClose={() => setOpen(null)} />}</>;
+    {open && <DocView doc={open} onClose={() => setOpen(null)} />}</>;
 }
 
 /** Tipos que se pueden abrir en otra ventana sin riesgo. Una página web adjunta nunca se ejecuta: solo se descarga. */
 const safe = /^(application\/pdf|image\/(png|jpeg|webp|gif|heic|heif)|video\/|text\/plain$)/;
-function Viewer({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+export function DocView({ doc, onClose }: { doc: Doc; onClose: () => void }) {
   const { host } = useUi();
   const [got, setGot] = useState<{ blob: Blob; url: string } | null | undefined>(undefined);
   useEffect(() => {

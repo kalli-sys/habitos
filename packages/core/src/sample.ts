@@ -50,9 +50,9 @@ export function sampleState(today: DayKey): AppState {
   const sleep = rest.map((hours, i) => ({ day: addDays(today, -i), hours, ...(i === 0 && { from: '23:15', to: '06:45' }), updatedAt: stamp }));
   const checkins = [4, 3, 4, 5, 4, 2, 4, 4, 3, 5, 4, 4, 3, 4].map((mood, i) => ({ day: addDays(today, -i - 1), mood, energy: Math.min(5, Math.max(1, mood - (i % 3) + 1)), updatedAt: stamp }));
   const entries = [
-    newEntry(id(301), addDays(today, -1), { title: 'Un paseo largo', text: 'Caminé por el parque al atardecer. _Me hizo falta_ y lo disfruté.\n\n> ¿Qué momento te gustaría conservar?\nLa luz entre los árboles y **no haber mirado el teléfono**.', mood: 4, place: 'Ciudad de México', tags: ['Paseos'], favorite: true }),
+    newEntry(id(301), addDays(today, -1), { title: 'Un paseo largo', icon: '🌿', text: 'Caminé por el parque al atardecer. _Me hizo falta_ y lo disfruté.\n\n> ¿Qué momento te gustaría conservar?\nLa luz entre los árboles y **no haber mirado el teléfono**.', mood: 4, place: 'Ciudad de México', tags: ['Paseos'], favorite: true }),
     newEntry(id(302), addDays(today, -3), { text: 'Avancé poco, pero avancé. También cuenta.', mood: 3, tags: ['Crecimiento'] }),
-    newEntry(id(303), addDays(today, -5), { title: 'Cena en familia', text: 'Hoy cociné yo:\n- Sopa de tortilla\n- Pan de elote', mood: 5, tags: ['Familia'], song: { title: 'Sobremesa' } }),
+    newEntry(id(303), addDays(today, -5), { title: 'Cena en familia', icon: '🍽️', text: 'Hoy cociné yo:\n- Sopa de tortilla\n- Pan de elote\n! La próxima vez, hacer el doble de sopa.', mood: 5, tags: ['Familia'], song: { title: 'Sobremesa' } }),
   ].map((e) => ({ ...e, at: stamp, updatedAt: stamp }));
   const wheel = (day: DayKey, v: number[]) => ({ day, scores: Object.fromEntries(DEFAULT_AREAS.map((a, i) => [a.id, v[i]!])), updatedAt: stamp });
   const goal = (n: number, name: string, area: Habit['area'], target: number, unit: string, extra: Partial<Goal> = {}): Goal =>

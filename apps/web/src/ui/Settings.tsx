@@ -29,29 +29,22 @@ export function Settings() {
     catch { setError('Ese archivo no es una copia válida de Habitos. Tus datos no cambiaron.'); }
   }
   const Choice = <K extends 'theme' | 'motion'>({ k, label, options }: { k: K; label: string; options: [typeof s[K], string][] }) => (
-    <fieldset><legend>{label}</legend><div className="chips">{options.map(([v, l]) => <button key={v} className="chip" aria-pressed={s[k] === v} onClick={() => store.setSettings({ [k]: v })}>{l}</button>)}</div></fieldset>
+    <div><b>{label}</b><div className="seg" role="group" aria-label={label}>{options.map(([v, l]) => <button key={v} aria-pressed={s[k] === v} onClick={() => store.setSettings({ [k]: v })}>{l}</button>)}</div></div>
   );
   const writing = state.habits.filter((h) => !h.archived && h.kind !== 'limit' && h.kind !== 'reduction' && h.kind !== 'abstain');
   return (
-    <div className="stack narrow">
-      <section className="card form"><h2>Perfil</h2>
-        <label className="field">¿Cómo quieres que te llamemos?<input id="s-name" value={s.name} maxLength={60} autoComplete="given-name" onChange={(e) => store.setSettings({ name: e.target.value })} /></label></section>
-      <section className="card form"><h2>Apariencia</h2>
-        {Choice({ k: 'theme', label: 'Modo', options: [['dark', 'Oscuro'], ['light', 'Claro']] })}
-        {Choice({ k: 'motion', label: 'Animaciones', options: [['system', 'Según el dispositivo'], ['reduced', 'Reducidas']] })}</section>
-      {writing.length > 0 && <section className="card form"><h2>Diario</h2><label className="field">Hábito que se marca al escribir<select id="j-habit" value={writing.some((h) => h.id === s.writingHabit) ? s.writingHabit : ''} onChange={(e) => store.setSettings({ writingHabit: e.target.value || undefined })}><option value="">Ninguno</option>{writing.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label></section>}
+    <div className="narrow inset-stack settings">
+      <section><div className="inset"><label htmlFor="s-name"><b>Tu nombre</b><input id="s-name" value={s.name} maxLength={60} autoComplete="given-name" placeholder="Escríbelo aquí" onChange={(e) => store.setSettings({ name: e.target.value })} /></label></div></section>
+      <section><h2 className="inset-title">Apariencia</h2><div className="inset">{Choice({ k: 'theme', label: 'Modo', options: [['dark', 'Oscuro'], ['light', 'Claro']] })}{Choice({ k: 'motion', label: 'Animaciones', options: [['system', 'Normales'], ['reduced', 'Reducidas']] })}</div></section>
+      {writing.length > 0 && <section><h2 className="inset-title">Diario</h2><div className="inset"><label htmlFor="j-habit"><b>Al escribir se marca</b><select id="j-habit" className="inset-select" value={writing.some((h) => h.id === s.writingHabit) ? s.writingHabit : ''} onChange={(e) => store.setSettings({ writingHabit: e.target.value || undefined })}><option value="">Ninguno</option>{writing.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label></div><p className="inset-note">Ese hábito se completa solo cada día que escribas una entrada.</p></section>}
       {host.account}
-      <section className="card form"><h2>Tus datos</h2>
-        <p className="muted">Tus registros se guardan solo en este dispositivo. Descarga una copia para no perderlos; incluye las fotos, los audios y los archivos.</p>
-        {host.files && <div className="row"><button className="btn" onClick={() => void download()}>Descargar copia</button>
-          <button className="btn" onClick={() => file.current?.click()}>Restaurar copia</button>
-          <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); e.target.value = ''; }} /></div>}
-        {error && <p className="error" role="alert">{error}</p>}
-        {sure ? <div className="row"><span>¿Borrar todos los hábitos y registros?</span>
-          <button className="btn danger" onClick={() => { const before = state; store.replace({ ...emptyState(), settings: s }); setSure(false); toast('Datos borrados', () => store.replace(before)); }}>Sí, borrar</button>
-          <button className="btn" onClick={() => setSure(false)}>Cancelar</button></div>
-          : <button className="btn danger" onClick={() => setSure(true)}>Borrar datos de este dispositivo</button>}
-      </section>
+      <section><h2 className="inset-title">Tus datos</h2><div className="inset">
+        {host.files && <><button onClick={() => void download()}><b>Descargar una copia</b></button><button onClick={() => file.current?.click()}><b>Restaurar una copia</b></button></>}
+        {sure ? <><button className="bad" onClick={() => { const before = state; store.replace({ ...emptyState(), settings: s }); setSure(false); toast('Datos borrados', () => store.replace(before)); }}><b>Sí, borrar todos los hábitos y registros</b></button><button onClick={() => setSure(false)}><b>Cancelar</b></button></>
+          : <button className="bad" onClick={() => setSure(true)}><b>Borrar datos de este dispositivo</b></button>}</div>
+        <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); e.target.value = ''; }} />
+        <p className="inset-note">Tus registros se guardan solo en este dispositivo.{host.files && ' La copia incluye las fotos, los audios y los archivos.'}</p>
+        {error && <p className="error" role="alert">{error}</p>}</section>
     </div>
   );
 }
