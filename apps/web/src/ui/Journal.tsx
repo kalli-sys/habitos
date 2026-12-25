@@ -1,14 +1,17 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowLeft, Bold, ChevronLeft, ChevronRight, Heading, Heart, ImagePlus, Italic, List, Mic, Music, Pause, PenLine, Play, Plus, Quote, RefreshCw, Search, SlidersHorizontal, Square, Type, X, type LucideIcon } from 'lucide-react';
-import { addDays, applyFormat, blocksOf, byMonth, clock, dayLabel, entryName, findEntries, formatDay, formatNames, isBlank, monthEnd, monthStart, newEntry, parseTags, plainText, promptFor, tagsOf, weekday, withVersion, type Entry, type Format } from '@habitos/core';
+import { addDays, applyFormat, blocksOf, byMonth, clock, dayLabel, entryName, findEntries, formatDay, formatNames, isBlank, monthEnd, monthStart, newEntry, parseTags, plainText, promptFor, sourceAt, tagsOf, weekday, withVersion, type Entry, type Format } from '@habitos/core';
 import { importAudio, useRecorder } from './audio';
 import { useUi } from './context';
 import { Sheet } from './HabitDialogs';
 import { Fold, MOODS, Panel } from './panels';
 import { importPhoto, usePhoto, volatile } from './photos';
 
-type View = { name: 'list' } | { name: 'read'; id: string } | { name: 'edit'; entry: Entry; isNew: boolean };
+type View = { name: 'list' } | { name: 'read'; id: string } | { name: 'edit'; entry: Entry; isNew: boolean; details?: boolean };
+/** Dónde se tocó la entrada: el campo, el lugar del cursor y su altura en la pantalla. */
+interface Touch { field: 'title' | 'text'; at: number; top: number }
 
 export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<boolean> }) {
   const { state, today } = useUi();
@@ -17,11 +20,19 @@ export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favor
   const write = (patch: Partial<Entry> = {}, day = today) => setView({ name: 'edit', entry: newEntry(crypto.randomUUID(), day, patch), isNew: true });
   const begin = useRef(write);
   useEffect(() => { if (compose?.current) { compose.current = false; begin.current(); } }, [compose]);
+  /** Pasa de leer a escribir en el mismo toque: así el teclado se abre y el texto no se mueve de lugar. */
+  function touch(entry: Entry, t: Touch | 'details') {
+    flushSync(() => setView({ name: 'edit', entry, isNew: false, details: t === 'details' }));
+    if (t === 'details') return;
+    const el = document.getElementById(`j-${t.field}`) as HTMLInputElement | HTMLTextAreaElement | null;
+    if (!el) return;
+    el.focus({ preventScroll: true }); el.setSelectionRange(t.at, t.at); window.scrollBy(0, el.getBoundingClientRect().top - t.top);
+  }
   const place = view.name === 'list' ? '' : view.name === 'read' ? view.id : view.entry.id;
   useEffect(() => { window.scrollTo(0, 0); }, [place, view.name]);
-  if (view.name === 'edit') return <Editor key={view.entry.id} start={view.entry} isNew={view.isNew} onDone={(id) => (id ? read(id) : back())} />;
+  if (view.name === 'edit') return <Editor key={view.entry.id} start={view.entry} isNew={view.isNew} details={view.details} onDone={(id) => (id ? read(id) : back())} />;
   const entry = view.name === 'read' && state.entries.find((e) => e.id === view.id);
-  if (entry) return <Reader entry={entry} onBack={back} onEdit={() => setView({ name: 'edit', entry, isNew: false })} />;
+  if (entry) return <Reader entry={entry} onBack={back} onEdit={(t) => touch(entry, t)} />;
   if (mode === 'photos') return <Photos onOpen={read} onWrite={() => write()} />;
   if (mode === 'favorites') return <Favorites onOpen={read} />;
   return <Entries onOpen={read} onWrite={write} />;
@@ -102,27 +113,44 @@ function Clip({ id, seconds }: { id: string; seconds: number }) {
   );
 }
 
-function Reader({ entry: e, onBack, onEdit }: { entry: Entry; onBack: () => void; onEdit: () => void }) {
+function Reader({ entry: e, onBack, onEdit }: { entry: Entry; onBack: () => void; onEdit: (t: Touch | 'details') => void }) {
   const { store, today, toast } = useUi();
   const [shot, setShot] = useState<number | null>(null), [sure, setSure] = useState(false);
   const near = dayLabel(e.day, today);
   const facts = ([['Ánimo', e.mood && MOODS[e.mood - 1]], ['Lugar', e.place], ['Canción', e.song?.title && [e.song.title, e.song.artist].filter(Boolean).join(', ')], ['Etiquetas', e.tags.map((t) => `#${t}`).join(' ')]] as const).filter(([, v]) => v);
   return (
     <article className="journal read">
-      <div className="jtop"><button className="icon-btn" aria-label="Volver al diario" onClick={onBack}><ArrowLeft size={20} strokeWidth={1.7} /></button><span /><button className="icon-btn" aria-label="Favorita" aria-pressed={e.favorite} onClick={() => store.saveEntry({ ...e, favorite: !e.favorite })}><Heart size={20} strokeWidth={1.7} fill={e.favorite ? 'currentColor' : 'none'} /></button><button className="btn" onClick={onEdit}>Editar</button></div>
+      <div className="jtop"><button className="icon-btn" aria-label="Volver al diario" onClick={onBack}><ArrowLeft size={20} strokeWidth={1.7} /></button><span /><button className="icon-btn" aria-label="Favorita" aria-pressed={e.favorite} onClick={() => store.saveEntry({ ...e, favorite: !e.favorite })}><Heart size={20} strokeWidth={1.7} fill={e.favorite ? 'currentColor' : 'none'} /></button></div>
       {e.photos.length > 0 && <div className="pics tall" data-n={Math.min(3, e.photos.length)}>{e.photos.slice(0, 3).map((p, i) => <Shot key={p} id={p} label={`Ver foto ${i + 1} de ${e.photos.length}`} more={i === 2 ? e.photos.length - 3 : 0} onClick={() => setShot(i)} />)}</div>}
-      <header><p className="when">{near ? `${near}, ` : ''}{formatDay(e.day, { weekday: near ? undefined : 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>{e.title.trim() && <h2 className="serif">{e.title}</h2>}</header>
-      <Written text={e.text} />
+      <header><p className="when">{near ? `${near}, ` : ''}{formatDay(e.day, { weekday: near ? undefined : 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>{e.title.trim() && <h2 className="serif" onClick={(x) => { const p = tapped(x); if (p) onEdit({ field: 'title', at: p.n, top: x.currentTarget.getBoundingClientRect().top }); }}>{e.title}</h2>}</header>
+      <button className="sr" onClick={() => onEdit({ field: 'text', at: e.text.length, top: 160 })}>Editar entrada</button>
+      <Written text={e.text} onTap={(at, top) => onEdit({ field: 'text', at, top })} />
       {e.audios.map((a) => <Clip key={a.id} {...a} />)}
-      {facts.length > 0 && <p className="facts">{facts.map(([k, v]) => <span key={k}><span className="sr">{k}: </span>{v}</span>)}</p>}
+      {facts.length > 0 && <button className="facts" onClick={() => onEdit('details')}>{facts.map(([k, v]) => <span key={k}><span className="sr">{k}: </span>{v}</span>)}</button>}
       {e.versions.length > 0 && <Fold label="Versiones anteriores" count={e.versions.length}><ul className="versions">{e.versions.map((v, i) => <li key={v.at + i}><div><b className="mono">{new Date(v.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</b><p className="clip muted">{v.title && `${v.title}. `}{plainText(v.text)}</p></div><button className="btn" onClick={() => { store.saveEntry(withVersion({ ...e, title: v.title, text: v.text }, e)); toast('Versión recuperada', () => store.saveEntry(e)); }}>Recuperar</button></li>)}</ul></Fold>}
       {sure ? <div className="row"><span>¿Eliminar esta entrada?</span><button className="btn danger" onClick={() => { store.removeEntry(e.id); onBack(); toast('Entrada eliminada', () => store.saveEntry(e)); }}>Sí, eliminar</button><button className="btn" onClick={() => setSure(false)}>Cancelar</button></div> : <button className="linkish start" onClick={() => setSure(true)}>Eliminar entrada</button>}
       {shot !== null && <Viewer photos={e.photos} at={shot} onMove={setShot} onClose={() => setShot(null)} />}
     </article>
   );
 }
-function Written({ text }: { text: string }) {
-  return <div className="written">{blocksOf(text.trim()).map((b, i) => { const kids = b.spans.map((s, n) => { const t = s.italic ? <em>{s.text}</em> : s.text; return s.bold ? <strong key={n}>{t}</strong> : <span key={n}>{t}</span>; }); return b.type === 'title' ? <h3 key={i}>{kids}</h3> : b.type === 'quote' ? <blockquote key={i}>{kids}</blockquote> : <p key={i} className={b.type === 'item' ? 'item' : undefined}>{kids}</p>; })}</div>;
+/** Bloque y número de letra bajo el dedo. Nada si se está seleccionando texto para copiarlo. */
+function tapped(e: React.MouseEvent<HTMLElement>): { block: Element | null; n: number } | null {
+  if (getSelection()?.isCollapsed === false) return null;
+  const d = document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null };
+  const p = d.caretPositionFromPoint?.(e.clientX, e.clientY), r = p ? null : d.caretRangeFromPoint?.(e.clientX, e.clientY), node = p?.offsetNode ?? r?.startContainer, offset = p?.offset ?? r?.startOffset ?? 0;
+  if (!node || !e.currentTarget.contains(node)) return { block: null, n: Infinity };
+  let block: Node = node; while (block !== e.currentTarget && block.parentNode !== e.currentTarget) block = block.parentNode!;
+  const span = document.createRange(); span.selectNodeContents(block); span.setEnd(node, offset);
+  return { block: block === e.currentTarget || !(block instanceof Element) ? null : block, n: span.toString().length };
+}
+function Written({ text, onTap }: { text: string; onTap: (at: number, top: number) => void }) {
+  function tap(e: React.MouseEvent<HTMLDivElement>) {
+    const p = tapped(e); if (!p) return;
+    const lines = text.split('\n'), skip = text.slice(0, text.length - text.trimStart().length).split('\n').length - 1, i = p.block ? [...e.currentTarget.children].indexOf(p.block) + skip : -1, line = lines[i];
+    onTap(line === undefined ? text.length : lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0) + sourceAt(line, p.n), e.currentTarget.getBoundingClientRect().top);
+  }
+  if (!text.trim()) return <div className="written blank" onClick={tap}>Escribe algo…</div>;
+  return <div className="written" onClick={tap}>{blocksOf(text.trim()).map((b, i) => { const kids = b.spans.map((s, n) => { const t = s.italic ? <em>{s.text}</em> : s.text; return s.bold ? <strong key={n}>{t}</strong> : <span key={n}>{t}</span>; }); return b.type === 'title' ? <h3 key={i}>{kids}</h3> : b.type === 'quote' ? <blockquote key={i}>{kids}</blockquote> : <p key={i} className={b.type === 'item' ? 'item' : undefined}>{kids}</p>; })}</div>;
 }
 function Viewer({ photos, at, onMove, onClose }: { photos: string[]; at: number; onMove: (n: number) => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null), url = usePhoto(photos[at]), from = useRef(0);
@@ -140,9 +168,9 @@ function Viewer({ photos, at, onMove, onClose }: { photos: string[]; at: number;
 
 const tools: [Format, LucideIcon][] = [['title', Heading], ['bold', Bold], ['italic', Italic], ['item', List], ['quote', Quote]];
 
-function Editor({ start, isNew, onDone }: { start: Entry; isNew: boolean; onDone: (id: string | null) => void }) {
+function Editor({ start, isNew, details = false, onDone }: { start: Entry; isNew: boolean; details?: boolean; onDone: (id: string | null) => void }) {
   const { state, store, today, toast } = useUi();
-  const [e, setE] = useState(start), [tags, setTags] = useState(start.tags.join(', ')), [status, setStatus] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [format, setFormat] = useState(false), [more, setMore] = useState(false);
+  const [e, setE] = useState(start), [tags, setTags] = useState(start.tags.join(', ')), [status, setStatus] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [format, setFormat] = useState(false), [more, setMore] = useState(details);
   const area = useRef<HTMLTextAreaElement>(null), photos = useRef<HTMLInputElement>(null), sound = useRef<HTMLInputElement>(null);
   const now = useRef(start), timer = useRef<ReturnType<typeof setTimeout>>(undefined), kept = useRef(isNew);
 

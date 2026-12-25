@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
-  strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
+  sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
 const today = '2026-12-24'; // jueves
@@ -292,6 +292,14 @@ describe('día y ritmo', () => {
     const w = habit({ kind: 'accumulate', unit: 'ml', step: 250 });
     expect(amountText(w, 1250, 2000)).toBe('5 de 8 vasos'); expect(stepText(w)).toBe('+1');
     expect(stepText(habit({ kind: 'quantity', unit: 'páginas', step: 5 }))).toBe('+5');
+  });
+  it('el cursor cae en la letra que se tocó aunque el renglón tenga formato', () => {
+    expect(sourceAt('hola **mundo** azul', 7)).toBe(9); expect(sourceAt('- Pan de elote', 3)).toBe(5); expect(sourceAt('# Hola', 0)).toBe(2);
+    expect(sourceAt('hola **mundo**', 10)).toBe(14); expect(sourceAt('', 0)).toBe(0); expect(sourceAt('a _b_ c', 3)).toBe(4);
+  });
+  it('lo que se quitó de la vista no aparece ni se abre', () => {
+    expect(TABS.flatMap(openSubs).some((x) => x.id === 'vision')).toBe(false); expect(resolveRoute('metas', 'vision').sub.id).toBe('objetivos');
+    expect(shownWidgets([{ id: 'vision', size: 's' }, { id: 'water', size: 's' }]).map((w) => w.id)).toEqual(['water']);
   });
   it('no muestra secciones que aún no funcionan', () => TABS.forEach((t) => { expect(openSubs(t).length).toBeGreaterThan(0); expect(openSubs(t).every((s) => !s.phase)).toBe(true); }));
 });

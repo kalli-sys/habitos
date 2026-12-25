@@ -4,17 +4,17 @@ import type { WidgetPlace } from './schema';
 import type { AreaId } from './tokens';
 
 export type WidgetSize = WidgetPlace['size'];
-export interface WidgetInfo { id: string; name: string; about: string; size: WidgetSize; /** Categoría del hábito que lo alimenta. */ needs?: AreaId }
+export interface WidgetInfo { id: string; name: string; about: string; size: WidgetSize; /** Categoría del hábito que lo alimenta. */ needs?: AreaId; /** Se quitó de la vista, igual que su sección. */ hidden?: boolean }
 
 /** Widgets del inicio. El tamaño es el que toman al agregarse. */
-export const WIDGETS: WidgetInfo[] = [
+const all: WidgetInfo[] = [
   { id: 'hero', name: 'Progreso de hoy', about: 'Fecha y porcentaje del día', size: 'm' },
   { id: 'quick', name: 'Cuéntame tu día', about: 'Registro rápido con texto', size: 'm' },
   { id: 'habits', name: 'Hábitos', about: 'Los de hoy, para marcarlos', size: 'm' },
   { id: 'routines', name: 'Rutinas', about: 'Porcentaje de cada rutina', size: 's' },
   { id: 'streaks', name: 'Rachas', about: 'Tus cumplimientos seguidos', size: 'm' },
   { id: 'goals', name: 'Metas', about: 'Avance de tus objetivos', size: 's' },
-  { id: 'vision', name: 'Vision Board', about: 'Tu tablero más reciente', size: 's' },
+  { id: 'vision', name: 'Vision Board', about: 'Tu tablero más reciente', size: 's', hidden: true },
   { id: 'countdown', name: 'Cuenta regresiva', about: 'Días que faltan para tu próxima meta', size: 's' },
   { id: 'water', name: 'Hidratación', about: 'Agua de hoy', size: 's', needs: 'water' },
   { id: 'sleep', name: 'Sueño', about: 'Horas de los últimos siete días', size: 's' },
@@ -26,6 +26,9 @@ export const WIDGETS: WidgetInfo[] = [
   { id: 'journal', name: 'Diario', about: 'Tu entrada más reciente', size: 's' },
   { id: 'map', name: 'Mapa de constancia', about: 'Actividad de los últimos doce meses', size: 'l' },
 ];
+export const WIDGETS = all.filter((w) => !w.hidden);
+/** Los elegidos que siguen disponibles. */
+export const shownWidgets = (list: WidgetPlace[]) => list.filter((w) => WIDGETS.some((x) => x.id === w.id));
 // Pocos al empezar: el resto se agrega desde «Editar vista».
 const starting = ['hero', 'habits', 'water', 'checkin', 'goals'];
 export const DEFAULT_WIDGETS: WidgetPlace[] = starting.map((id) => ({ id, size: WIDGETS.find((w) => w.id === id)!.size }));

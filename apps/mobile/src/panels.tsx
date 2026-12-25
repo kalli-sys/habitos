@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Angry, Frown, Laugh, Meh, Smile, Check, ChevronDown, Flame, Plus, X } from 'lucide-react-native';
-import {
+import { shownWidgets,
   activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, parseQuick, progressOn, ruleText, scheduleOn, stepText, streakOf, targetOn, timeText, valueOn, weekStart, widgetHabit,
   type Habit, type QuickItem,
 } from '@habitos/core';
@@ -283,7 +283,7 @@ export function Home() {
   const editor = <Pad label="Editar vista" onPress={() => router.push('/vista')} style={{ alignSelf: 'center', paddingHorizontal: 22 }} />;
   if (state.widgets) {
     const basis = { s: '30%', m: '48%', l: '100%' } as const;
-    return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{strip}{state.widgets.map((w) => { const x = part(w.id); return x && <View key={w.id} style={{ flexGrow: 1, flexShrink: 1, flexBasis: wide ? basis[w.size] : '100%' }}>{x}</View>; })}{!state.widgets.length && <Text dim>Tu inicio está vacío. Agrega lo que quieras ver.</Text>}<View style={{ width: '100%' }}>{editor}</View></View>;
+    return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{strip}{shownWidgets(state.widgets).map((w) => { const x = part(w.id); return x && <View key={w.id} style={{ flexGrow: 1, flexShrink: 1, flexBasis: wide ? basis[w.size] : '100%' }}>{x}</View>; })}{!shownWidgets(state.widgets).length && <Text dim>Tu inicio está vacío. Agrega lo que quieras ver.</Text>}<View style={{ width: '100%' }}>{editor}</View></View>;
   }
   const left = ['hero', 'habits'], right = ['water', 'mood', 'goals'];
   return <>{strip}{wide ? <View style={{ flexDirection: 'row', gap: 16 }}><View style={{ flex: 1.15, gap: 16 }}>{col(left)}</View><View style={{ flex: 1, gap: 16 }}>{col(right)}</View></View> : <View style={{ gap: 16 }}>{col([...left, ...right])}</View>}{editor}</>;

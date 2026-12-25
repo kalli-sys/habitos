@@ -8,6 +8,8 @@ export interface SubTab {
   hint?: string;
   /** Fase del plan en la que se construye. Sin fase: ya funciona. */
   phase?: number;
+  /** Funciona, pero se quitó de la vista. Lo guardado se conserva; borrar esta marca la devuelve. */
+  hidden?: boolean;
   /** Qué contendrá, para explicarlo mientras no exista. */
   about?: string;
 }
@@ -25,7 +27,7 @@ export const TABS: Tab[] = [
   { id: 'metas', label: 'Metas', area: 'goals', subs: [
     { id: 'objetivos', label: 'Objetivos', hint: 'Toca una meta para actualizarla.' },
     { id: 'mapa', label: 'Mapa', hint: 'Tus metas e ideas, conectadas.' },
-    { id: 'vision', label: 'Vision Board', hint: 'Fotos y frases de lo que quieres vivir.' },
+    { id: 'vision', label: 'Vision Board', hint: 'Fotos y frases de lo que quieres vivir.', hidden: true },
   ] },
   { id: 'bienestar', label: 'Bienestar', area: 'wellness', subs: [
     { id: 'salud', label: 'Salud', hint: 'Agua, sueño y movimiento de hoy.' },
@@ -42,10 +44,10 @@ export const TABS: Tab[] = [
 ];
 
 /** Secciones que ya funcionan. Las demás no se muestran hasta estar listas. */
-export const openSubs = (t: Tab) => t.subs.filter((s) => !s.phase);
+export const openSubs = (t: Tab) => t.subs.filter((s) => !s.phase && !s.hidden);
 
 /** Convierte una ruta cualquiera en una pestaña y subpestaña válidas. */
 export function resolveRoute(tab?: string, sub?: string): { tab: Tab; sub: SubTab } {
   const t = TABS.find((x) => x.id === tab) ?? TABS[0]!;
-  return { tab: t, sub: t.subs.find((x) => x.id === sub) ?? t.subs[0]! };
+  return { tab: t, sub: t.subs.find((x) => x.id === sub && !x.hidden) ?? t.subs[0]! };
 }

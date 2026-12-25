@@ -35,6 +35,13 @@ export function blocksOf(text: string): TextBlock[] {
     return { type: type ?? 'text', spans: spansOf(type ? line.slice(2) : line) };
   });
 }
+/** Lugar en el texto original que corresponde a la letra `n` de un renglón ya con formato, para poner ahí el cursor. */
+export function sourceAt(line: string, n: number): number {
+  const b = blocksOf(line)[0]!, seen = b.spans.map((x) => x.text).join(''); let at = b.type === 'text' ? 0 : 2;
+  if (n >= seen.length) return line.length;
+  for (let i = 0; i < n; i++) at = line.indexOf(seen[i]!, at) + 1;
+  return at;
+}
 export const plainText = (text: string) => blocksOf(text).map((b) => b.spans.map((x) => x.text).join('')).filter(Boolean).join(' ');
 
 /** Pone o quita un formato en la selección y devuelve dónde queda el cursor. */

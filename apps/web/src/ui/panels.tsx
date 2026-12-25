@@ -1,7 +1,7 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import { Activity, Angry, BookOpen, Check, ChevronDown, Droplet, Flame, Frown, Hourglass, Laugh, Meh, Minus, Moon, PenLine, Plus, Repeat2, Smile, SlidersHorizontal, Sparkles, Target, Footprints, type LucideIcon } from 'lucide-react';
-import {
+import { shownWidgets,
   activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, logIndex, progressOn, ruleText, scheduleOn, stepText, streakOf,
   targetOn, valueOn, weekStart, widgetHabit, type Habit,
 } from '@habitos/core';
@@ -279,7 +279,7 @@ export function Home() {
   };
   const strip = active.length > 0 && <DayStrip day={day} onPick={setDay} />;
   const editor = <><button className="btn edit-view" onClick={() => setEditing(true)}><SlidersHorizontal size={16} strokeWidth={1.7} />Editar vista</button>{editing && <EditView onClose={() => setEditing(false)} />}</>;
-  if (state.widgets) return <div className="free">{strip}{state.widgets.map((w) => { const x = part(w.id); return x && <div key={w.id} data-size={w.size}>{x}</div>; })}{!state.widgets.length && <p className="muted">Tu inicio está vacío. Agrega lo que quieras ver.</p>}{editor}</div>;
+  if (state.widgets) return <div className="free">{strip}{shownWidgets(state.widgets).map((w) => { const x = part(w.id); return x && <div key={w.id} data-size={w.size}>{x}</div>; })}{!shownWidgets(state.widgets).length && <p className="muted">Tu inicio está vacío. Agrega lo que quieras ver.</p>}{editor}</div>;
   return (
     <div className="home">{strip}
       <div className="col">{part('hero')}{part('habits')}</div>
