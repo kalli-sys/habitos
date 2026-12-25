@@ -14,6 +14,7 @@ import { QuickForm } from './Quick';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
 import { EditView } from './Widgets';
+import { Pages } from './Pages';
 
 export function Panel({ title, icon: I, meta, className = '', children, style }: { title: ReactNode; icon?: LucideIcon; meta?: ReactNode; className?: string; children: ReactNode; style?: React.CSSProperties }) {
   return (
@@ -69,7 +70,7 @@ export function HabitRow({ h, side, day }: { h: Habit; /** Sustituye la racha. *
 export function DayList({ due, day }: { due: Habit[]; day?: string }) {
   const { idx, today } = useUi(), on = day ?? today;
   const list = [...due.filter((h) => !isMet(h, idx, on)), ...due.filter((h) => isMet(h, idx, on))];
-  return list.length ? <ul className="rows">{list.map((h) => <HabitRow key={h.id} h={h} day={day} />)}</ul> : <p className="muted">Día de descanso.</p>;
+  return list.length ? <Pages items={list} label="hábitos del día" filter={on}>{(shown) => <ul className="rows">{shown.map((h) => <HabitRow key={h.id} h={h} day={day} />)}</ul>}</Pages> : <p className="muted">Día de descanso.</p>;
 }
 /** Los últimos siete días. Elegir uno muestra sus hábitos para revisarlos o marcarlos. */
 export function DayStrip({ day, onPick }: { day: string; onPick: (d: string) => void }) {

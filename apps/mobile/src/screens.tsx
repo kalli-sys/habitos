@@ -8,6 +8,7 @@ import { store } from './storage';
 import { capital, DayList, DayStrip, Fold, HabitRow, Home } from './panels';
 import { Routines } from './Routines';
 import { Emotions, GoalMap, Goals, Health, Stats, Wheel } from './sections';
+import { Pages, ToTop, useToTop } from './Pages';
 import { Entries, Favorites, Photos } from './Journal';
 import { Vision } from './Vision';
 import { Button, Card, Glass, Panel, s, Segment, Text, Title, useUi } from './ui';
@@ -28,10 +29,11 @@ export function TabScreen({ id }: { id: TabId }) {
     'inicio/resumen': <Home />, 'habitos/hoy': <MyHabits />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/favoritos': <Favorites />,
   };
+  const { box, toTop, onScroll } = useToTop(inset.top + 60);
   const error = store.saveError();
   const [y] = useState(() => new Animated.Value(0)), shown = y.interpolate({ inputRange: [34, 58], outputRange: [0, 1], extrapolate: 'clamp' });
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}><Animated.ScrollView onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: Platform.OS !== 'web' })} scrollEventThrottle={16} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: inset.top + 20, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 18, gap: 18, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}><ToTop.Provider value={toTop}><Animated.ScrollView ref={box} onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: Platform.OS !== 'web', listener: onScroll })} scrollEventThrottle={16} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: inset.top + 20, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 18, gap: 18, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
       <View style={[s.row, { alignItems: 'flex-start' }]}>
         <View style={{ flex: 1, gap: 4 }}><Title size={32}>{home ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</Title>
           <Text dim>{home ? capital(formatDay(today)) : cur.hint}</Text></View>
@@ -40,7 +42,7 @@ export function TabScreen({ id }: { id: TabId }) {
       {subs.length > 1 && <Segment tabs label={tab.label} value={sub} options={subs.map((x) => [x.id, x.label])} onPick={setSub} style={{ width: '100%', maxWidth: 480 }} />}
       {error && <Card><Text accessibilityRole="alert">{error}</Text></Card>}
       {views[`${id}/${sub}`]}
-    </Animated.ScrollView>
+    </Animated.ScrollView></ToTop.Provider>
       {!wide && <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: inset.top + 46, paddingTop: inset.top, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomWidth: 1, borderColor: `${c.ink}12`, opacity: shown }}><Glass /><Text size={17} style={{ fontWeight: '600' }}>{tab.label}</Text></Animated.View>}
     </View>
   );
@@ -70,7 +72,7 @@ function MyHabits() {
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: 18 }}>
         <View style={wide && { flex: 1.15 }}><Panel title={day === today ? 'Hoy' : capital(formatDay(day))} meta={`${done} de ${due.length}`}>{due.length ? <DayList due={due} day={day} /> : <Text dim>Este día no toca ningún hábito.</Text>}</Panel></View>
         <View style={[{ gap: 12 }, wide && { flex: 1 }]}>{active.length > 0 && <Routines />}
-          <View style={{ paddingHorizontal: 4 }}><Fold label="Todos mis hábitos" count={active.length}>{active.map(listed)}{old.length > 0 && <Fold label="Archivados" count={old.length}>{old.map(listed)}</Fold>}</Fold></View></View>
+          <View style={{ paddingHorizontal: 4 }}><Fold label="Todos mis hábitos" count={active.length}><Pages items={active} label="hábitos" gap={0}>{(shown) => shown.map(listed)}</Pages>{old.length > 0 && <Fold label="Archivados" count={old.length}><Pages items={old} label="hábitos archivados" gap={0}>{(shown) => shown.map(listed)}</Pages></Fold>}</Fold></View></View>
       </View></>
   );
 }

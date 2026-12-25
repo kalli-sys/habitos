@@ -412,3 +412,7 @@ textarea.page-title.page-title{width:100%;min-height:0;margin:4px 0 6px;padding:
 
 .leaf-open{margin-top:14px}.ink-choice[aria-label=Punta]{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:359px){.ink-colors{gap:4px 0}.ink-colors>*{width:40px;height:40px;padding:6px}.ink-choice[aria-label=Punta] button{font-size:.72rem;padding-inline:0}}
+/* Hojas de una lista */
+.pages{display:contents}.pages>:first-child{scroll-margin-top:76px}
+.pager{grid-column:1/-1;flex-basis:100%;display:grid;justify-items:center;gap:2px;margin-top:14px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}.pager>div{display:flex;align-items:center;gap:2px}.pager small{color:var(--ink3);font-size:.84rem;font-variant-numeric:tabular-nums}
+.pager div>button:not(.icon-btn){min-width:40px;height:44px;padding:0 6px;border-radius:22px;color:var(--ink2);font-variant-numeric:tabular-nums}.pager div>button:not(.icon-btn):hover{color:var(--ink)}.pager [aria-current=page]{color:var(--ink)!important;font-weight:600;background:var(--raised)}.sheet .pager [aria-current=page]{background:color-mix(in srgb,var(--ink) 14%,transparent)}.pager span{width:20px;text-align:center;color:var(--ink3)}.pager .icon-btn:disabled{opacity:.3}

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { ChevronLeft, ChevronRight, FileText, Heart, LayoutGrid, List, Mic, Paperclip, Pause, PenLine, Play, RefreshCw, Search, X } from 'lucide-react-native';
 import { addDays, byMonth, clock, entryName, findEntries, formatDay, MAX_AUDIO_SECONDS, monthEnd, monthStart, plainText, promptFor, tagsOf, weekday, type Entry } from '@habitos/core';
+import { Pages } from './Pages';
 import { capital, MOODS } from './panels';
 import { audioUri, photoUri, saveAudio, useArrivals } from './photos';
 import { IconButton } from './Routines';
@@ -15,7 +16,7 @@ import { Card, Chip, Field, Group, Small, Pad, Panel, s, Text, useUi, Title } fr
 export function Entries() {
   const { state, today, c } = useUi();
   const router = useRouter();
-  const [q, setQ] = useState(''), [tag, setTag] = useState(''), [mood, setMood] = useState(0), [day, setDay] = useState(''), [skip, setSkip] = useState(0), [find, setFind] = useState(false), [n, setN] = useState(30), [compact, setCompact] = useState(() => prefs.get('diario') === 'lista');
+  const [q, setQ] = useState(''), [tag, setTag] = useState(''), [mood, setMood] = useState(0), [day, setDay] = useState(''), [skip, setSkip] = useState(0), [find, setFind] = useState(false), [compact, setCompact] = useState(() => prefs.get('diario') === 'lista');
   const all = findEntries(state.entries, { q, tag, mood }), list = day ? all.filter((e) => e.day === day) : all, tags = tagsOf(state.entries), ask = promptFor(today, skip);
   const clear = () => { setQ(''); setTag(''); setMood(0); setDay(''); };
   return (
@@ -27,8 +28,7 @@ export function Entries() {
         {tags.length > 0 && <Group label="Etiqueta">{tags.slice(0, 20).map((t) => <Chip key={t} label={t} on={t === tag} onPress={() => setTag(t === tag ? '' : t)} />)}</Group>}
         <Group label="Ánimo">{MOODS.map((m, i) => <Chip key={m} label={m} on={mood === i + 1} onPress={() => setMood(mood === i + 1 ? 0 : i + 1)} />)}</Group></View>}
       {Boolean(q || tag || mood || day) && <View style={s.wrap} accessibilityLiveRegion="polite"><Text dim style={{ alignSelf: 'center' }}>{list.length} {list.length === 1 ? 'entrada' : 'entradas'}{day ? ` del ${formatDay(day, { day: 'numeric', month: 'long' })}` : ''}</Text><Pad label="Quitar filtros" onPress={clear} style={{ paddingHorizontal: 16 }} />{day !== '' && !list.length && <Pad label="Escribir ese día" onPress={() => router.push({ pathname: '/escribir', params: { day } })} style={{ paddingHorizontal: 16 }} />}</View>}
-      {state.entries.length ? <Listing compact={compact} entries={list.slice(0, n)} /> : <Text dim>Lo que escribas aparecerá aquí, con sus fotos.</Text>}
-      {list.length > n && <Pad label="Ver anteriores" onPress={() => setN(n + 30)} />}
+      {state.entries.length ? <Listing compact={compact} entries={list} filter={`${q}|${tag}|${mood}|${day}`} /> : <Text dim>Lo que escribas aparecerá aquí, con sus fotos.</Text>}
     </View>
   );
 }
@@ -49,10 +49,10 @@ export const cover = { width: '100%', height: '100%' } as const;
 const Month = ({ day }: { day: string }) => <Small accessibilityRole="header">{capital(formatDay(day, { month: 'long', year: 'numeric' }))}</Small>;
 export const Photo = ({ id, style, label }: { id: string; style: object; label?: string }) => { const { c } = useUi(); useArrivals(); const uri = photoUri(id); return uri ? <Image source={{ uri }} style={style} resizeMode="cover" accessibilityLabel={label} /> : <View style={[style, { backgroundColor: c.raised, justifyContent: 'center', padding: 6 }]}><Text dim size={12}>No está en este dispositivo</Text></View>; };
 
-function Listing({ entries, compact }: { entries: Entry[]; compact?: boolean }) {
+function Listing({ entries, filter, compact }: { entries: Entry[]; filter?: string; compact?: boolean }) {
   const { c } = useUi();
   const router = useRouter();
-  return <>{byMonth(entries).map((m) => <View key={m.month} style={{ gap: 14, width: '100%', maxWidth: 680, alignSelf: 'center' }}><Month day={m.month} />{m.entries.map((e) => {
+  return <Pages items={entries} label="entradas" filter={filter} gap={18}>{(shown) => byMonth(shown).map((m) => <View key={m.month} style={{ gap: 14, width: '100%', maxWidth: 680, alignSelf: 'center' }}><Month day={m.month} />{m.entries.map((e) => {
     const text = plainText(e.text), title = e.title.trim();
     if (compact) return <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`${formatDay(e.day)}: ${entryName(e)}${e.favorite ? ', favorita' : ''}`} onPress={() => router.push({ pathname: '/entrada', params: { id: e.id } })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, marginVertical: -7, marginHorizontal: -10, paddingHorizontal: 10, borderRadius: 12, backgroundColor: pressed ? `${c.ink}10` : 'transparent' })}><View style={{ width: 26, alignItems: 'center' }}>{e.icon ? <RNText style={{ fontSize: 20 }}>{e.icon}</RNText> : <FileText size={18} strokeWidth={1.5} color={c.ink3} />}</View><Text bold numberOfLines={1} style={{ flex: 1 }}>{entryName(e)}</Text>{e.favorite && <Heart size={14} color={c.label} fill={c.label} />}<Small>{formatDay(e.day, { weekday: 'short', day: 'numeric' })}</Small></Pressable>;
     return (
@@ -61,7 +61,7 @@ function Listing({ entries, compact }: { entries: Entry[]; compact?: boolean }) 
         <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 16, gap: 7 }}>{e.icon && <RNText style={{ fontSize: 26, lineHeight: 34 }}>{e.icon}</RNText>}{Boolean(title || !text) && <Serif size={24}>{title || entryName(e)}</Serif>}{text !== '' && (title ? <Text dim numberOfLines={2} style={{ lineHeight: 24 }}>{text}</Text> : <Serif size={21} numberOfLines={4} style={{ lineHeight: 29 }}>{text}</Serif>)}
           <View style={[s.row, { gap: 10, marginTop: 5 }]}><Small style={{ flex: 1 }}>{capital(formatDay(e.day, { weekday: 'long', day: 'numeric' }))}{e.place ? `, ${e.place}` : ''}</Small>{e.files.length > 0 && <Paperclip size={15} strokeWidth={1.6} color={c.ink3} />}{e.audios.length > 0 && <Mic size={15} strokeWidth={1.6} color={c.ink3} />}{e.favorite && <Heart size={15} color={c.label} fill={c.label} />}</View></View></Pressable>
     );
-  })}</View>)}</>;
+  })}</View>)}</Pages>;
 }
 export function Calendar({ has, day, onPick }: { has?: Set<string>; day: string; onPick: (d: string) => void }) {
   const { today, c } = useUi();
@@ -82,7 +82,8 @@ export function Photos() {
   const router = useRouter(), wide = useWindowDimensions().width >= 720;
   const list = findEntries(useUi().state.entries).filter((e) => e.photos.length);
   if (!list.length) return <Hint title="Tu álbum empieza aquí" text="Las fotos que agregues a tus entradas aparecerán juntas, por mes."><Pad lit label="Crear una entrada" onPress={() => router.push('/escribir')} style={{ paddingHorizontal: 20 }} /></Hint>;
-  return <>{byMonth(list).map((m) => <View key={m.month} style={{ gap: 8 }}><Month day={m.month} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3, borderRadius: 20, overflow: 'hidden' }}>{m.entries.flatMap((e) => e.photos.map((p) => <Pressable key={e.id + p} accessibilityRole="button" accessibilityLabel={`${entryName(e)}, ${formatDay(e.day)}`} onPress={() => router.push({ pathname: '/entrada', params: { id: e.id } })} style={{ width: wide ? '19.6%' : '32.8%', aspectRatio: 1 }}><Photo id={p} style={cover} /></Pressable>))}</View></View>)}</>;
+  const all = list.flatMap((e) => e.photos.map((p) => ({ ...e, photos: [p] })));
+  return <Pages items={all} label="fotografías" gap={18}>{(shown) => byMonth(shown).map((m) => <View key={m.month} style={{ gap: 8 }}><Month day={m.month} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3, borderRadius: 20, overflow: 'hidden' }}>{m.entries.flatMap((e) => e.photos.map((p) => <Pressable key={e.id + p} accessibilityRole="button" accessibilityLabel={`${entryName(e)}, ${formatDay(e.day)}`} onPress={() => router.push({ pathname: '/entrada', params: { id: e.id } })} style={{ width: wide ? '19.6%' : '32.8%', aspectRatio: 1 }}><Photo id={p} style={cover} /></Pressable>))}</View></View>)}</Pages>;
 }
 export function JournalCard() {
   const e = findEntries(useUi().state.entries)[0], router = useRouter();

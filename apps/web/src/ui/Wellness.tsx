@@ -4,11 +4,13 @@ import { Activity } from 'lucide-react';
 import { addDays, formatDay, isBinary } from '@habitos/core';
 import { useUi } from './context';
 import { CheckIn, ENERGY, MOODS, Move, Panel, Sleep, Water } from './panels';
+import { Pages } from './Pages';
 
 export function Health() {
   const { state } = useUi();
   const list = state.habits.filter((h) => !h.archived && !isBinary(h.kind) && h.kind !== 'limit' && h.kind !== 'reduction');
-  return <div className="mosaic">{list.filter((h) => h.area === 'water').map((h) => <Water key={h.id} h={h} />)}<Sleep />{list.filter((h) => h.area === 'health' || h.area === 'wellness').map((h) => <Move key={h.id} h={h} />)}</div>;
+  const cards = [...list.filter((h) => h.area === 'water').map((h) => <Water key={h.id} h={h} />), <Sleep key="sleep" />, ...list.filter((h) => h.area === 'health' || h.area === 'wellness').map((h) => <Move key={h.id} h={h} />)];
+  return <Pages items={cards} label="salud">{(shown) => <div className="mosaic">{shown}</div>}</Pages>;
 }
 
 export function Emotions() {

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowDown, ArrowUp, Trash2, X } from 'lucide-react-native';
 import { addDays, AREA_IDS, areaNames, canTime, formatDay, goalUnitFor, isDayKey, moveItem, type Goal, type MapNode, type Routine } from '@habitos/core';
+import { Pages, ToTop, useToTop } from './Pages';
 import { IconButton } from './Routines';
 import { randomUUID, store } from './storage';
 import { Button, Chip, Field, Group, s, success, Text, useUi, typeface } from './ui';
@@ -11,7 +12,8 @@ const num = (t: string) => Number(t.replace(',', '.'));
 
 function Form({ children }: { children: ReactNode }) {
   const { c } = useUi();
-  return <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>;
+  const { box, toTop, onScroll } = useToTop(12);
+  return <ToTop.Provider value={toTop}><ScrollView ref={box} onScroll={onScroll} scrollEventThrottle={16} style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView></ToTop.Provider>;
 }
 function Problem({ text }: { text: string }) {
   const { area } = useUi();
@@ -32,6 +34,7 @@ export function GoalForm({ goal, seed }: { goal?: Goal; seed?: string }) {
   const [target, setTarget] = useState(String(g.target)), [manual, setManual] = useState(String(g.manual)), [due, setDue] = useState(g.due ?? ''), [step, setStep] = useState(''), [error, setError] = useState('');
   const set = (p: Partial<Goal>) => setG((x) => ({ ...x, ...p }));
   const habit = state.habits.find((h) => h.id === g.habitId);
+  const linkable = state.habits.filter((h) => !h.archived || h.id === g.habitId);
   function save() {
     if (due && !isDayKey(due)) { setError('Escribe la fecha límite como año-mes-día, por ejemplo 2027-12-31.'); return; }
     try { store.saveGoal({ ...g, target: num(target), manual: num(manual) || 0, due: due || undefined }); success(); toast(goal ? 'Meta guardada' : 'Meta creada'); router.back(); } catch (e) { setError((e as Error).message); }
@@ -39,11 +42,11 @@ export function GoalForm({ goal, seed }: { goal?: Goal; seed?: string }) {
   return (
     <Form>
       <Field label="Nombre" value={g.name} maxLength={120} placeholder="Leer 30 libros" onChangeText={(name) => set({ name })} />
-      <Group label="Avanza con un hábito"><Chip label="No, lo anoto yo" on={!habit} onPress={() => set({ habitId: undefined })} />{state.habits.filter((h) => !h.archived || h.id === g.habitId).map((h) => <Chip key={h.id} label={`${h.name} (${goalUnitFor(h)})`} on={h === habit} onPress={() => set({ habitId: h.id, unit: goalUnitFor(h), area: h.area })} />)}</Group>
+      <Group label="Avanza con un hábito"><Chip label="No, lo anoto yo" on={!habit} onPress={() => set({ habitId: undefined })} /><Pages items={linkable} label="hábitos" start={linkable.findIndex((h) => h === habit)}>{(shown) => <View style={s.wrap}>{shown.map((h) => <Chip key={h.id} label={`${h.name} (${goalUnitFor(h)})`} on={h === habit} onPress={() => set({ habitId: h.id, unit: goalUnitFor(h), area: h.area })} />)}</View>}</Pages></Group>
       <View style={s.wrap}><Field label="Objetivo" value={target} onChangeText={setTarget} keyboardType="decimal-pad" /><Field label="Unidad" value={g.unit} editable={!habit} maxLength={20} placeholder="libros" onChangeText={(unit) => set({ unit })} /><Field label={habit ? 'Avance anterior' : 'Llevas'} value={manual} onChangeText={setManual} keyboardType="decimal-pad" /></View>
       <Group label="Fecha límite">{([['Sin fecha', ''], ['En un mes', addDays(today, 30)], ['En tres meses', addDays(today, 90)], [`Fin de ${year}`, `${year}-12-31`]] as const).map(([l, d]) => <Chip key={l} label={l} on={due === d} onPress={() => setDue(d)} />)}</Group>
       <Field label={isDayKey(due) ? formatDay(due, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Otra fecha (año-mes-día)'} value={due} onChangeText={setDue} placeholder="2027-12-31" maxLength={10} />
-      <Group label="Etapas"><View style={{ width: '100%', gap: 6 }}>{g.steps.map((x) => <View key={x.id} style={s.row}><Pressable accessibilityRole="checkbox" accessibilityState={{ checked: x.done }} accessibilityLabel={x.name} onPress={() => set({ steps: g.steps.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) })} style={[s.row, { flex: 1, minHeight: 44 }]}><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: x.done ? c.glow : c.ink3, backgroundColor: x.done ? c.glow : 'transparent' }} /><Text dim={x.done} style={{ flex: 1 }}>{x.name}</Text></Pressable><Bin label={`Quitar ${x.name}`} onPress={() => set({ steps: g.steps.filter((y) => y.id !== x.id) })} /></View>)}
+      <Group label="Etapas"><View style={{ width: '100%', gap: 6 }}><Pages items={g.steps} label="etapas" follow gap={6}>{(shown) => shown.map((x) => <View key={x.id} style={s.row}><Pressable accessibilityRole="checkbox" accessibilityState={{ checked: x.done }} accessibilityLabel={x.name} onPress={() => set({ steps: g.steps.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) })} style={[s.row, { flex: 1, minHeight: 44 }]}><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: x.done ? c.glow : c.ink3, backgroundColor: x.done ? c.glow : 'transparent' }} /><Text dim={x.done} style={{ flex: 1 }}>{x.name}</Text></Pressable><Bin label={`Quitar ${x.name}`} onPress={() => set({ steps: g.steps.filter((y) => y.id !== x.id) })} /></View>)}</Pages>
         <Field label="Nueva etapa" value={step} maxLength={120} onChangeText={setStep} /><Button label="Agregar etapa" disabled={!step.trim()} onPress={() => { set({ steps: [...g.steps, { id: randomUUID(), name: step.trim(), done: false }] }); setStep(''); }} /></View></Group>
       <Group label="Categoría">{AREA_IDS.map((a) => <Chip key={a} dot color={area(a)} label={areaNames[a]} on={a === g.area} onPress={() => set({ area: a })}><View style={[s.row]}><Text size={15}>{areaNames[a]}</Text></View></Chip>)}</Group>
       <Problem text={error} /><Button label={goal ? 'Guardar cambios' : 'Crear meta'} color={c.glow} onPress={save} />
@@ -60,7 +63,7 @@ export function NodeForm({ node }: { node: MapNode }) {
   return (
     <Form>
       <Field label="Nombre" value={label} onChangeText={setLabel} maxLength={60} selectTextOnFocus />
-      <Group label="Meta vinculada"><Chip label="Ninguna" on={!goalId} onPress={() => setGoalId('')} />{state.goals.map((g) => <Chip key={g.id} label={g.name} on={g.id === goalId} onPress={() => setGoalId(g.id)} />)}</Group>
+      <Group label="Meta vinculada"><Chip label="Ninguna" on={!goalId} onPress={() => setGoalId('')} /><Pages items={state.goals} label="metas" start={state.goals.findIndex((g) => g.id === goalId)}>{(shown) => <View style={s.wrap}>{shown.map((g) => <Chip key={g.id} label={g.name} on={g.id === goalId} onPress={() => setGoalId(g.id)} />)}</View>}</Pages></Group>
       <Problem text={error} /><Button label="Guardar" color={c.glow} onPress={() => { try { store.saveNode({ ...node, label, goalId: goalId || undefined }); router.back(); } catch (e) { setError((e as Error).message); } }} />
       <Remove label={node.parent ? 'Quitar del mapa' : 'Eliminar el mapa'} ask={kids ? 'También se quitarán todas sus ramas.' : '¿Quitar esta idea?'} onRemove={() => { const before = store.getState(); router.back(); store.removeNode(node.id); toast(`${node.label} quitada del mapa`, () => store.replace(before)); }} />
     </Form>
@@ -98,10 +101,10 @@ export function RoutineForm({ routine }: { routine?: Routine }) {
     <Form>
       <Field label="Nombre" value={name} maxLength={60} placeholder="Rutina de mañana" onChangeText={setName} />
       <Field label="Horario de 24 horas (opcional)" value={at} maxLength={5} placeholder="07:30" keyboardType="numbers-and-punctuation" onChangeText={setAt} />
-      {items.length > 0 && <Group label="Orden y temporizador en minutos"><View style={{ width: '100%', gap: 10 }}>{items.map((i, n) => { const h = state.habits.find((x) => x.id === i.habitId); return h && <View key={i.habitId} style={{ borderBottomWidth: 1, borderBottomColor: c.line, paddingBottom: 8 }}><Text bold>{n + 1}. {h.name}</Text>
+      {items.length > 0 && <Group label="Orden y temporizador en minutos"><View style={{ width: '100%', gap: 10 }}><Pages items={items} label="la rutina" follow gap={10}>{(shown, from) => shown.map((i, k) => { const n = from + k, h = state.habits.find((x) => x.id === i.habitId); return h && <View key={i.habitId} style={{ borderBottomWidth: 1, borderBottomColor: c.line, paddingBottom: 8 }}><Text bold>{n + 1}. {h.name}</Text>
         <View style={[s.row, { gap: 2 }]}><View style={{ flex: 1 }}>{canTime(h) && <TextInput accessibilityLabel={`Minutos para ${h.name}`} placeholder="Sin tiempo" placeholderTextColor={c.ink3} keyboardType="number-pad" value={i.minutes} onChangeText={(t) => setItems(items.map((x) => (x === i ? { ...x, minutes: t.replace(/\D/g, '').slice(0, 3) } : x)))} style={{ maxWidth: 120, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, color: c.ink, paddingHorizontal: 12, fontSize: 16, fontFamily: typeface().fontFamily }} />}</View>
-          <IconButton icon={ArrowUp} label={`Subir ${h.name}`} disabled={!n} onPress={() => setItems(moveItem(items, n, n - 1))} /><IconButton icon={ArrowDown} label={`Bajar ${h.name}`} disabled={n === items.length - 1} onPress={() => setItems(moveItem(items, n, n + 1))} /><IconButton icon={X} label={`Quitar ${h.name}`} onPress={() => setItems(items.filter((x) => x !== i))} /></View></View>; })}</View></Group>}
-      {free.length > 0 && <Group label="Agregar hábitos">{free.map((h) => <Chip key={h.id} label={h.name} on={false} onPress={() => setItems([...items, { habitId: h.id, minutes: '' }])} />)}</Group>}
+          <IconButton icon={ArrowUp} label={`Subir ${h.name}`} disabled={!n} onPress={() => setItems(moveItem(items, n, n - 1))} /><IconButton icon={ArrowDown} label={`Bajar ${h.name}`} disabled={n === items.length - 1} onPress={() => setItems(moveItem(items, n, n + 1))} /><IconButton icon={X} label={`Quitar ${h.name}`} onPress={() => setItems(items.filter((x) => x !== i))} /></View></View>; })}</Pages></View></Group>}
+      {free.length > 0 && <Group label="Agregar hábitos"><Pages items={free} label="hábitos por agregar">{(shown) => <View style={s.wrap}>{shown.map((h) => <Chip key={h.id} label={h.name} on={false} onPress={() => setItems([...items, { habitId: h.id, minutes: '' }])} />)}</View>}</Pages></Group>}
       <Problem text={error} /><Button label={routine ? 'Guardar cambios' : 'Crear rutina'} color={c.glow} onPress={save} />
       {routine && <Remove label="Eliminar rutina" ask="¿Eliminar la rutina? Tus hábitos y registros se conservan." onRemove={() => { const before = store.getState(); store.removeRoutine(routine.id); toast('Rutina eliminada', () => store.replace(before)); router.back(); }} />}
     </Form>

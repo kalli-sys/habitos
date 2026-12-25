@@ -12,6 +12,7 @@ import { capital, CheckIn, Fold, ENERGY, MOODS, Move, Sleep, streakText, Water }
 import { Empty } from './screens';
 import { randomUUID, store } from './storage';
 import { Bar, Big, Card, Chip, Small, Pad, Panel, s, tap, Text, Title, useUi } from './ui';
+import { Pages } from './Pages';
 
 const useGo = () => {
   const router = useRouter();
@@ -41,7 +42,7 @@ export function Goals() {
     );
   };
   const done = all.filter((x) => x.p.done);
-  return <>{all.filter((x) => !x.p.done).map(card)}{done.length > 0 && <><Title size={18}>Cumplidas</Title>{done.map(card)}</>}<Pad label="Nueva meta" onPress={() => go.goal()} /></>;
+  return <><Pages items={all.filter((x) => !x.p.done)} label="metas" gap={18}>{(shown) => shown.map(card)}</Pages>{done.length > 0 && <><Title size={18}>Cumplidas</Title><Pages items={done} label="metas cumplidas" gap={18}>{(shown) => shown.map(card)}</Pages></>}<Pad label="Nueva meta" onPress={() => go.goal()} /></>;
 }
 
 export function GoalMap() {
@@ -125,7 +126,7 @@ export function Wheel() {
               <SvgText x={lx} y={ly} fontSize={11} fontFamily="HankenGrotesk_400Regular" fill={c.ink2} textAnchor={side}>{a.name.length > 14 ? `${a.name.slice(0, 13)}…` : a.name}</SvgText><SvgText x={lx} y={ly + 13} fontSize={13} fontFamily="HankenGrotesk_500Medium" fill={c.ink} textAnchor={side}>{now?.scores[a.id] ?? '–'}</SvgText></G>; })}
           </Svg></View>
         {low ? <><Text>La más baja ahora: <Text bold>{low.name}</Text>. Empieza por ahí.</Text><Pad label="Crear una meta" onPress={() => go.goal(undefined, `Mejorar ${low.name.toLocaleLowerCase('es')}`)} /></> : <Text dim>Califica cada área del 1 al 10 para ver tu equilibrio.</Text>}
-        {past.length > 0 && <><Small>Comparar con</Small><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>{past.map((w) => <Chip key={w.day} label={formatDay(w.day, { day: 'numeric', month: 'short', year: 'numeric' })} on={w === old} onPress={() => setCompare(w === old ? '' : w.day)} />)}</ScrollView></>}
+        {past.length > 0 && <><Small>Comparar con</Small><Pages items={past} label="ruedas anteriores">{(shown) => <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>{shown.map((w) => <Chip key={w.day} label={formatDay(w.day, { day: 'numeric', month: 'short', year: 'numeric' })} on={w === old} onPress={() => setCompare(w === old ? '' : w.day)} />)}</ScrollView>}</Pages></>}
       </Panel>
       <Card><Fold label="Calificar con barras">
         {areas.map((a) => { const v = now?.scores[a.id] ?? 0; return (
@@ -143,7 +144,7 @@ export function Health() {
   const wide = useWindowDimensions().width >= 900;
   const list = state.habits.filter((h) => !h.archived && !isBinary(h.kind) && h.kind !== 'limit' && h.kind !== 'reduction');
   const cards = [...list.filter((h) => h.area === 'water').map((h) => <Water key={h.id} h={h} />), <Sleep key="sleep" />, ...list.filter((h) => h.area === 'health' || h.area === 'wellness').map((h) => <Move key={h.id} h={h} />)];
-  return wide ? <View style={{ flexDirection: 'row', gap: 14 }}>{[0, 1].map((k) => <View key={k} style={{ flex: 1, gap: 14 }}>{cards.filter((_, i) => i % 2 === k)}</View>)}</View> : <>{cards}</>;
+  return <Pages items={cards} label="salud" gap={18}>{(shown) => wide ? <View style={{ flexDirection: 'row', gap: 14 }}>{[0, 1].map((k) => <View key={k} style={{ flex: 1, gap: 14 }}>{shown.filter((_, i) => i % 2 === k)}</View>)}</View> : shown}</Pages>;
 }
 
 export function Emotions() {
@@ -192,7 +193,7 @@ export function Stats() {
         <View style={s.row}><Pad label="‹ Anterior" name="Mes anterior" onPress={() => setMonth(monthStart(last))} style={{ flex: 1 }} /><Pad label="Siguiente ›" name="Mes siguiente" disabled={end >= today} onPress={() => setMonth(addDays(end, 1))} style={{ flex: 1 }} /></View>
         {one ? <View><View style={{ flexDirection: 'row' }}>{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <Small key={i} style={{ width: `${100 / 7}%`, textAlign: 'center' }}>{d}</Small>)}</View><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{Array.from({ length: weekday(month) }, (_, i) => <View key={i} style={{ width: `${100 / 7}%` }} />)}
           {days.map((d) => { const z = statusOn(one, idx, d, today); return <Pressable key={d} disabled={d > today || d < one.start} accessibilityRole="button" accessibilityLabel={`${formatDay(d)}: ${statusNames[z]}`} onPress={() => mark(one, d)} style={{ width: `${100 / 7}%`, height: 52, alignItems: 'center', justifyContent: 'center', gap: 3 }}><Small size={12}>{Number(d.slice(8))}</Small><DayMark status={z} color={c.glow} size={22} /></Pressable>; })}</View></View>
-          : <MonthGrid habits={active} days={days} onName={setPick} onMark={mark} />}
+          : <Pages items={active} label="hábitos del mes">{(some) => <MonthGrid habits={some} days={days} onName={setPick} onMark={mark} />}</Pages>}
       </Panel>
       <Panel title="Mapa de constancia" meta="12 meses"><YearMap habits={shown} /></Panel>
       <Fold label="Ver registros por día"><Records habits={shown} /></Fold>
@@ -222,16 +223,12 @@ function MonthGrid({ habits, days, onName, onMark }: { habits: Habit[]; days: st
 /** Lo registrado día por día, para revisar cantidades o quitar un error. */
 function Records({ habits }: { habits: Habit[] }) {
   const { state, today, c, toast } = useUi();
-  const [n, setN] = useState(7);
-  const by = new Map(habits.map((h) => [h.id, h])), days = new Map<string, typeof state.logs>();
-  for (const l of state.logs) if (!l.deleted && l.day <= today && by.has(l.habitId)) days.set(l.day, [...(days.get(l.day) ?? []), l]);
-  const keys = [...days.keys()].sort().reverse();
-  if (!keys.length) return <Text dim>Todavía no hay registros.</Text>;
+  const by = new Map(habits.map((h) => [h.id, h])), logs = state.logs.filter((l) => !l.deleted && l.day <= today && by.has(l.habitId)).sort((a, b) => b.day.localeCompare(a.day));
+  if (!logs.length) return <Text dim>Todavía no hay registros.</Text>;
   return (
-    <>
-      {keys.slice(0, n).map((d) => <View key={d} style={{ marginTop: 8 }}><Text bold>{d === today ? 'Hoy' : capital(formatDay(d))}</Text>{days.get(d)!.map((l) => { const h = by.get(l.habitId)!; return <View key={l.id} style={[s.row, { minHeight: 44 }]}><Text dim style={{ flex: 1 }}>{h.name}</Text><Small>{isBinary(h.kind) ? 'Completado' : `${formatNumber(l.value)} ${h.unit}`}</Small>
+    <Pages items={logs} label="registros" filter={habits.length === 1 ? habits[0]!.id : ''}>
+      {(shown) => [...new Set(shown.map((l) => l.day))].map((d) => <View key={d} style={{ marginTop: 8 }}><Text bold>{d === today ? 'Hoy' : capital(formatDay(d))}</Text>{shown.filter((l) => l.day === d).map((l) => { const h = by.get(l.habitId)!; return <View key={l.id} style={[s.row, { minHeight: 44 }]}><Text dim style={{ flex: 1 }}>{h.name}</Text><Small>{isBinary(h.kind) ? 'Completado' : `${formatNumber(l.value)} ${h.unit}`}</Small>
         <Pressable accessibilityRole="button" accessibilityLabel={`Quitar registro de ${h.name}`} onPress={() => { store.removeLog(l.id); toast(`${h.name}: registro quitado`, () => store.restoreLog(l.id)); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><X size={17} strokeWidth={1.7} color={c.ink3} /></Pressable></View>; })}</View>)}
-      {keys.length > n && <Pad label="Ver días anteriores" onPress={() => setN(n + 14)} />}
-    </>
+    </Pages>
   );
 }

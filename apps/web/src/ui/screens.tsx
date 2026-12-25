@@ -11,6 +11,7 @@ import { streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
 import { DayList, DayStrip, Fold, Panel, Starter } from './panels';
 import { Routines } from './Routines';
+import { Pages } from './Pages';
 
 /** Los hábitos del día, las rutinas y la lista completa, en una sola pantalla. */
 export function MyHabits() {
@@ -40,8 +41,8 @@ function All() {
   const live = found.filter((h) => !h.archived), old = found.filter((h) => h.archived);
   return (
     <>{state.habits.length > 8 && <input id="q" className="search" type="search" placeholder="Buscar un hábito" aria-label="Buscar un hábito" value={q} onChange={(e) => setQ(e.target.value)} />}
-      <ul className="habits">{live.map((h) => <Listed key={h.id} h={h} note={note(h)} />)}</ul>
-      {old.length > 0 && <Fold label="Archivados" count={old.length}><ul className="habits">{old.map((h) => <Listed key={h.id} h={h} note={note(h)} />)}</ul></Fold>}
+      <Pages items={live} label="hábitos" filter={q}>{(shown) => <ul className="habits">{shown.map((h) => <Listed key={h.id} h={h} note={note(h)} />)}</ul>}</Pages>
+      {old.length > 0 && <Fold label="Archivados" count={old.length}><Pages items={old} label="hábitos archivados" filter={q}>{(shown) => <ul className="habits">{shown.map((h) => <Listed key={h.id} h={h} note={note(h)} />)}</ul>}</Pages></Fold>}
       {!found.length && <p className="muted">Ningún hábito coincide con «{q}».</p>}</>
   );
 }
@@ -72,7 +73,7 @@ export function Stats() {
         <header><h2 className="cap">{formatDay(month, { month: 'long', year: 'numeric' })}</h2><span className="row">
           <button className="icon-btn" aria-label="Mes anterior" onClick={() => setMonth(monthStart(addDays(month, -1)))}><ChevronLeft size={20} /></button>
           <button className="icon-btn" aria-label="Mes siguiente" disabled={end >= today} onClick={() => setMonth(addDays(end, 1))}><ChevronRight size={20} /></button></span></header>
-        <MonthGrid habits={shown} days={days} onName={one ? undefined : setPick} />
+        <Pages items={shown} label="hábitos del mes" filter={pick}>{(some) => <MonthGrid habits={some} days={days} onName={one ? undefined : setPick} />}</Pages>
       </section>
       <section className="card map"><header><h2>Últimos doce meses</h2></header><YearMap habits={shown} idx={idx} today={today} area={one?.area} /></section>
       <Fold label="Ver registros por día"><Records habits={shown} /></Fold>
@@ -101,16 +102,12 @@ function MonthGrid({ habits, days, onName }: { habits: Habit[]; days: string[]; 
 /** Lo registrado día por día, para revisar cantidades o quitar un error. */
 function Records({ habits }: { habits: Habit[] }) {
   const { state, store, today, toast } = useUi();
-  const [n, setN] = useState(7);
-  const by = new Map(habits.map((h) => [h.id, h])), days = new Map<string, typeof state.logs>();
-  for (const l of state.logs) if (!l.deleted && l.day <= today && by.has(l.habitId)) days.set(l.day, [...(days.get(l.day) ?? []), l]);
-  const keys = [...days.keys()].sort().reverse();
-  if (!keys.length) return <p className="muted">Todavía no hay registros.</p>;
+  const by = new Map(habits.map((h) => [h.id, h])), logs = state.logs.filter((l) => !l.deleted && l.day <= today && by.has(l.habitId)).sort((a, b) => b.day.localeCompare(a.day));
+  if (!logs.length) return <p className="muted">Todavía no hay registros.</p>;
   return (
-    <>{keys.slice(0, n).map((d) => <section key={d} className="log-day"><h3 className="cap">{d === today ? 'Hoy' : formatDay(d)}</h3><ul className="log">{days.get(d)!.map((l) => { const h = by.get(l.habitId)!; return <li key={l.id}>
+    <Pages items={logs} label="registros" filter={habits.length === 1 ? habits[0]!.id : ''}>{(shown) => [...new Set(shown.map((l) => l.day))].map((d) => <section key={d} className="log-day"><h3 className="cap">{d === today ? 'Hoy' : formatDay(d)}</h3><ul className="log">{shown.filter((l) => l.day === d).map((l) => { const h = by.get(l.habitId)!; return <li key={l.id}>
         <i className="dot" style={{ background: areaVar(h.area) }} /><span>{h.name}</span><b>{isBinary(h.kind) ? 'Completado' : `${formatNumber(l.value)} ${h.unit}`}</b>
-        <button className="icon-btn" aria-label={`Quitar registro de ${h.name}`} onClick={() => { store.removeLog(l.id); toast(`${h.name}: registro quitado`, () => store.restoreLog(l.id)); }}><X size={17} strokeWidth={1.7} /></button></li>; })}</ul></section>)}
-      {keys.length > n && <button className="btn" onClick={() => setN(n + 14)}>Ver días anteriores</button>}</>
+        <button className="icon-btn" aria-label={`Quitar registro de ${h.name}`} onClick={() => { store.removeLog(l.id); toast(`${h.name}: registro quitado`, () => store.restoreLog(l.id)); }}><X size={17} strokeWidth={1.7} /></button></li>; })}</ul></section>)}</Pages>
   );
 }
 

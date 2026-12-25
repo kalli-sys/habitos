@@ -5,6 +5,7 @@ import { INK_READY, formatDay, formatNumber, hoursText, inGlasses, isBinary, par
 import { useUi } from './context';
 import { Sheet } from './HabitDialogs';
 import { MoodPicker, MOODS, useLogging } from './panels';
+import { Pages } from './Pages';
 
 const describe = (i: QuickItem, today: string) => {
   const when = i.type === 'unknown' || i.day === today ? '' : ` · ${formatDay(i.day, { weekday: 'long', day: 'numeric' })}`;
@@ -37,7 +38,7 @@ export function QuickForm({ onSaved }: { onSaved?: () => void }) {
   return (
     <>
       {items ? <>
-        <ul className="found">{items.map((i, n) => { const [a, b] = describe(i, today); return <li key={n} data-bad={i.type === 'unknown'}><b>{a}</b><span className="mono">{b}</span><button className="icon-btn" aria-label={`Quitar ${a}`} onClick={() => { const l = items.filter((_, x) => x !== n); setItems(l.length ? l : null); }}><X size={16} /></button></li>; })}</ul>
+        <Pages items={items} label="registros">{(shown, from) => <ul className="found">{shown.map((i, k) => { const n = from + k; const [a, b] = describe(i, today); return <li key={n} data-bad={i.type === 'unknown'}><b>{a}</b><span className="mono">{b}</span><button className="icon-btn" aria-label={`Quitar ${a}`} onClick={() => { const l = items.filter((_, x) => x !== n); setItems(l.length ? l : null); }}><X size={16} /></button></li>; })}</ul>}</Pages>
         <div className="row"><button className="btn accent" disabled={!good.length} onClick={save}>Guardar {good.length || ''}</button><button className="btn" onClick={() => setItems(null)}>Corregir</button></div>
       </> : <form className="quick-form" onSubmit={(e) => { e.preventDefault(); if (text.trim()) sort(); }}>
         <textarea id="quick" data-open={open} rows={open ? 3 : 1} value={text} onFocus={() => setOpen(true)} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) sort(); }} placeholder={open ? 'leí 20 páginas\ntomé dos vasos de agua' : 'Escribe lo que hiciste hoy'} aria-label="Cuéntame tu día" />

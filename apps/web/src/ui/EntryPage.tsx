@@ -12,6 +12,7 @@ import { vaultLink } from './vault';
 import { Clip, inkFiles, Shot, Viewer } from './journal-parts';
 import { MOODS } from './panels';
 import { getPhoto } from './photos';
+import { Pages } from './Pages';
 
 const kinds: [BlockType, LucideIcon, string][] = [['text', Text, 'Escribe sin formato'], ['title', Heading1, 'Encabezado grande'], ['sub', Heading2, 'Encabezado de sección'], ['item', List, 'Puntos'], ['num', ListOrdered, 'Pasos en orden'], ['quote', Quote, 'Una frase o pregunta'], ['note', Sparkles, 'Un recuadro que resalta'], ['rule', Minus, 'Una línea entre secciones']];
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -126,7 +127,7 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
       </div>
       {fresh && !typing && <section className="page-start"><h3>Empieza con</h3><div className="inset">{TEMPLATES.map((t) => <button key={t.name} onClick={() => { set({ title: t.title, icon: t.icon }); editor.current?.set(t.text); }}><span className="page-icon" aria-hidden>{t.icon}</span><b>{t.name}</b></button>)}</div></section>}
       {mic.seconds !== null && <div className="card recording"><i aria-hidden /><b className="mono">{clock(mic.seconds)}</b><span className="muted">Grabando</span><button className="btn" onClick={mic.cancel}>Descartar</button><button className="btn accent" onClick={mic.stop}><Square size={14} />Terminar</button></div>}
-      {e.pages.map((p, i) => <button key={p.id} className="leaf-open" aria-label={`Abrir la hoja ${i + 1} de ${e.pages.length}`} onClick={() => setInk(i)}><Leaf page={p} files={inkFiles} width={1200} /></button>)}
+      <Pages items={e.pages} label="lo escrito a mano" follow>{(shown, from) => shown.map((p, k) => { const i = from + k; return <button key={p.id} className="leaf-open" aria-label={`Abrir la hoja ${i + 1} de ${e.pages.length}`} onClick={() => setInk(i)}><Leaf page={p} files={inkFiles} width={1200} /></button>; })}</Pages>
       <Docs files={loose} onRemove={(id) => { const old = now.current.files; set({ files: old.filter((x) => x.id !== id) }); toast('Archivo quitado', () => set({ files: old })); }} />
       {e.audios.map((a) => <div key={a.id} className="clip-row"><Clip {...a} /><button className="round" aria-label="Quitar audio" onClick={() => { const old = now.current.audios; set({ audios: old.filter((x) => x.id !== a.id) }); toast('Audio quitado', () => set({ audios: old })); }}><X size={17} /></button></div>)}
       <button className="page-rest" tabIndex={-1} aria-hidden onClick={() => editor.current?.focus()} />

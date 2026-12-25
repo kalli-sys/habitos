@@ -14,6 +14,7 @@ import { store } from './storage';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
 import { Bar, Big, Card, icons, Small, Pad, Panel, s, success, tap, Text, Tile, Title, typeface, useUi } from './ui';
+import { Pages } from './Pages';
 
 const units: Record<string, string> = { días: 'día', semanas: 'semana', meses: 'mes' };
 export const streakText = (n: number, unit: string) => `${n} ${n === 1 ? units[unit] : unit}`;
@@ -68,7 +69,7 @@ export function HabitRow({ h, note, side, day }: { h: Habit; note?: string; /** 
 export function DayList({ due, day }: { due: Habit[]; day?: string }) {
   const { idx, today, c } = useUi(), on = day ?? today;
   const list = [...due.filter((h) => !isMet(h, idx, on)), ...due.filter((h) => isMet(h, idx, on))];
-  return <View style={{ marginVertical: -8 }}>{list.map((h, i) => <View key={h.id} style={{ borderTopWidth: i ? 1 : 0, borderColor: `${c.ink}10` }}><HabitRow h={h} day={day} /></View>)}{!list.length && <Text dim>Día de descanso.</Text>}</View>;
+  return <View style={{ marginVertical: -8 }}><Pages items={list} label="hábitos del día" filter={on} gap={0}>{(shown) => shown.map((h, i) => <View key={h.id} style={{ borderTopWidth: i ? 1 : 0, borderColor: `${c.ink}10` }}><HabitRow h={h} day={day} /></View>)}</Pages>{!list.length && <Text dim>Día de descanso.</Text>}</View>;
 }
 /** Los últimos siete días. Elegir uno muestra sus hábitos para revisarlos o marcarlos. */
 export function DayStrip({ day, onPick }: { day: string; onPick: (d: string) => void }) {
@@ -126,8 +127,8 @@ export function QuickForm({ onSaved }: { onSaved?: () => void }) {
   }
   return (
     <View style={{ gap: 12 }}>
-      {items ? <>{items.map((i, n) => { const [a, b] = show(i); return <View key={n} style={[s.row, { minHeight: 46 }]}><Text bold dim={i.type === 'unknown'} style={{ flex: 1 }}>{a}</Text><Small style={{ color: c.label }}>{b}</Small>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ${a}`} hitSlop={10} onPress={() => { const l = items.filter((_, x) => x !== n); setItems(l.length ? l : null); }}><X size={18} color={c.ink2} /></Pressable></View>; })}
+      {items ? <><Pages items={items} label="registros">{(shown, from) => shown.map((i, k) => { const n = from + k; const [a, b] = show(i); return <View key={n} style={[s.row, { minHeight: 46 }]}><Text bold dim={i.type === 'unknown'} style={{ flex: 1 }}>{a}</Text><Small style={{ color: c.label }}>{b}</Small>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ${a}`} hitSlop={10} onPress={() => { const l = items.filter((_, x) => x !== n); setItems(l.length ? l : null); }}><X size={18} color={c.ink2} /></Pressable></View>; })}</Pages>
         <View style={s.row}><Pad lit label={`Guardar ${good.length || ''}`.trim()} disabled={!good.length} onPress={save} style={{ paddingHorizontal: 20 }} /><Pad label="Corregir" onPress={() => setItems(null)} style={{ paddingHorizontal: 20 }} /></View></>
       : <><Area value={text} onChange={setText} label="Cuéntame tu día" onFocus={() => setOpen(true)} small={!open} placeholder={open ? 'leí 20 páginas\ntomé dos vasos de agua' : 'Escribe lo que hiciste hoy'} />
         {open && <Pad lit label="Ordenar" disabled={!text.trim()} onPress={() => setItems(parseQuick(text, state.habits, today))} style={{ alignSelf: 'flex-end', paddingHorizontal: 20 }} />}</>}
