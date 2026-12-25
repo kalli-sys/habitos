@@ -1,4 +1,4 @@
-import { sampleState, type Board } from '@habitos/core';
+import { addDays, newEntry, sampleState, type Board, type DayKey } from '@habitos/core';
 
 const svg = (w: number, h: number, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 /** Ilustraciones de ejemplo: ocupan el lugar de las fotos de la persona. */
@@ -20,4 +20,8 @@ export const sampleBoard: Board = {
   ],
   strokes: [{ id: id(206), color: '#93A1FF', width: 10, points: wave(565, 505, 350) }],
 };
+export const sampleEntry = (today: DayKey) => newEntry(id(304), addDays(today, -2), {
+  title: 'Fin de semana junto al mar', text: 'Salimos temprano y llegamos con el sol. **Todo se sintió más lento.**', photos: ['ejemplo-mar', 'ejemplo-monte'], mood: 5, place: 'Costa de Oaxaca', tags: ['Viajes'],
+  at: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z',
+});
 export const sampleRoutines = sampleState('2026-12-25').routines;

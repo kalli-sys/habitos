@@ -9,4 +9,5 @@ export * from './quick';
 export * from './routines';
 export * from './widgets';
 export * from './vision';
+export * from './journal';
 export * from './sample';

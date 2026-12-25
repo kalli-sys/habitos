@@ -42,11 +42,27 @@ export const settingsSchema = z.object({
   name: z.string().max(60),
   theme: z.enum(['dark', 'light']),
   motion: z.enum(['system', 'reduced']),
+  /** Hábito que se marca solo al escribir en el diario. */
+  writingHabit: z.uuid().optional(),
 });
 const stamp = z.string();
 export const sleepSchema = z.object({ day, hours: z.number().min(0).max(24), updatedAt: stamp });
 export const checkinSchema = z.object({ day, mood: z.number().int().min(1).max(5).optional(), energy: z.number().int().min(1).max(5).optional(), updatedAt: stamp });
 export const lineSchema = z.object({ day, text: z.string().max(2000), updatedAt: stamp });
+const file = z.string().min(1).max(80);
+export const entrySchema = z.object({
+  id: z.uuid(), day, title: z.string().max(120, 'Usa un título de 120 caracteres o menos'), text: z.string().max(50_000, 'Esta entrada ya es muy larga. Continúa en otra.'),
+  /** Identificadores: los archivos se guardan aparte. */
+  photos: z.array(file).max(40, 'Cada entrada admite 40 fotos'), audios: z.array(z.object({ id: file, seconds: z.number().min(0).max(36_000) })).max(20, 'Cada entrada admite 20 audios'),
+  mood: z.number().int().min(1).max(5).optional(), place: z.string().max(120).optional(),
+  song: z.object({ title: z.string().max(120), artist: z.string().max(120).optional() }).optional(),
+  tags: z.array(z.string().min(1).max(30)).max(12), favorite: z.boolean(),
+  /** La nota breve del widget «Una línea al día». */
+  line: z.boolean().optional(),
+  /** Registro que esta entrada creó en el hábito de escritura. */
+  logId: z.uuid().optional(),
+  versions: z.array(z.object({ at: stamp, title: z.string(), text: z.string() })).max(10), at: stamp, updatedAt: stamp,
+});
 export const wheelAreaSchema = z.object({ id: z.string().max(40), name: z.string().trim().min(1, 'Escribe un nombre para cada área').max(24) });
 export const wheelSchema = z.object({ day, scores: z.record(z.string(), z.number().int().min(1).max(10)), updatedAt: stamp });
 export const goalSchema = z.object({
@@ -101,7 +117,9 @@ export const stateSchema = z.object({
   logs: z.array(logSchema),
   sleep: z.array(sleepSchema).default([]),
   checkins: z.array(checkinSchema).default([]),
+  /** Notas de versiones anteriores. Al abrirlas pasan a `entries`. */
   lines: z.array(lineSchema).default([]),
+  entries: z.array(entrySchema).default([]),
   areas: z.array(wheelAreaSchema).min(3, 'La rueda necesita al menos 3 áreas').max(12).default(DEFAULT_AREAS),
   wheels: z.array(wheelSchema).default([]),
   goals: z.array(goalSchema).default([]),
@@ -111,6 +129,7 @@ export const stateSchema = z.object({
   /** Distribución elegida del inicio. Sin ella se usa la inicial. */
   widgets: z.array(widgetSchema).optional(),
 });
+export type Entry = z.infer<typeof entrySchema>;
 export type Board = z.infer<typeof boardSchema>;
 export type BoardItem = z.infer<typeof boardItemSchema>;
 export type InkStroke = z.infer<typeof strokeSchema>;

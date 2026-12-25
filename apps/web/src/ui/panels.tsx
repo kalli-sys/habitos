@@ -9,6 +9,7 @@ import { PctRing, YearMap } from './charts';
 import { Link, useUi } from './context';
 import { streakText } from './HabitDialogs';
 import { RoutinesCard } from './Routines';
+import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
 
 export function Panel({ title, icon: I, meta, className = '', children, style }: { title: string; icon?: LucideIcon; meta?: ReactNode; className?: string; children: ReactNode; style?: React.CSSProperties }) {
@@ -197,12 +198,12 @@ export function Streaks({ habits }: { habits: Habit[] }) {
 
 export function OneLine() {
   const { state, store, today } = useUi();
-  const text = state.lines.find((l) => l.day === today)?.text ?? '';
-  const past = state.lines.filter((l) => l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
+  const text = state.entries.find((l) => l.line && l.day === today)?.text ?? '';
+  const past = state.entries.filter((l) => l.line && l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
   return (
     <Panel title="Una línea al día" icon={PenLine} className="line" meta={text ? 'guardada' : undefined}>
       <textarea id="line-today" rows={2} maxLength={2000} value={text} onChange={(e) => store.setLine(today, e.target.value)} placeholder="¿Qué vale la pena recordar de hoy?" aria-label="¿Qué vale la pena recordar de hoy?" />
-      {past.length > 0 && <ul className="past">{past.map((l) => <li key={l.day}><span className="mono">{formatDay(l.day, { weekday: 'short', day: 'numeric' })}</span> {l.text}</li>)}</ul>}
+      {past.length > 0 && <ul className="past">{past.map((l) => <li key={l.id}><span className="mono">{formatDay(l.day, { weekday: 'short', day: 'numeric' })}</span> {l.text}</li>)}</ul>}
     </Panel>
   );
 }
@@ -305,6 +306,7 @@ export function Home() {
       case 'sleep': return <Sleep />;
       case 'checkin': return <CheckIn />;
       case 'line': return <OneLine />;
+      case 'journal': return <JournalCard />;
       case 'map': return active.length > 0 && <Panel title="Mapa de constancia" className="map-panel" icon={Activity} meta="últimos 12 meses"><YearMap habits={active} idx={idx} today={today} /></Panel>;
       default: return null;
     }

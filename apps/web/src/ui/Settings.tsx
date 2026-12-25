@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { boardPhotos, emptyState, type AppState } from '@habitos/core';
+import { emptyState, usedFiles, type AppState } from '@habitos/core';
 import { useUi } from './context';
 import { getPhoto, putPhoto } from './photos';
 
@@ -13,7 +13,7 @@ export function Settings() {
 
   async function download() {
     const photos: Record<string, string> = {};
-    for (const id of boardPhotos(state.boards)) { const p = await getPhoto(id); if (p) photos[id] = p; }
+    for (const id of usedFiles(state)) { const p = await getPhoto(id); if (p) photos[id] = p; }
     const url = URL.createObjectURL(new Blob([JSON.stringify({ ...state, photos }, null, 2)], { type: 'application/json' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: `habitos-${today}.json` });
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -23,8 +23,8 @@ export function Settings() {
     try {
       const { photos = {}, ...copy } = JSON.parse(await f.text()) as AppState & { photos?: Record<string, string> };
       store.replace(copy as AppState);
-      // Solo imágenes incrustadas: una copia alterada no puede hacer que la app pida nada a internet.
-      for (const [id, url] of Object.entries(photos)) if (/^data:image\/(jpeg|png|webp);base64,/.test(url)) await putPhoto(url, id);
+      // Solo imágenes y audios incrustados: una copia alterada no puede hacer que la app pida nada a internet.
+      for (const [id, url] of Object.entries(photos)) if (/^data:(image\/(jpeg|png|webp)|audio\/[\w.+-]+(;codecs=[\w.,-]+)?);base64,/.test(url)) await putPhoto(url, id);
       setError(''); toast('Copia restaurada', () => store.replace(before)); }
     catch { setError('Ese archivo no es una copia válida de Habitos. Tus datos no cambiaron.'); }
   }
@@ -40,7 +40,7 @@ export function Settings() {
         {Choice({ k: 'motion', label: 'Animaciones', options: [['system', 'Según el dispositivo'], ['reduced', 'Reducidas']] })}</section>
       {host.account}
       <section className="card form"><h2>Tus datos</h2>
-        <p className="muted">Tus registros se guardan solo en este dispositivo. Descarga una copia para no perderlos; incluye las fotos de tus tableros.</p>
+        <p className="muted">Tus registros se guardan solo en este dispositivo. Descarga una copia para no perderlos; incluye las fotos y los audios.</p>
         {host.files && <div className="row"><button className="btn" onClick={() => void download()}>Descargar copia</button>
           <button className="btn" onClick={() => file.current?.click()}>Restaurar copia</button>
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); e.target.value = ''; }} /></div>}

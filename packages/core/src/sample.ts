@@ -1,3 +1,4 @@
+import { newEntry } from './journal';
 import { addDays, weekday, type DayKey } from './dates';
 import type { Habit, Log } from './habits';
 import { DEFAULT_AREAS, type Goal, type MapNode } from './schema';
@@ -48,8 +49,11 @@ export function sampleState(today: DayKey): AppState {
   const rest = [7.5, 8, 6.5, 7.8, 8.2, 7.2, 7.7];
   const sleep = rest.map((hours, i) => ({ day: addDays(today, -i), hours, updatedAt: stamp }));
   const checkins = [4, 3, 4, 5, 4, 2, 4, 4, 3, 5, 4, 4, 3, 4].map((mood, i) => ({ day: addDays(today, -i - 1), mood, energy: Math.min(5, Math.max(1, mood - (i % 3) + 1)), updatedAt: stamp }));
-  const lines = ['Un paseo largo al atardecer. Me hizo falta y lo disfruté.', 'Avancé poco, pero avancé. También cuenta.', 'Cené con mi familia sin mirar el teléfono.']
-    .map((text, i) => ({ day: addDays(today, -1 - i * 2), text, updatedAt: stamp }));
+  const entries = [
+    newEntry(id(301), addDays(today, -1), { title: 'Un paseo largo', text: 'Caminé por el parque al atardecer. _Me hizo falta_ y lo disfruté.\n\n> ¿Qué momento te gustaría conservar?\nLa luz entre los árboles y **no haber mirado el teléfono**.', mood: 4, place: 'Ciudad de México', tags: ['Paseos'], favorite: true }),
+    newEntry(id(302), addDays(today, -3), { text: 'Avancé poco, pero avancé. También cuenta.', mood: 3, tags: ['Crecimiento'] }),
+    newEntry(id(303), addDays(today, -5), { title: 'Cena en familia', text: 'Hoy cociné yo:\n- Sopa de tortilla\n- Pan de elote', mood: 5, tags: ['Familia'], song: { title: 'Sobremesa' } }),
+  ].map((e) => ({ ...e, at: stamp, updatedAt: stamp }));
   const wheel = (day: DayKey, v: number[]) => ({ day, scores: Object.fromEntries(DEFAULT_AREAS.map((a, i) => [a.id, v[i]!])), updatedAt: stamp });
   const goal = (n: number, name: string, area: Habit['area'], target: number, unit: string, extra: Partial<Goal> = {}): Goal =>
     ({ id: id(n), name, area, target, unit, manual: 0, start, due: `${year}-12-31`, steps: [], archived: false, updatedAt: stamp, ...extra });
@@ -66,7 +70,8 @@ export function sampleState(today: DayKey): AppState {
     node(86, 'Lectura', 72), node(87, 'Francés', 72), node(88, 'México', 73), node(89, 'Europa', 73),
   ];
   return {
-    ...emptyState(), habits, logs, sleep, checkins, lines, goals, map,
+    ...emptyState(), habits, logs, sleep, checkins, entries, goals, map,
+    settings: { ...emptyState().settings, writingHabit: id(4) },
     routines: [
       { id: id(91), name: 'Rutina de mañana', at: '07:00', items: [{ habitId: id(2), minutes: 10 }, { habitId: id(5) }, { habitId: id(3) }], updatedAt: stamp },
       { id: id(92), name: 'Rutina de noche', at: '21:30', items: [{ habitId: id(1) }, { habitId: id(4) }], updatedAt: stamp },

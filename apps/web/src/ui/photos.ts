@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-/** Las fotos viven en IndexedDB, fuera del estado: así no llenan el espacio de los registros. */
+/** Las fotos y los audios viven en IndexedDB, fuera del estado: así no llenan el espacio de los registros. */
 interface Saved { url: string; at: number }
 const memory = new Map<string, Saved>();
 let db: Promise<IDBDatabase | null> | undefined;
@@ -27,7 +27,7 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
 export async function putPhoto(url: string, id: string = crypto.randomUUID()): Promise<string> {
   const v = { url, at: Date.now() };
   memory.set(id, v);
-  try { await run('readwrite', (s) => s.put(v, id)); } catch { memory.delete(id); throw new Error('No hay espacio para guardar la foto en este dispositivo.'); }
+  try { await run('readwrite', (s) => s.put(v, id)); } catch { memory.delete(id); throw new Error('No hay espacio para guardar el archivo en este dispositivo.'); }
   return id;
 }
 export async function getPhoto(id: string): Promise<string | undefined> {
@@ -37,7 +37,7 @@ export async function getPhoto(id: string): Promise<string | undefined> {
   if (v) memory.set(id, v);
   return v?.url;
 }
-/** Borra las fotos que ningún tablero usa. Espera un día para que «Deshacer» siempre las encuentre. */
+/** Borra los archivos que nada usa. Espera un día para que «Deshacer» siempre las encuentre. */
 export async function cleanPhotos(used: Set<string>): Promise<void> {
   const d = await open();
   if (!d) return;

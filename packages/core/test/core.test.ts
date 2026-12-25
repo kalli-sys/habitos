@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
-  goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
+  goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
 const today = '2026-12-24'; // jueves
@@ -214,5 +214,43 @@ describe('metas, rueda y mapa', () => {
     const s = mem(), g = goal({}); s.saveGoal(g); const b = board({ items: [item({ goalId: g.id, photo: 'p1', real: 'p2' })] }); s.saveBoard(b); s.removeGoal(g.id);
     expect(s.getState().boards[0]!.items[0]).toMatchObject({ photo: 'p1', goalId: undefined }); expect([...boardPhotos(s.getState().boards)]).toEqual(['p1', 'p2']);
     expect(() => s.saveBoard(board({ name: ' ' }))).toThrow('nombre');
+  });
+  const note = (p: Partial<Entry> = {}) => newEntry(uuid(), today, { text: 'Hola', ...p });
+  it('las notas anteriores pasan al diario una sola vez', () => {
+    const m = new Map<string, string>(), kv = { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => void m.set(k, v) };
+    m.set('habitos.state', JSON.stringify({ ...emptyState(), entries: undefined, lines: [{ day: today, text: 'Vieja', updatedAt: 'x' }] }));
+    const id = createStore(kv, { uuid }).getState().entries[0]!.id, again = createStore(kv, { uuid }).getState();
+    expect(again.entries).toHaveLength(1); expect(again.entries[0]).toMatchObject({ id, text: 'Vieja', line: true }); expect(again.lines).toHaveLength(0);
+    const s = mem(); s.replace({ ...emptyState(), lines: [{ day: today, text: 'De una copia', updatedAt: 'x' }] }); expect(s.getState().entries[0]!.text).toBe('De una copia');
+  });
+  it('escribir marca el hábito vinculado sin duplicar y se recalcula al mover o quitar', () => {
+    const s = mem(), h = habit(), live = () => s.getState().logs.filter((l) => !l.deleted).map((l) => l.day);
+    s.saveHabit(h); s.setSettings({ writingHabit: h.id });
+    const a = note({ day: '2026-12-02' }), b = note({ day: '2026-12-02' });
+    s.saveEntry(a); s.saveEntry({ ...a, text: 'Hola otra vez' }); s.saveEntry(b); expect(live()).toEqual(['2026-12-02']);
+    s.removeEntry(a.id); expect(live()).toEqual(['2026-12-02']);
+    s.saveEntry({ ...b, day: '2026-12-03' }); expect(live()).toEqual(['2026-12-03']);
+    s.saveEntry({ ...b, day: '2026-12-03', text: ' ' }); expect(live()).toEqual([]); expect(s.getState().entries).toHaveLength(0);
+  });
+  it('un registro hecho a mano no se borra con la entrada', () => {
+    const s = mem(), h = habit(); s.saveHabit(h); s.setSettings({ writingHabit: h.id }); s.toggle(h, '2026-12-02', true);
+    const a = note({ day: '2026-12-02' }); s.saveEntry(a); s.removeEntry(a.id); expect(s.getState().logs.filter((l) => !l.deleted)).toHaveLength(1);
+  });
+  it('el ánimo de la entrada llega a Bienestar sin reemplazar el que ya estaba', () => {
+    const s = mem(); s.saveEntry(note({ mood: 5 })); expect(s.getState().checkins[0]!.mood).toBe(5);
+    s.setCheckin(today, { mood: 2 }); s.saveEntry(note({ mood: 4 })); expect(s.getState().checkins[0]!.mood).toBe(2);
+  });
+  it('el formato se pone, se quita y se lee sin HTML', () => {
+    const b = applyFormat('hola mundo', 5, 10, 'bold'); expect(b).toEqual({ text: 'hola **mundo**', start: 7, end: 12 });
+    expect(applyFormat(b.text, b.start, b.end, 'bold')).toEqual({ text: 'hola mundo', start: 5, end: 10 });
+    const l = applyFormat('a\nb', 0, 3, 'item'); expect(l.text).toBe('- a\n- b'); expect(applyFormat(l.text, 0, l.text.length, 'quote').text).toBe('> a\n> b'); expect(applyFormat(l.text, 2, 2, 'item').text).toBe('a\n- b');
+    expect(blocksOf('# Día\n<b>x</b> **uno _dos_** mi_nombre_x')).toEqual([{ type: 'title', spans: [{ text: 'Día' }] }, { type: 'text', spans: [{ text: '<b>x</b> ' }, { text: 'uno ', bold: true }, { text: 'dos', bold: true, italic: true }, { text: ' mi_nombre_x' }] }]);
+  });
+  it('busca sin acentos, filtra y conserva los archivos en uso', () => {
+    const a = note({ title: 'Café en Mérida', tags: ['Viajes'], photos: ['p'], audios: [{ id: 'a', seconds: 3 }], day: '2026-11-02' }), b = note({ favorite: true, mood: 4 });
+    expect(findEntries([a, b], { q: 'merida CAFE' })).toEqual([a]); expect(findEntries([a, b], { favorite: true })).toEqual([b]); expect(findEntries([a, b], { tag: 'Viajes', mood: 4 })).toEqual([]);
+    expect(byMonth(findEntries([a, b])).map((m) => m.month)).toEqual(['2026-12-01', '2026-11-01']); expect(parseTags(' #Viajes, viajes,, Mar ')).toEqual(['Viajes', 'Mar']);
+    expect([...usedFiles({ boards: [], entries: [a, b] })]).toEqual(['p', 'a']);
+    let e = a; for (let i = 0; i < 12; i++) e = withVersion(e, { title: '', text: String(i), updatedAt: '' }); expect(e.versions).toHaveLength(10); expect(e.versions[0]!.text).toBe('11');
   });
 });

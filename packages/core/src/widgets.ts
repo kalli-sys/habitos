@@ -23,6 +23,7 @@ export const WIDGETS: WidgetInfo[] = [
   { id: 'reading', name: 'Lectura', about: 'Páginas de hoy y de la semana', size: 's', needs: 'learning' },
   { id: 'checkin', name: 'Cómo estás', about: 'Ánimo y energía', size: 'm' },
   { id: 'line', name: 'Una línea al día', about: 'Nota de hoy y las más recientes', size: 'm' },
+  { id: 'journal', name: 'Diario', about: 'Tu entrada más reciente', size: 's' },
   { id: 'map', name: 'Mapa de constancia', about: 'Actividad de los últimos doce meses', size: 'l' },
 ];
 // Pocos al empezar: el resto se agrega desde Widgets.

@@ -1,9 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { Activity, NotebookPen } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import { addDays, formatDay, isBinary } from '@habitos/core';
 import { useUi } from './context';
-import { CheckIn, ENERGY, MOODS, Move, OneLine, Panel, Sleep, Water } from './panels';
+import { CheckIn, ENERGY, MOODS, Move, Panel, Sleep, Water } from './panels';
 
 export function Health() {
   const { state } = useUi();
@@ -30,11 +30,4 @@ export function Emotions() {
         <p><b className="cap inline">{formatDay(pick)}</b> <span className="muted">{sel?.mood ? `Ánimo: ${MOODS[sel.mood - 1]?.toLowerCase()}` : 'Sin registro de ánimo'}{sel?.energy ? ` · Energía: ${ENERGY[sel.energy - 1]?.toLowerCase()}` : ''}</span></p>
       </Panel></div>
   );
-}
-
-export function Entries() {
-  const { state } = useUi();
-  const list = [...state.lines].sort((a, b) => (a.day < b.day ? 1 : -1));
-  return <div className="stack"><OneLine /><Panel title="Tus líneas" icon={NotebookPen} meta={String(list.length)}>{list.length ? <ul className="entries">{list.map((l) => <li key={l.day}><b className="day-num">{Number(l.day.slice(8))}<small className="mono">{formatDay(l.day, { month: 'short' }).replace('.', '')}</small></b><p>{l.text}</p></li>)}</ul> : <p className="muted">Escribe la primera arriba. Se guarda sola.</p>}
-    <p className="muted">Por ahora el diario guarda una nota de texto por día. Fotografías, audio, lugares y Apple Pencil llegan en las fases 10 a 13.</p></Panel></div>;
 }

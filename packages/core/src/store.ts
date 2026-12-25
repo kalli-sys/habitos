@@ -1,7 +1,8 @@
-import type { DayKey } from './dates';
+import { dayOf, type DayKey } from './dates';
+import { isBlank, newEntry } from './journal';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
 import { z } from 'zod';
-import { boardSchema, DEFAULT_AREAS, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, stateSchema, type Board, type Checkin, type Goal, type MapNode, type Routine, type Settings, type WidgetPlace } from './schema';
+import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type MapNode, type Routine, type Settings, type WidgetPlace } from './schema';
 
 export type AppState = Omit<z.infer<typeof stateSchema>, 'habits' | 'logs'> & { habits: Habit[]; logs: Log[] };
 
@@ -10,7 +11,7 @@ export interface KeyValue { get(key: string): string | null; set(key: string, va
 
 export const emptyState = (): AppState => ({
   version: 1, settings: { name: '', theme: 'dark', motion: 'system' }, habits: [], logs: [],
-  sleep: [], checkins: [], lines: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [],
+  sleep: [], checkins: [], lines: [], entries: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [],
 });
 
 const KEY = 'habitos.state';
@@ -30,6 +31,9 @@ export interface Store {
   setSleep(day: DayKey, hours: number | null): void;
   setCheckin(day: DayKey, patch: Pick<Checkin, 'mood' | 'energy'>): void;
   setLine(day: DayKey, text: string): void;
+  /** Guarda la entrada; en blanco, la quita. Una entrada nueva marca el hábito de escritura vinculado. */
+  saveEntry(e: Entry): void;
+  removeEntry(id: string): void;
   setScore(day: DayKey, area: string, score: number): void;
   setAreas(areas: AppState['areas']): void;
   saveGoal(g: Goal): void;
@@ -57,13 +61,23 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
   let error: string | null = null;
   const subs = new Set<() => void>();
 
+  /** Las notas de versiones anteriores pasan a ser entradas del diario. */
+  function absorb(s: AppState): AppState {
+    if (!s.lines.length) return s;
+    return { ...s, lines: [], entries: [...s.entries, ...s.lines.map((l) => newEntry(opts.uuid(), l.day, { text: l.text, line: true, at: l.updatedAt, updatedAt: l.updatedAt }))] };
+  }
+
   function read(): AppState {
     let raw: string | null = null;
     try { raw = kv.get(key); } catch { error = 'No se pudo leer lo guardado en este dispositivo.'; }
     if (!raw) return initial();
     try {
       const parsed = stateSchema.safeParse(JSON.parse(raw));
-      if (parsed.success) return parsed.data;
+      if (parsed.success) {
+        const next = absorb(parsed.data);
+        if (next !== parsed.data) try { kv.set(key, JSON.stringify(next)); } catch { /* las notas siguen en su lugar anterior */ }
+        return next;
+      }
     } catch { /* se trata igual que un estado no válido */ }
     // Nunca se descarta información ilegible: queda una copia recuperable.
     try { kv.set(`${key}.recuperacion`, raw); } catch { /* sin espacio: el original sigue en su clave hasta el próximo guardado */ }
@@ -90,6 +104,14 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
     return log;
   }
 
+  /** Deshace el registro que creó una entrada, o lo pasa a otra del mismo día. */
+  function unlink(s: AppState, e: Entry): AppState {
+    if (!e.logId) return s;
+    const heir = s.entries.find((x) => x.id !== e.id && x.day === e.day);
+    if (heir) return { ...s, entries: s.entries.map((x) => (x.id === heir.id ? { ...x, logId: e.logId } : x)) };
+    return { ...s, logs: s.logs.map((l) => (l.id === e.logId ? { ...l, deleted: true, updatedAt: stamp() } : l)) };
+  }
+
   /** Reemplaza el elemento con la misma clave o lo agrega. */
   function put<T>(list: T[], item: T, same: (x: T) => boolean): T[] {
     return list.some(same) ? list.map((x) => (same(x) ? item : x)) : [...list, item];
@@ -109,8 +131,34 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
       commit({ ...state, checkins: put(state.checkins, { ...old, ...patch, day, updatedAt: stamp() }, (x) => x.day === day) });
     },
     setLine(day, text) {
-      const rest = state.lines.filter((x) => x.day !== day);
-      commit({ ...state, lines: text.trim() ? [...rest, { day, text: text.slice(0, 2000), updatedAt: stamp() }] : rest });
+      const old = state.entries.find((e) => e.line && e.day === day);
+      store.saveEntry({ ...(old ?? newEntry(opts.uuid(), day, { line: true })), text });
+    },
+    saveEntry(e) {
+      const old = state.entries.find((x) => x.id === e.id);
+      if (isBlank(e)) { if (old) store.removeEntry(e.id); return; }
+      const next: Entry = { ...e, at: e.at || stamp(), updatedAt: stamp(), logId: old?.logId };
+      check(entrySchema, next);
+      let s = state;
+      // Cambiar la fecha equivale a quitar la entrada de un día y escribirla en otro.
+      if (old && old.day !== e.day) { s = unlink(s, old); delete next.logId; }
+      if (!old || old.day !== e.day) {
+        const h = s.habits.find((x) => x.id === s.settings.writingHabit && !x.archived);
+        if (h && next.day <= dayOf(now()) && next.day >= h.start && !s.logs.some((l) => l.habitId === h.id && l.day === next.day && !l.deleted)) {
+          const log = makeLog(h.id, next.day, isBinary(h.kind) ? 1 : targetOn(h, next.day));
+          s = { ...s, logs: [...s.logs, log] }; next.logId = log.id;
+        }
+      }
+      // El ánimo de la entrada también cuenta en Bienestar, salvo que ese día ya tenga uno.
+      if (next.mood && next.mood !== old?.mood && !s.checkins.find((c) => c.day === next.day)?.mood) {
+        const c = s.checkins.find((x) => x.day === next.day);
+        s = { ...s, checkins: put(s.checkins, { ...c, day: next.day, mood: next.mood, updatedAt: stamp() }, (x) => x.day === next.day) };
+      }
+      commit({ ...s, entries: put(s.entries, next, (x) => x.id === e.id) });
+    },
+    removeEntry(id) {
+      const old = state.entries.find((x) => x.id === id);
+      if (old) commit(unlink({ ...state, entries: state.entries.filter((x) => x.id !== id) }, old));
     },
     setScore(day, area, score) {
       // La primera calificación del día parte de la evaluación anterior.
@@ -178,7 +226,7 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
     replace(next) {
       const parsed = stateSchema.safeParse(next);
       if (!parsed.success) throw new Error('El archivo no tiene el formato de Habitos.');
-      commit(parsed.data);
+      commit(absorb(parsed.data));
     },
     reload() { state = read(); subs.forEach((f) => f()); },
   };
