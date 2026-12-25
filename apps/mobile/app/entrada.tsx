@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Redirect, useLocalSearchParams } from 'expo-router';
-import { Reader } from '../src/Journal';
+import { EntryPage } from '../src/EntryPage';
 import { useUi } from '../src/ui';
 
 export default function Screen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const entry = useUi().state.entries.find((e) => e.id === id);
-  const [found] = useState(Boolean(entry));
-  // Al eliminarla, la pantalla ya se está cerrando: no hace falta otra navegación.
-  return entry ? <Reader entry={entry} /> : found ? null : <Redirect href="/diario" />;
+  const { id } = useLocalSearchParams<{ id: string }>(), { state } = useUi();
+  // La entrada se toma una sola vez: la página guarda y no debe reiniciarse con cada guardado.
+  const [first] = useState(() => state.entries.find((e) => e.id === id));
+  return first ? <EntryPage start={first} /> : <Redirect href="/diario" />;
 }

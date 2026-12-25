@@ -16,7 +16,7 @@ import { useEffect } from 'react';
 import { cleanPhotos } from '../src/photos';
 import { store } from '../src/storage';
 import { TimerBar } from '../src/Routines';
-import { Text, UiProvider, useUi } from '../src/ui';
+import { Text, typeface, UiProvider, useUi } from '../src/ui';
 
 export default function Layout() {
   const [ready, failed] = useFonts({ HankenGrotesk_300Light, HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, Newsreader_400Regular, Newsreader_400Regular_Italic, Newsreader_600SemiBold, Newsreader_600SemiBold_Italic });
@@ -34,7 +34,7 @@ function Screens() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={state.settings.theme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, animation: still ? 'none' : 'default', contentStyle: { backgroundColor: c.bg }, headerStyle: { backgroundColor: c.card }, headerTintColor: c.ink, headerShadowVisible: false, headerBackTitle: 'Volver', headerTitleStyle: { fontFamily: 'HankenGrotesk_500Medium' } }}>
+      <Stack screenOptions={{ headerShown: false, animation: still ? 'none' : 'default', contentStyle: { backgroundColor: c.bg }, headerStyle: { backgroundColor: c.card }, headerTintColor: c.ink, headerShadowVisible: false, headerBackTitle: 'Volver', headerTitleStyle: { ...(typeface({ fontWeight: '600' }) as { fontFamily?: string; fontWeight?: '600' }) } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="registrar" options={{ ...modal, title: '¿Qué quieres registrar?' }} />
         <Stack.Screen name="vista" options={{ ...modal, title: 'Editar vista' }} />
@@ -43,7 +43,7 @@ function Screens() {
         <Stack.Screen name="habito/editar" options={{ ...modal, title: 'Editar hábito' }} />
         <Stack.Screen name="meta" options={{ ...modal, title: 'Meta' }} />
         <Stack.Screen name="entrada" />
-        <Stack.Screen name="escribir" options={({ route }) => ((route.params as { field?: string } | undefined)?.field ? { animation: 'fade', animationDuration: 120 } : {})} />
+        <Stack.Screen name="escribir" />
         <Stack.Screen name="tablero" options={{ gestureEnabled: false }} />
         <Stack.Screen name="tablero-nuevo" options={{ ...modal, title: 'Tablero' }} />
         <Stack.Screen name="elemento" options={{ ...modal, title: 'Elemento' }} />

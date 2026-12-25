@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Heart, House, NotebookPen, Plus, Repeat2, Target } from 'lucide-react-native';
 import { TABS, type TabId } from '@habitos/core';
 import { WIDE } from '../../src/screens';
-import { tap, Text, useUi } from '../../src/ui';
+import { Glass, tap, Text, useUi } from '../../src/ui';
 
 const glyph = { inicio: House, habitos: Repeat2, metas: Target, bienestar: Heart, diario: NotebookPen } satisfies Record<TabId, typeof House>;
 const route = (id: TabId) => (id === 'inicio' ? 'index' : id);
@@ -21,7 +21,8 @@ export default function Layout() {
         <View pointerEvents="box-none" style={wide ? undefined : { position: 'absolute', left: 10, right: 10, bottom: inset.bottom + 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
         <View accessibilityRole="tablist" style={wide
           ? { width: 208, flex: 1, paddingTop: inset.top + 24, paddingLeft: inset.left + 12, paddingRight: 12, gap: 2, backgroundColor: c.bg, borderRightWidth: 1, borderRightColor: `${c.ink}12` }
-          : { flex: 1, maxWidth: 400, flexDirection: 'row', paddingHorizontal: 6, borderRadius: 30, backgroundColor: c.raised, borderWidth: 1, borderColor: `${c.ink}14` }}>
+          : { flex: 1, maxWidth: 400, flexDirection: 'row', paddingHorizontal: 6, borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: `${c.ink}14` }}>
+          {!wide && <Glass />}
           {TABS.map((t) => {
             const r = state.routes.find((x) => x.name === route(t.id)), on = state.routes[state.index] === r, I = glyph[t.id];
             return (

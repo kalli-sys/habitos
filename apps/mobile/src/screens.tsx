@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Animated, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Settings } from 'lucide-react-native';
@@ -10,7 +10,7 @@ import { Routines } from './Routines';
 import { Emotions, GoalMap, Goals, Health, Stats, Wheel } from './sections';
 import { Entries, Favorites, Photos } from './Journal';
 import { Vision } from './Vision';
-import { Button, Card, Panel, s, Text, Title, useUi } from './ui';
+import { Button, Card, Glass, Panel, s, Segment, Text, Title, useUi } from './ui';
 
 export const WIDE = 720;
 
@@ -29,20 +29,20 @@ export function TabScreen({ id }: { id: TabId }) {
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/favoritos': <Favorites />,
   };
   const error = store.saveError();
+  const [y] = useState(() => new Animated.Value(0)), shown = y.interpolate({ inputRange: [34, 58], outputRange: [0, 1], extrapolate: 'clamp' });
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: inset.top + 20, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 18, gap: 18, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}><Animated.ScrollView onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: Platform.OS !== 'web' })} scrollEventThrottle={16} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: inset.top + 20, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 18, gap: 18, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
       <View style={[s.row, { alignItems: 'flex-start' }]}>
         <View style={{ flex: 1, gap: 4 }}><Title size={32}>{home ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</Title>
           <Text dim>{home ? capital(formatDay(today)) : cur.hint}</Text></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/ajustes')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Settings size={21} strokeWidth={1.6} color={c.ink2} /></Pressable>
       </View>
-      {subs.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -18, borderBottomWidth: 1, borderColor: `${c.ink}14` }} contentContainerStyle={{ paddingHorizontal: 18, gap: 24 }}>
-        {subs.map((x) => { const on = x.id === sub; return <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setSub(x.id)} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text bold style={{ color: on ? c.ink : c.ink3 }}>{x.label}</Text><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1.5, borderRadius: 1, backgroundColor: on ? c.ink : 'transparent' }} /></Pressable>; })}
-      </ScrollView>}
+      {subs.length > 1 && <Segment tabs label={tab.label} value={sub} options={subs.map((x) => [x.id, x.label])} onPick={setSub} style={{ width: '100%', maxWidth: 480 }} />}
       {error && <Card><Text accessibilityRole="alert">{error}</Text></Card>}
       {views[`${id}/${sub}`]}
-    </ScrollView>
+    </Animated.ScrollView>
+      {!wide && <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: inset.top + 46, paddingTop: inset.top, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomWidth: 1, borderColor: `${c.ink}12`, opacity: shown }}><Glass /><Text size={17} style={{ fontWeight: '600' }}>{tab.label}</Text></Animated.View>}
+    </View>
   );
 }
 

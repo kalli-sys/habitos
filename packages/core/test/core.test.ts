@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  lineAs, lineOf, recount,
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
   plainText, textOf, placedIn, sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
@@ -343,4 +344,12 @@ describe('escritura a mano', () => {
     const e = newEntry(uuid(), today, { pages: [{ id: uuid(), paper: 'lined', tone: 'light', ink: 'i2', old: [{ at: '', ink: 'i1' }] }] });
     expect(isBlank(e)).toBe(false); expect([...usedFiles({ boards: [], entries: [e] })]).toEqual(['i2', 'i1']);
   });
+});
+
+describe('renglones del diario', () => {
+  it('se separan y se vuelven a armar igual', () => {
+    for (const l of ['hola **tú**', '# a', '## b', '- c', '1. d', '> e', '! f', '---']) { const x = lineOf(l); expect(lineAs(x.type, x.body)).toBe(l); }
+    expect(lineOf('![](ab-1)')).toEqual({ type: 'photo', body: '', id: 'ab-1' });
+  });
+  it('las listas numeradas se vuelven a contar', () => expect(recount(['3. a', '1. b', 'c', '7. d'])).toBe('1. a\n2. b\nc\n1. d'));
 });

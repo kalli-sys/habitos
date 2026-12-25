@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ScrollView, Share, View } from 'react-native';
+import { ScrollView, Share, TextInput } from 'react-native';
 import { emptyState } from '@habitos/core';
 import { store } from '../src/storage';
-import { Button, Chip, Field, Group, s, Text, useUi } from '../src/ui';
+import { Inset, InsetRow, Segment, typeface, useUi } from '../src/ui';
 
 export default function Settings() {
   const { state, c, toast } = useUi();
@@ -10,17 +10,15 @@ export default function Settings() {
   const { name, theme, motion, writingHabit } = state.settings;
   const writing = state.habits.filter((h) => !h.archived && h.kind !== 'limit' && h.kind !== 'reduction' && h.kind !== 'abstain');
   return (
-    <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: 60 }}>
-      <Field label="¿Cómo quieres que te llamemos?" value={name} maxLength={60} onChangeText={(t) => store.setSettings({ name: t })} />
-      <Group label="Modo"><Chip label="Oscuro" on={theme === 'dark'} onPress={() => store.setSettings({ theme: 'dark' })} /><Chip label="Claro" on={theme === 'light'} onPress={() => store.setSettings({ theme: 'light' })} /></Group>
-      <Group label="Animaciones"><Chip label="Según el dispositivo" on={motion === 'system'} onPress={() => store.setSettings({ motion: 'system' })} /><Chip label="Reducidas" on={motion === 'reduced'} onPress={() => store.setSettings({ motion: 'reduced' })} /></Group>
-      {writing.length > 0 && <Group label="Hábito que se marca al escribir en tu diario"><Chip label="Ninguno" on={!writing.some((h) => h.id === writingHabit)} onPress={() => store.setSettings({ writingHabit: undefined })} />{writing.map((h) => <Chip key={h.id} label={h.name} on={h.id === writingHabit} onPress={() => store.setSettings({ writingHabit: h.id })} />)}</Group>}
-      <View style={{ gap: 12 }}>
-        <Text dim>Tus registros se guardan solo en este dispositivo. La copia no incluye las fotos ni los audios.</Text>
-        <Button label="Compartir una copia" onPress={() => { void Share.share({ message: JSON.stringify(state) }).catch(() => toast('No se pudo compartir la copia')); }} />
-        {sure ? <><Text>¿Borrar todos los hábitos y registros?</Text><View style={s.wrap}><Button danger label="Sí, borrar" onPress={() => { const before = state; store.replace({ ...emptyState(), settings: state.settings }); setSure(false); toast('Datos borrados', () => store.replace(before)); }} /><Button label="Cancelar" onPress={() => setSure(false)} /></View></>
-          : <Button danger label="Borrar datos de este dispositivo" onPress={() => setSure(true)} />}
-      </View>
+    <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 26, paddingBottom: 60, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+      <Inset><InsetRow label="Tu nombre"><TextInput accessibilityLabel="Tu nombre" value={name} maxLength={60} placeholder="Escríbelo aquí" placeholderTextColor={c.ink3} onChangeText={(t) => store.setSettings({ name: t })} style={{ width: '100%', minHeight: 40, padding: 0, textAlign: 'right', color: c.ink2, ...typeface({ fontSize: 16.5 }) }} /></InsetRow></Inset>
+      <Inset title="Apariencia"><InsetRow label="Modo"><Segment label="Modo" value={theme} options={[['dark', 'Oscuro'], ['light', 'Claro']]} onPick={(v) => store.setSettings({ theme: v })} /></InsetRow><InsetRow label="Animaciones"><Segment label="Animaciones" value={motion} options={[['system', 'Normales'], ['reduced', 'Reducidas']]} onPick={(v) => store.setSettings({ motion: v })} /></InsetRow></Inset>
+      {writing.length > 0 && <Inset title="Al escribir en tu diario se marca" note="Ese hábito se completa solo cada día que escribas una entrada."><InsetRow label="Ninguno" on={!writing.some((h) => h.id === writingHabit)} onPress={() => store.setSettings({ writingHabit: undefined })} />{writing.map((h) => <InsetRow key={h.id} label={h.name} on={h.id === writingHabit} onPress={() => store.setSettings({ writingHabit: h.id })} />)}</Inset>}
+      <Inset title="Tus datos" note="Tus registros se guardan solo en este dispositivo. La copia no incluye las fotos, los audios ni los archivos.">
+        <InsetRow label="Compartir una copia" onPress={() => { void Share.share({ message: JSON.stringify(state) }).catch(() => toast('No se pudo compartir la copia')); }} />
+        {sure && <InsetRow bad label="Sí, borrar todos los hábitos y registros" onPress={() => { const before = state; store.replace({ ...emptyState(), settings: state.settings }); setSure(false); toast('Datos borrados', () => store.replace(before)); }} />}
+        {sure ? <InsetRow label="Cancelar" onPress={() => setSure(false)} /> : <InsetRow bad label="Borrar datos de este dispositivo" onPress={() => setSure(true)} />}
+      </Inset>
     </ScrollView>
   );
 }

@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState as Lifecycle, Pressable, StyleSheet, Text as RNText, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps } from 'react-native';
+import { Children, createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { AccessibilityInfo, AppState as Lifecycle, Platform, Pressable, StyleSheet, Text as RNText, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { BlurView } from 'expo-blur';
 import {
   Apple, Bed, Bike, BookOpen, Brain, Brush, Check, CigaretteOff, Droplet, Dumbbell, Flower2, Footprints, Heart, Languages, Leaf, Music, PenLine,
   Smartphone, Sparkles, Sun, type LucideIcon,
@@ -49,9 +50,10 @@ export const tap = () => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.
 export const success = () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
 
 const faces = { '300': 'HankenGrotesk_300Light', '400': 'HankenGrotesk_400Regular', '500': 'HankenGrotesk_500Medium', '600': 'HankenGrotesk_600SemiBold' } as const;
-/** Cada grosor es un archivo aparte: se cambia `fontWeight` por la familia que le toca. */
+/** En iPhone y iPad se usa la letra del sistema. En lo demás, cada grosor es un archivo aparte. */
 export function typeface(...styles: StyleProp<TextStyle>[]): TextStyle {
   const { fontWeight = '400', ...rest } = StyleSheet.flatten(styles) as TextStyle;
+  if (Platform.OS === 'ios') return { fontWeight, ...rest };
   return { fontFamily: faces[String(fontWeight) as keyof typeof faces] ?? faces['600'], ...rest };
 }
 export function Text({ style, dim, size = 16.5, bold, ...p }: TextProps & { dim?: boolean; size?: number; bold?: boolean }) {
@@ -111,9 +113,34 @@ export function Field({ label, ...p }: TextInputProps & { label: string }) {
   return (
     <View style={{ gap: 7, flexGrow: 1, flexBasis: 110 }}>
       <Text dim size={14}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.ink3} {...p} style={{ minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: `${c.ink}18`, backgroundColor: `${c.ink}0A`, color: c.ink, fontFamily: faces['400'], paddingHorizontal: 14, paddingVertical: 11, fontSize: 16 }} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={c.ink3} {...p} style={{ minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: `${c.ink}18`, backgroundColor: `${c.ink}0A`, color: c.ink, ...typeface({ fontSize: 16 }), paddingHorizontal: 14, paddingVertical: 11 }} />
     </View>
   );
+}
+/** Fondo translúcido de las barras. Android usa un color casi sólido, que no gasta de más. */
+export function Glass() {
+  const { c, state } = useUi(), box = StyleSheet.absoluteFill;
+  return Platform.OS === 'android' ? <View style={[box, { backgroundColor: `${c.bg}F5` }]} /> : <><BlurView intensity={60} tint={state.settings.theme === 'light' ? 'light' : 'dark'} style={box} /><View style={[box, { backgroundColor: `${c.bg}8C` }]} /></>;
+}
+/** Control segmentado: una sola opción a la vez. */
+export function Segment<T extends string>({ options, value, onPick, label, tabs, style }: { options: [T, string][]; value: T; onPick: (v: T) => void; label?: string; tabs?: boolean; style?: ViewProps['style'] }) {
+  const { c, state } = useUi(), light = state.settings.theme === 'light';
+  return (
+    <View accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={label} style={[{ flexDirection: 'row', padding: 3, borderRadius: 13, backgroundColor: `${c.ink}14` }, style]}>{options.map(([v, l]) => {
+      const on = v === value;
+      return <Pressable key={v} accessibilityRole={tabs ? 'tab' : 'button'} accessibilityLabel={l} accessibilityState={{ selected: on }} hitSlop={{ top: 5, bottom: 5 }} onPress={() => { if (!on) { tap(); onPick(v); } }} style={{ flex: tabs ? 1 : undefined, minHeight: 36, paddingHorizontal: tabs ? 4 : 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? (light ? '#fff' : `${c.ink}26`) : 'transparent' }}><Text size={15} bold={on} numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: on ? c.ink : c.ink2 }}>{l}</Text></Pressable>;
+    })}</View>
+  );
+}
+/** Lista agrupada con separadores, como los ajustes del sistema. */
+export function Inset({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
+  const { c } = useUi(), rows = Children.toArray(children);
+  return <View style={{ gap: 7 }}>{title && <Small style={{ paddingLeft: 16 }}>{title}</Small>}<View style={{ borderRadius: 20, overflow: 'hidden', backgroundColor: `${c.ink}0B` }}>{rows.map((r, i) => <View key={i}>{i > 0 && <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 16, backgroundColor: `${c.ink}30` }} />}{r}</View>)}</View>{note && <Small style={{ paddingHorizontal: 16, lineHeight: 20 }}>{note}</Small>}</View>;
+}
+export function InsetRow({ label, icon: I, bad, on, value, children, onPress }: { label: string; icon?: LucideIcon; bad?: boolean; on?: boolean; value?: string; children?: ReactNode; onPress?: () => void }) {
+  const { c, area } = useUi(), color = bad ? area('health') : c.ink;
+  const body = <>{I && <I size={20} strokeWidth={1.6} color={bad ? color : c.ink2} />}<Text style={{ color, flex: children ? undefined : 1, flexShrink: 1 }}>{label}</Text>{value && <Small>{value}</Small>}{on && <Check size={19} strokeWidth={2} color={c.glow} />}{children && <View style={{ flex: 1, alignItems: 'flex-end' }}>{children}</View>}</>, box = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 16, paddingVertical: 6 } as const;
+  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { selected: on }} onPress={onPress} style={({ pressed }) => [box, pressed && { backgroundColor: `${c.ink}12` }]}>{body}</Pressable> : <View style={box}>{body}</View>;
 }
 export function Group({ label, children }: { label: string; children: ReactNode }) {
   return <View style={{ gap: 9 }}><Text dim size={14}>{label}</Text><View style={s.wrap}>{children}</View></View>;

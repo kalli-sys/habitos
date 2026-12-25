@@ -57,6 +57,17 @@ export function textOf(blocks: TextBlock[]): string {
     return `${b.type === 'num' ? `${n}. ` : heads.find(([t]) => t === b.type)?.[2] ?? ''}${body}`;
   }).join('\n');
 }
+/** Separa un renglón en su tipo y lo que dice, para editarlo por su cuenta. */
+export function lineOf(line: string): { type: BlockType; body: string; id?: string } {
+  const [b] = blocksOf(line), h = heads.find(([t]) => t === b!.type);
+  return { type: b!.type, body: b!.id || b!.type === 'rule' ? '' : h ? line.replace(h[1], '') : line, id: b!.id };
+}
+export const lineAs = (type: BlockType, body: string) => (type === 'rule' ? '---' : (heads.find(([t]) => t === type)?.[2] ?? '') + body);
+/** Vuelve a contar las listas numeradas después de mover o quitar renglones. */
+export function recount(lines: string[]): string {
+  let n = 0;
+  return lines.map((l) => { n = /^\d+\. /.test(l) ? n + 1 : 0; return n ? l.replace(/^\d+/, String(n)) : l; }).join('\n');
+}
 /** Fotos y archivos puestos dentro del texto. */
 export const placedIn = (text: string): Set<string> => new Set(blocksOf(text).flatMap((b) => (b.id ? [b.id] : [])));
 /** Lugar en el texto original que corresponde a la letra `n` de un renglón ya con formato, para poner ahí el cursor. */
