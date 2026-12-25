@@ -57,7 +57,7 @@ export async function boardImage(b: Board): Promise<string> {
     c.save(); c.translate(i.x, i.y); c.rotate((i.r * Math.PI) / 180);
     if (i.kind === 'photo') { await pic(i.real ?? i.photo, -i.w / 2, -i.h / 2, i.w, i.h, 18); if (i.real) { const x = -i.w / 2 + i.w * 0.05, y = i.h / 2 - i.h * 0.33, w = i.w * 0.28, h = i.h * 0.28; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(x - 5, y - 5, w + 10, h + 10, 14); c.fill(); await pic(i.photo, x, y, w, h, 10); } }
     else {
-      const note = i.kind === 'note', size = i.size ?? 80, pad = note ? size * NOTE.pad : 0, lh = size * (note ? 1.35 : 1), font = note ? `500 ${size}px Inter, sans-serif` : `800 ${size}px "Big Shoulders", "Big Shoulders Variable", Impact, sans-serif`;
+      const note = i.kind === 'note', size = i.size ?? 80, pad = note ? size * NOTE.pad : 0, lh = size * (note ? 1.35 : 1), font = note ? `500 ${size}px "Hanken Grotesk Variable", "Hanken Grotesk", sans-serif` : `800 ${size}px "Big Shoulders", "Big Shoulders Variable", Impact, sans-serif`;
       c.font = font;
       const lines = wrap(c, note ? i.text ?? '' : (i.text ?? '').toLocaleUpperCase('es'), i.w - pad * 2), h = lines.length * lh + pad * 2;
       if (note) { c.fillStyle = NOTE.paper; c.beginPath(); c.roundRect(-i.w / 2, -h / 2, i.w, h, 14); c.fill(); }

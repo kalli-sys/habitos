@@ -1,4 +1,4 @@
-/** Paleta y medidas compartidas por web y móvil. Fuente única: sección 2 de la especificación. */
+/** Paleta y medidas compartidas por web y móvil. Fuente única del diseño. */
 export type ThemeName = 'dark' | 'light';
 export type AreaId = 'habits' | 'water' | 'wellness' | 'goals' | 'growth' | 'journal' | 'learning' | 'health';
 
@@ -15,39 +15,39 @@ export const areaNames: Record<AreaId, string> = {
   health: 'Salud y ejercicio',
 };
 
+/** Tonos minerales: distinguen cada área sin competir con el contenido. */
 export const areaColors: Record<ThemeName, Record<AreaId, string>> = {
   dark: {
-    habits: '#B7FA55', water: '#38D9FF', wellness: '#BC8CFF', goals: '#FFAA54',
-    growth: '#00E5A0', journal: '#FF78B9', learning: '#FFE45C', health: '#FF526D',
+    habits: '#A9BF8B', water: '#7DB9D6', wellness: '#B3A4DE', goals: '#DDA874',
+    growth: '#8CCBAA', journal: '#D99AB4', learning: '#D9C27A', health: '#E2897F',
   },
-  // Mismos tonos oscurecidos: el neón original no se distingue sobre fondo claro.
   light: {
-    habits: '#4A7D00', water: '#007FA3', wellness: '#7C43D9', goals: '#AD5A00',
-    growth: '#00825B', journal: '#C62F7B', learning: '#8A6D00', health: '#CF2347',
+    habits: '#566B34', water: '#246C8A', wellness: '#6B56A8', goals: '#94591F',
+    growth: '#1F6B4F', journal: '#A2466B', learning: '#77600F', health: '#AE4238',
   },
 };
 
 export interface Surface {
   bg: string; card: string; raised: string; line: string; track: string;
   ink: string; ink2: string; ink3: string; onAccent: string;
-  /** Color principal de la interfaz: datos, botones y luz ambiental. */
+  /** Avance y logros: anillos, barras y días cumplidos. */
   glow: string; glow2: string;
-  /** Pestaña activa y cifras destacadas. */
+  /** Acción principal y lo que está elegido. */
   pill: string; onPill: string;
-  /** Rótulos de las tarjetas. */
+  /** Rachas y avisos que piden atención. */
   label: string;
 }
 
 export const surfaces: Record<ThemeName, Surface> = {
   dark: {
-    bg: '#090B12', card: '#171922', raised: '#232633', line: '#3A3E50', track: '#34384A',
-    ink: '#FBF7E8', ink2: '#B8B7C0', ink3: '#9092A3', onAccent: '#0B0E14',
-    glow: '#93A1FF', glow2: '#DDE2FF', pill: '#FFF2A1', onPill: '#2A2608', label: '#F3E3A6',
+    bg: '#0A0D0C', card: '#121614', raised: '#1B201D', line: '#2A302C', track: '#262C28',
+    ink: '#F3F1EA', ink2: '#ABB0A9', ink3: '#8D938B', onAccent: '#0C110E',
+    glow: '#8CCBAA', glow2: '#CDE9D9', pill: '#F3F1EA', onPill: '#141816', label: '#D9C08C',
   },
   light: {
-    bg: '#E8EAF5', card: '#FFFFFF', raised: '#F1F2FA', line: '#CDD1E4', track: '#DADDEC',
-    ink: '#12141F', ink2: '#474B60', ink3: '#5C6075', onAccent: '#FFFFFF',
-    glow: '#4653D1', glow2: '#8E9AF5', pill: '#FFE66B', onPill: '#2A2608', label: '#4A4663',
+    bg: '#F2F2EC', card: '#FFFFFF', raised: '#ECEDE6', line: '#DADCD2', track: '#DFE1D8',
+    ink: '#151A17', ink2: '#4C534D', ink3: '#5E655E', onAccent: '#FFFFFF',
+    glow: '#1F6B4F', glow2: '#5E9E84', pill: '#151A17', onPill: '#F7F6F0', label: '#77600F',
   },
 };
 

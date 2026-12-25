@@ -17,12 +17,12 @@ export function Goals() {
     const h = state.habits.find((x) => x.id === g.habitId), pace = goalPace(g, p, today), steps = g.steps.length > 0 && !h && !g.manual;
     return (
       <article className="card goal"><button onClick={() => editGoal(g)}>
-        <small className="chip-s">{areaNames[g.area]}</small><b>{g.name}</b>
+        <small className="chip-s">{areaNames[g.area]}{h && `, con ${h.name}`}</small><b>{g.name}</b>
         <span className="goal-num">{steps ? <><strong>{g.steps.filter((s) => s.done).length}</strong> de {g.steps.length} etapas</> : <><strong>{formatNumber(p.value)}</strong> de {formatNumber(g.target)} {g.unit}</>}</span>
         {pace && <span className="muted">{paceNames[pace]}</span>}
         <span className="bar"><i style={{ width: `${p.pct}%` }} /></span></button>
         <div className="between"><span className="muted">{p.pct}%{g.due && !p.done ? (p.daysLeft! < 0 ? ` · venció el ${formatDay(g.due, { day: 'numeric', month: 'long' })}` : ` · hasta ${formatDay(g.due, { month: 'long', year: 'numeric' })}`) : ''}</span>
-          {h ? <span className="muted nowrap">Con {h.name}</span> : !steps && <span className="pm"><button className="round" aria-label={`Restar 1 a ${g.name}`} disabled={!g.manual} onClick={() => add(g, -1)}><Minus size={17} /></button><button className="round lit" aria-label={`Sumar 1 a ${g.name}`} onClick={() => add(g, 1)}><Plus size={17} /></button></span>}</div></article>
+          {!h && !steps && <span className="pm"><button className="round" aria-label={`Restar 1 a ${g.name}`} disabled={!g.manual} onClick={() => add(g, -1)}><Minus size={17} /></button><button className="round lit" aria-label={`Sumar 1 a ${g.name}`} onClick={() => add(g, 1)}><Plus size={17} /></button></span>}</div></article>
     );
   };
   if (!all.length) return <Panel title="Objetivos" icon={Target}><div className="starter"><h3>¿Qué quieres lograr?</h3><p className="muted">Pon una cifra a tu meta y vincúlala con un hábito. Cada registro la hará avanzar.</p><button className="btn accent" onClick={() => editGoal(null)}><Plus size={17} />Crear una meta</button></div></Panel>;

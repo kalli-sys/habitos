@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource-variable/inter';
+import '@fontsource-variable/hanken-grotesk';
 import '@fontsource-variable/big-shoulders';
 import './globals.css';
 import { cssVars, surfaces } from '@habitos/core';

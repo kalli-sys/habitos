@@ -77,23 +77,24 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     <UiContext.Provider value={ui}>
       <div className="shell">
         <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Ir al contenido</a>
-        <header className="bar-top">
-          <Link tab="inicio" className="brand"><Mark /><span>Habitos</span></Link>
-          <nav className="pills" aria-label="Principal">{TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={17} strokeWidth={2} aria-hidden />{t.label}</Link>; })}</nav>
-          <div className="row end"><button className="round lit add-top" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={20} /></button>
-            <Link tab="ajustes" className="round" aria-label="Ajustes" aria-current={settings ? 'page' : undefined}><Gear size={18} /></Link></div>
-        </header>
-        <main id="main" tabIndex={-1} data-calm>
+        <aside className="side">
+          <Link tab="inicio" className="brand" aria-label="Habitos, inicio"><Mark /><span>Habitos</span></Link>
+          <nav aria-label="Principal">{TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} title={t.label} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={20} strokeWidth={1.6} aria-hidden /><span>{t.label}</span></Link>; })}</nav>
+          <button className="btn accent" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={18} /><span>Registrar</span></button>
+          <Link tab="ajustes" title="Ajustes" aria-current={settings ? 'page' : undefined}><Gear size={20} strokeWidth={1.6} aria-hidden /><span>Ajustes</span></Link>
+        </aside>
+        <main id="main" tabIndex={-1}>
           {error && <p className="banner" role="alert">{error}</p>}
           <div className="top"><div><h1>{settings ? 'Ajustes' : key === 'inicio/resumen' ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</h1>
             <p className="muted">{settings ? 'Tu perfil, la apariencia y tus datos.' : key === 'inicio/resumen' ? <span className="cap">{formatDay(today)}</span> : sub.hint}</p></div>
+            <Link tab="ajustes" className="gear" aria-label="Ajustes"><Gear size={21} strokeWidth={1.6} /></Link>
             {!settings && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{openSubs(tab).map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>
           {settings ? <Settings /> : screens[key] ?? <Planned sub={sub} />}
           {host.notice}
         </main>
         <div className="dock-area"><nav className="dock" aria-label="Principal">
-          {TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={22} strokeWidth={1.9} aria-hidden /><span>{t.label}</span></Link>; })}
-        </nav><button className="add" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={26} strokeWidth={2.4} /></button></div>
+          {TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={23} strokeWidth={1.6} aria-hidden /><span>{t.label}</span></Link>; })}
+        </nav><button className="add" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={25} strokeWidth={1.8} /></button></div>
         <div className="toast-area">{timer && <TimerBar key={timer.endsAt} timer={timer} onEnd={() => setTimer(null)} />}<div role="status">{msg && <div className="toast" key={msg.n}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Deshacer</button>}</div>}</div></div>
         {quick && <QuickSheet onClose={() => setQuick(false)} />}
         {open && !edit && <HabitSheet key={open} id={open} onClose={() => setOpen(null)} />}
@@ -104,11 +105,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   );
 }
 
-/** Cinco arcos, uno por pestaña. */
-export function Mark({ size = 34 }: { size?: number }) {
-  const c = 2 * Math.PI * 12;
-  return (
-    <svg className="logo" width={size} height={size} viewBox="0 0 40 40" aria-hidden><rect width="40" height="40" rx="11" fill="var(--glow)" />
-      <g fill="none" stroke="var(--pill)" strokeWidth="4.6" strokeLinecap="round" transform="rotate(-90 20 20)">{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx="20" cy="20" r="11" strokeDasharray={`${c * 0.085} 999`} strokeDashoffset={-i * ((2 * Math.PI * 11) / 5)} />)}</g></svg>
-  );
+/** Una esfera con las primeras marcas encendidas. */
+export function Mark({ size = 30 }: { size?: number }) {
+  return <svg className="logo" width={size} height={size} viewBox="0 0 40 40" aria-hidden><g strokeWidth="2.6" strokeLinecap="round">{Array.from({ length: 12 }, (_, i) => <line key={i} x1="20" x2="20" y1="3" y2={i < 8 ? 11 : 8} stroke={i < 8 ? 'var(--glow)' : 'var(--ink3)'} transform={`rotate(${i * 30} 20 20)`} />)}</g></svg>;
 }

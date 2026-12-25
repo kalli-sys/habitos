@@ -94,7 +94,7 @@ function MonthGrid({ habits, days, onName }: { habits: Habit[]; days: string[]; 
   }
   return (
     <div className="month-grid" ref={box}><table><thead><tr><th scope="col"><span className="sr">Hábito</span></th>{days.map((d) => <th key={d} scope="col" data-today={d === today}>{Number(d.slice(8))}</th>)}</tr></thead>
-      <tbody>{habits.map((h) => { const r = consistency(h, idx, first, days[days.length - 1]!, today); return <tr key={h.id}><th scope="row"><button onClick={() => (onName ? onName(h.id) : openHabit(h.id))}><b>{h.name}</b><small>{r.pct === null ? 'sin datos' : `${r.pct}%`}</small></button></th>
+      <tbody>{habits.map((h) => { const r = consistency(h, idx, first, days[days.length - 1]!, today); return <tr key={h.id} style={{ '--c': areaVar(h.area) } as React.CSSProperties}><th scope="row"><button onClick={() => (onName ? onName(h.id) : openHabit(h.id))}><b>{h.name}</b><small>{r.pct === null ? 'sin datos' : `${r.pct}%`}</small></button></th>
         {days.map((d) => { const s = statusOn(h, idx, d, today), off = d > today || d < h.start; return <td key={d}><button data-s={s} disabled={off} aria-pressed={s === 'completed'} aria-label={`${h.name}, ${formatDay(d)}: ${statusNames[s]}`} onClick={() => mark(h, d)}><i /></button></td>; })}</tr>; })}</tbody></table></div>
   );
 }

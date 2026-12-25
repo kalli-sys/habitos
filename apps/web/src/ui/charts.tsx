@@ -8,7 +8,7 @@ import {
 export const areaVar = (a: AreaId) => `var(--a-${a})`;
 
 /** Anillo de avance con la cifra al centro. */
-export function PctRing({ value, size = 104, width = 9, children }: { value: number; size?: number; width?: number; children?: React.ReactNode }) {
+export function PctRing({ value, size = 104, width = 4, children }: { value: number; size?: number; width?: number; children?: React.ReactNode }) {
   const r = 50 - width / 2 - 1;
   return (
     <div className="ring" style={{ width: size, height: size }}>
@@ -17,6 +17,17 @@ export function PctRing({ value, size = 104, width = 9, children }: { value: num
         <circle className="arc" cx="50" cy="50" r={r} fill="none" stroke="var(--glow)" strokeWidth={width} strokeLinecap="round" pathLength={100}
           strokeDasharray={`${Math.min(1, value) * 100} 100`} opacity={value > 0 ? 1 : 0} transform="rotate(-90 50 50)" />
       </svg>
+      <div className="ring-text">{children}</div>
+    </div>
+  );
+}
+
+/** Esfera del día: sesenta marcas, como las de un reloj, que se encienden con el avance. */
+export function Dial({ value, size = 148, children }: { value: number; size?: number; children?: React.ReactNode }) {
+  const lit = Math.round(Math.min(1, value) * 60);
+  return (
+    <div className="ring dial" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" aria-hidden>{Array.from({ length: 60 }, (_, i) => <line key={i} data-on={i < lit} x1="50" x2="50" y1={i % 5 ? 4.5 : 2} y2="10.5" transform={`rotate(${i * 6} 50 50)`} style={{ transitionDelay: `${i * 8}ms` }} />)}</svg>
       <div className="ring-text">{children}</div>
     </div>
   );
