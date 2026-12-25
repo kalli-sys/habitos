@@ -4,14 +4,14 @@ import type { AppState } from './store';
 import { boardPhotos } from './vision';
 
 export const newEntry = (id: string, day: DayKey, patch: Partial<Entry> = {}): Entry =>
-  ({ id, day, title: '', text: '', photos: [], audios: [], pages: [], tags: [], favorite: false, versions: [], at: '', updatedAt: '', ...patch });
+  ({ id, day, title: '', text: '', photos: [], audios: [], files: [], pages: [], tags: [], favorite: false, versions: [], at: '', updatedAt: '', ...patch });
 /** Una entrada en blanco no se guarda. */
-export const isBlank = (e: Entry) => !e.title.trim() && !e.text.trim() && !e.photos.length && !e.audios.length && !e.pages.length && !e.place?.trim() && !e.song?.title.trim();
+export const isBlank = (e: Entry) => !e.title.trim() && !e.text.trim() && !e.photos.length && !e.audios.length && !e.files.length && !e.pages.length && !e.place?.trim() && !e.song?.title.trim();
 
 /** Fotos, audios y hojas en uso. Todo lo demás se puede borrar del dispositivo. */
 export function usedFiles(s: Pick<AppState, 'boards' | 'entries'>): Set<string> {
   const used = boardPhotos(s.boards);
-  for (const e of s.entries) { e.photos.forEach((p) => used.add(p)); e.audios.forEach((a) => used.add(a.id)); e.pages.forEach((p) => { if (p.ink) used.add(p.ink); p.old?.forEach((o) => used.add(o.ink)); }); }
+  for (const e of s.entries) { e.photos.forEach((p) => used.add(p)); e.audios.forEach((a) => used.add(a.id)); e.files.forEach((f) => used.add(f.id)); e.pages.forEach((p) => { if (p.ink) used.add(p.ink); p.old?.forEach((o) => used.add(o.ink)); }); }
   return used;
 }
 
@@ -74,7 +74,7 @@ export function findEntries(entries: Entry[], f: EntryFilter = {}): Entry[] {
   return entries.filter((e) => {
     if ((f.favorite && !e.favorite) || (f.tag && !e.tags.includes(f.tag)) || (f.mood && e.mood !== f.mood)) return false;
     if (!words.length) return true;
-    const all = plain([e.title, plainText(e.text), e.place, e.song?.title, e.song?.artist, ...e.tags].filter(Boolean).join(' '));
+    const all = plain([e.title, plainText(e.text), e.place, e.song?.title, e.song?.artist, ...e.tags, ...e.files.map((f) => f.name)].filter(Boolean).join(' '));
     return words.every((w) => all.includes(w));
   }).sort((a, b) => (a.day === b.day ? (a.at < b.at ? 1 : -1) : a.day < b.day ? 1 : -1));
 }
@@ -96,6 +96,14 @@ export function parseTags(s: string): string[] {
   return s.split(/[,\n]/).map((t) => t.replace(/^[\s#]+/, '').trim().slice(0, 30)).filter((t) => t && !seen.has(plain(t)) && seen.add(plain(t))).slice(0, 12);
 }
 
+// Archivos ---------------------------------------------------------------------
+export const MAX_FILE = 25_000_000;
+/** Tipo en palabras y tamaño, como «PDF, 1.2 MB». */
+export function fileInfo(f: { name: string; type: string; size: number }): string {
+  const ext = /\.([\p{L}\p{N}]{1,5})$/u.exec(f.name)?.[1]?.toUpperCase(), kind = f.type === 'application/pdf' ? 'PDF' : f.type.startsWith('video/') ? 'Video' : f.type.startsWith('image/') ? 'Imagen' : ext ?? 'Archivo';
+  return `${kind}, ${f.size < 1_000_000 ? `${Math.max(1, Math.round(f.size / 1000))} KB` : `${(f.size / 1_000_000).toFixed(1)} MB`}`;
+}
+
 export const PROMPTS = [
   '¿Qué agradeces del día de hoy?', '¿Qué aprendiste hoy?', '¿Cómo te sentiste durante el día?', '¿Qué momento te gustaría conservar?',
   '¿Qué pequeño avance lograste?', '¿Qué te acerca a tus objetivos?', '¿Qué te gustaría mejorar de ti?',
@@ -106,5 +114,5 @@ export const promptFor = (day: DayKey, skip = 0): string => PROMPTS[(((diffDays(
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 export const MAX_AUDIO_SECONDS = 600;
 /** Título de una entrada en las listas. */
-export const entryName = (e: Entry) => e.title.trim() || plainText(e.text).slice(0, 80) || e.place || e.song?.title || (e.photos.length ? 'Fotografías' : e.audios.length ? 'Nota de voz' : 'Sin título');
+export const entryName = (e: Entry) => e.title.trim() || plainText(e.text).slice(0, 80) || e.place || e.song?.title || (e.photos.length ? 'Fotografías' : e.pages.length ? 'Nota a mano' : e.files[0] ? e.files[0].name : e.audios.length ? 'Nota de voz' : 'Sin título');
 export const dayLabel = (day: DayKey, today: DayKey): string | null => (day === today ? 'Hoy' : day === addDays(today, -1) ? 'Ayer' : null);

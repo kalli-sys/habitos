@@ -1,4 +1,4 @@
-import { pick, shoot, shrink } from './pick';
+import { pick, pickDocs, shoot, shrink, shrinkFile } from './pick';
 
 // En el navegador esta app solo se usa para pruebas: las fotos duran mientras la página siga abierta.
 const memory = new Map<string, string>();
@@ -13,4 +13,11 @@ export const importPhotos = async (limit: number) => keep(await pick(limit));
 export async function takePhoto(): Promise<Imported[] | null> { const a = await shoot(); return a && keep(a); }
 export const audioUri = (id: string): string | null => memory.get(id) ?? null;
 export async function saveAudio(uri: string): Promise<string> { const id = crypto.randomUUID(); memory.set(id, uri); return id; }
+export interface Doc { id: string; name: string; type: string; size: number }
+export async function importDocs(): Promise<{ photos: string[]; files: Doc[]; big: string[] }> {
+  const out = { photos: [] as string[], files: [] as Doc[], big: [] as string[] };
+  for (const a of await pickDocs()) { const id = crypto.randomUUID(), type = a.mimeType ?? ''; if (type.startsWith('image/')) { memory.set(id, (await shrinkFile(a.uri)).uri); out.photos.push(id); } else { memory.set(id, a.uri); out.files.push({ id, name: a.name, type, size: a.size ?? 0 }); } }
+  return out;
+}
+export async function openDoc(d: Doc): Promise<boolean> { return memory.has(d.id); }
 export const cleanPhotos = (_used: Set<string>): void => {};

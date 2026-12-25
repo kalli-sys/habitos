@@ -22,7 +22,7 @@ export interface Ui {
   /** Abre el registro rápido. */
   openQuick: () => void;
   /** Va al diario con una entrada nueva abierta. */
-  startEntry: () => void;
+  startEntry: (how?: 'text' | 'ink') => void;
   toast: (text: string, undo?: () => void) => void;
 }
 export const UiContext = createContext<Ui | null>(null);

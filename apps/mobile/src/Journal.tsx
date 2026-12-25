@@ -3,10 +3,10 @@ import { AppState as Lifecycle, Image, KeyboardAvoidingView, Modal, Platform, Pr
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
-import { ArrowLeft, Bold, Camera, ChevronLeft, ChevronRight, Heading, Heart, ImagePlus, Italic, List, Mic, Pause, PenLine, Play, Quote, RefreshCw, Search, SlidersHorizontal, Type, X, type LucideIcon } from 'lucide-react-native';
-import { addDays, applyFormat, blocksOf, byMonth, clock, dayLabel, entryName, findEntries, formatDay, formatNames, isBlank, MAX_AUDIO_SECONDS, monthEnd, monthStart, parseTags, plainText, promptFor, sourceAt, tagsOf, weekday, withVersion, type Entry, type Format } from '@habitos/core';
+import { ArrowLeft, Bold, Camera, ChevronLeft, ChevronRight, Heading, Heart, ImagePlus, Italic, List, Mic, Pause, PenLine, Play, Quote, RefreshCw, Search, SlidersHorizontal, Type, X, FileText, Paperclip, type LucideIcon } from 'lucide-react-native';
+import { addDays, applyFormat, blocksOf, byMonth, clock, dayLabel, entryName, fileInfo, findEntries, formatDay, formatNames, isBlank, MAX_AUDIO_SECONDS, monthEnd, monthStart, parseTags, plainText, promptFor, sourceAt, tagsOf, weekday, withVersion, type Entry, type Format } from '@habitos/core';
 import { capital, Fold, MOODS } from './panels';
-import { audioUri, importPhotos, photoUri, saveAudio, takePhoto, type Imported } from './photos';
+import { audioUri, importDocs, importPhotos, openDoc, photoUri, saveAudio, takePhoto } from './photos';
 import { IconButton } from './Routines';
 import { store } from './storage';
 import { Button, Card, Chip, Field, Group, Small, Pad, Panel, s, success, Text, useUi, Title } from './ui';
@@ -58,7 +58,7 @@ function Listing({ entries }: { entries: Entry[] }) {
       <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`${formatDay(e.day)}: ${entryName(e)}${e.favorite ? ', favorita' : ''}`} onPress={() => router.push({ pathname: '/entrada', params: { id: e.id } })} style={({ pressed }) => ({ borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: `${c.ink}10`, backgroundColor: pressed ? c.raised : c.card })}>
         <Mosaic photos={e.photos} ratio={1.6} render={(id, _, more) => <><Photo id={id} style={cover} /><More n={more} /></>} />
         <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 16, gap: 7 }}>{Boolean(title || !text) && <Serif size={24}>{title || entryName(e)}</Serif>}{text !== '' && (title ? <Text dim numberOfLines={2} style={{ lineHeight: 24 }}>{text}</Text> : <Serif size={21} numberOfLines={4} style={{ lineHeight: 29 }}>{text}</Serif>)}
-          <View style={[s.row, { gap: 10, marginTop: 5 }]}><Small style={{ flex: 1 }}>{capital(formatDay(e.day, { weekday: 'long', day: 'numeric' }))}{e.place ? `, ${e.place}` : ''}</Small>{e.audios.length > 0 && <Mic size={15} strokeWidth={1.6} color={c.ink3} />}{e.favorite && <Heart size={15} color={c.label} fill={c.label} />}</View></View></Pressable>
+          <View style={[s.row, { gap: 10, marginTop: 5 }]}><Small style={{ flex: 1 }}>{capital(formatDay(e.day, { weekday: 'long', day: 'numeric' }))}{e.place ? `, ${e.place}` : ''}</Small>{e.files.length > 0 && <Paperclip size={15} strokeWidth={1.6} color={c.ink3} />}{e.audios.length > 0 && <Mic size={15} strokeWidth={1.6} color={c.ink3} />}{e.favorite && <Heart size={15} color={c.label} fill={c.label} />}</View></View></Pressable>
     );
   })}</View>)}</>;
 }
@@ -129,6 +129,40 @@ function Recorder({ onClip, onClose }: { onClip: (c: { id: string; seconds: numb
   return <Card style={s.row}><Mic size={18} color={area('health')} /><Small size={16} accessibilityLabel={`Grabando, ${clock(seconds)}`} style={{ flex: 1 }}>{clock(seconds)}</Small><Pad label="Descartar" onPress={() => void end(false)} style={{ paddingHorizontal: 14 }} /><Pad lit label="Terminar" onPress={() => void end(true)} style={{ paddingHorizontal: 14 }} /></Card>;
 }
 
+/** Elige de dónde agregar: fototeca, cámara o archivos. */
+function useAdd(now: () => Entry, set: (p: Partial<Entry>) => void) {
+  const { c, toast, still } = useUi();
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const photos = (ids: string[]) => { if (ids.length) set({ photos: [...now().photos, ...ids].slice(0, 40) }); };
+  async function run(what: 'photos' | 'camera' | 'files') {
+    setOpen(false); setBusy(true);
+    // iOS no abre un selector mientras otra ventana se está cerrando.
+    await new Promise((ok) => setTimeout(ok, Platform.OS === 'ios' ? 450 : 0));
+    try {
+      if (what === 'files') {
+        const got = await importDocs(), room = 20 - now().files.length;
+        photos(got.photos); if (got.files.length) set({ files: [...now().files, ...got.files.slice(0, room)] });
+        if (got.big.length) toast(`«${got.big[0]}» pesa más de 25 MB.`); else if (got.files.length > room) toast('Cada entrada admite 20 archivos'); else if (got.files.length || got.photos.length) success();
+      } else if (now().photos.length >= 40) toast('Cada entrada admite 40 fotos');
+      else {
+        const got = await (what === 'camera' ? takePhoto() : importPhotos(Math.min(12, 40 - now().photos.length)));
+        if (!got) toast('Sin permiso para usar la cámara. Puedes darlo en los ajustes de tu dispositivo.');
+        else if (got.length) { photos(got.map((x) => x.id)); success(); }
+      }
+    } catch { toast('No se pudo agregar. Revisa el espacio de tu dispositivo.'); }
+    setBusy(false);
+  }
+  const rows: [LucideIcon, string, () => void][] = [[ImagePlus, 'Elegir fotos', () => void run('photos')], [Camera, 'Tomar foto', () => void run('camera')], [FileText, 'Elegir archivos', () => void run('files')]];
+  return { button: <IconButton icon={Paperclip} label="Agregar imágenes o archivos" disabled={busy} onPress={() => setOpen(true)} />,
+    sheet: <Modal visible={open} transparent animationType={still ? 'none' : 'fade'} onRequestClose={() => setOpen(false)}><Pressable accessibilityLabel="Cerrar" onPress={() => setOpen(false)} style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: '#0507068C', padding: 14, paddingBottom: 34 }}><View style={{ width: '100%', maxWidth: 420, borderRadius: 26, backgroundColor: c.raised, padding: 8 }}>{rows.map(([I, label, go]) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={go} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 58, paddingHorizontal: 18, borderRadius: 20, backgroundColor: pressed ? c.card : 'transparent' })}><I size={22} strokeWidth={1.5} color={c.ink2} /><Text>{label}</Text></Pressable>)}</View></Pressable></Modal> };
+}
+function Docs({ files, onRemove }: { files: Entry['files']; onRemove?: (id: string) => void }) {
+  const { c, toast } = useUi();
+  if (!files.length) return null;
+  const show = (f: Entry['files'][number]) => void openDoc(f).then((ok) => { if (!ok) toast('Este archivo no está en este dispositivo.'); }).catch(() => toast('No se pudo abrir el archivo.'));
+  return <View style={{ gap: 8 }}>{files.map((f) => <View key={f.id} style={[s.row, { gap: 4 }]}><Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${f.name}`} onPress={() => show(f)} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: `${c.ink}10`, backgroundColor: pressed ? c.raised : c.card })}><FileText size={21} strokeWidth={1.5} color={c.ink2} /><View style={{ flex: 1 }}><Text bold numberOfLines={1}>{f.name}</Text><Small>{fileInfo(f)}</Small></View></Pressable>{onRemove && <IconButton icon={X} label={`Quitar ${f.name}`} onPress={() => onRemove(f.id)} />}</View>)}</View>;
+}
+
 // Lectura --------------------------------------------------------------------------
 function Page({ head, bar, children }: { head: ReactNode; bar?: ReactNode; children: ReactNode }) {
   const { c } = useUi(), inset = useSafeAreaInsets();
@@ -140,18 +174,20 @@ export function Reader({ entry: e }: { entry: Entry }) {
   const { today, toast, c } = useUi();
   const router = useRouter(), back = useBack();
   const [shot, setShot] = useState<number | null>(null), [sure, setSure] = useState(false), near = dayLabel(e.day, today);
+  const fresh = () => store.getState().entries.find((x) => x.id === e.id) ?? e, plus = useAdd(fresh, (p) => store.saveEntry({ ...fresh(), ...p }));
   const edit = (field: 'title' | 'text' | 'details', at = 0) => router.push({ pathname: '/escribir', params: { id: e.id, field, at: String(at) } });
   const facts = ([['Ánimo', e.mood && MOODS[e.mood - 1]], ['Lugar', e.place], ['Canción', e.song && [e.song.title, e.song.artist].filter(Boolean).join(', ')], ['Etiquetas', e.tags.map((t) => `#${t}`).join(' ')]] as const).filter(([, v]) => v);
   return (
-    <Page head={<><IconButton icon={ArrowLeft} label="Volver al diario" onPress={back} /><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel="Favorita" accessibilityState={{ selected: e.favorite }} onPress={() => store.saveEntry({ ...e, favorite: !e.favorite })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Heart size={21} color={e.favorite ? c.label : c.ink2} fill={e.favorite ? c.label : 'none'} /></Pressable></>}>
+    <Page head={<><IconButton icon={ArrowLeft} label="Volver al diario" onPress={back} /><View style={{ flex: 1 }} />{plus.button}<Pressable accessibilityRole="button" accessibilityLabel="Favorita" accessibilityState={{ selected: e.favorite }} onPress={() => store.saveEntry({ ...e, favorite: !e.favorite })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Heart size={21} color={e.favorite ? c.label : c.ink2} fill={e.favorite ? c.label : 'none'} /></Pressable></>}>
       {e.photos.length > 0 && <View style={{ borderRadius: 24, overflow: 'hidden' }}><Mosaic photos={e.photos} ratio={4 / 3} render={(id, i, more) => <Pressable accessibilityRole="button" accessibilityLabel={`Ver foto ${i + 1} de ${e.photos.length}`} onPress={() => setShot(i)} style={cover}><Photo id={id} style={cover} /><More n={more} /></Pressable>} /></View>}
       <View style={{ gap: 8 }}><Small size={15}>{capital(`${near ? `${near}, ` : ''}${formatDay(e.day, { weekday: near ? undefined : 'long', day: 'numeric', month: 'long', year: 'numeric' })}`)}</Small>{e.title.trim() !== '' && <Serif accessibilityRole="header" accessibilityHint="Toca dos veces para editar" size={37} style={{ lineHeight: 41 }} onPress={() => edit('title', e.title.length)}><Words text={e.title} onPick={(n) => edit('title', n)} /></Serif>}</View>
       <Pressable accessible={false} onPress={() => edit('text', e.text.length)} style={{ minHeight: 130 }}>{e.text.trim() ? <Written text={e.text} onPick={(n) => edit('text', n)} /> : <Serif size={20.5} style={{ color: c.ink3 }} onPress={() => edit('text')}>Escribe algo…</Serif>}</Pressable>
+      <Docs files={e.files} />
       {e.audios.map((a) => <Clip key={a.id} {...a} />)}
       {facts.length > 0 && <Pressable accessibilityRole="button" accessibilityHint="Cambiar los detalles" onPress={() => edit('details')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, columnGap: 18, paddingTop: 16, borderTopWidth: 1, borderColor: `${c.ink}12` }}>{facts.map(([k, v]) => <Small key={k} size={15} accessibilityLabel={`${k}: ${v}`}>{v}</Small>)}</Pressable>}
       {e.versions.length > 0 && <Fold label="Versiones anteriores" count={e.versions.length}>{e.versions.map((v, i) => <View key={v.at + i} style={[s.row, { paddingVertical: 8 }]}><View style={{ flex: 1 }}><Small>{new Date(v.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</Small><Text dim numberOfLines={2}>{[v.title, plainText(v.text)].filter(Boolean).join('. ')}</Text></View><Pad label="Recuperar" onPress={() => { store.saveEntry(withVersion({ ...e, title: v.title, text: v.text }, e)); toast('Versión recuperada', () => store.saveEntry(e)); }} style={{ paddingHorizontal: 14 }} /></View>)}</Fold>}
       {sure ? <View style={{ gap: 10 }}><Text>¿Eliminar esta entrada?</Text><View style={s.wrap}><Button danger label="Sí, eliminar" onPress={() => { back(); store.removeEntry(e.id); toast('Entrada eliminada', () => store.saveEntry(e)); }} /><Button label="Cancelar" onPress={() => setSure(false)} /></View></View> : <Pressable accessibilityRole="button" accessibilityLabel="Eliminar entrada" onPress={() => setSure(true)} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text dim size={15} style={{ textDecorationLine: 'underline' }}>Eliminar entrada</Text></Pressable>}
-      {shot !== null && <Viewer photos={e.photos} at={shot} onClose={() => setShot(null)} />}
+      {plus.sheet}{shot !== null && <Viewer photos={e.photos} at={shot} onClose={() => setShot(null)} />}
     </Page>
   );
 }
@@ -188,7 +224,7 @@ const tools: [Format, LucideIcon][] = [['title', Heading], ['bold', Bold], ['ita
 export function EntryEditor({ start, isNew, touch }: { start: Entry; isNew: boolean; /** Dónde se tocó la entrada para empezar a editarla. */ touch?: { field: string; at: number } }) {
   const { state, today, c, toast, area, still } = useUi();
   const router = useRouter(), back = useBack();
-  const [e, setE] = useState(start), [tags, setTags] = useState(start.tags.join(', ')), [status, setStatus] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [recording, setRecording] = useState(false), [format, setFormat] = useState(false), [more, setMore] = useState(touch?.field === 'details');
+  const [e, setE] = useState(start), [tags, setTags] = useState(start.tags.join(', ')), [status, setStatus] = useState(''), [error, setError] = useState(''), [recording, setRecording] = useState(false), [format, setFormat] = useState(false), [more, setMore] = useState(touch?.field === 'details');
   const spot = touch ? { start: touch.at, end: touch.at } : undefined, [aim, setAim] = useState(touch?.field === 'title' ? spot : undefined);
   const [force, setForce] = useState(touch?.field === 'text' ? spot : undefined), sel = useRef(touch?.field === 'text' && spot ? spot : { start: start.text.length, end: start.text.length }), body = useRef<ComponentRef<typeof TextInput>>(null);
   const now = useRef(start), timer = useRef<ReturnType<typeof setTimeout>>(undefined), kept = useRef(isNew);
@@ -212,29 +248,22 @@ export function EntryEditor({ start, isNew, touch }: { start: Entry; isNew: bool
   useEffect(() => { const l = Lifecycle.addEventListener('change', (x) => { if (x !== 'active') last.current(); }); return () => { l.remove(); last.current(); }; }, []);
 
   function mark(f: Format) { const r = applyFormat(now.current.text, sel.current.start, sel.current.end, f); sel.current = { start: r.start, end: r.end }; set({ text: r.text }); setForce(sel.current); body.current?.focus(); }
-  async function add(get: () => Promise<Imported[] | null>) {
-    setBusy(true);
-    try {
-      const got = await get();
-      if (!got) toast('Sin permiso para usar la cámara. Puedes darlo en los ajustes de tu dispositivo.');
-      else if (got.length) { set({ photos: [...now.current.photos, ...got.map((x) => x.id)].slice(0, 40) }); success(); }
-    } catch { toast('No se pudo agregar la foto. Revisa el espacio de tu dispositivo.'); }
-    setBusy(false);
-  }
+  const plus = useAdd(() => now.current, set);
   function done() { if (!flush()) return; if (isNew && store.getState().entries.some((x) => x.id === e.id)) router.replace({ pathname: '/entrada', params: { id: e.id } }); else back(); }
-  const known = tagsOf(state.entries).filter((t) => !e.tags.includes(t)).slice(0, 6), full = e.photos.length >= 40;
+  const known = tagsOf(state.entries).filter((t) => !e.tags.includes(t)).slice(0, 6);
   return (
     <Page head={<><Pad lit label={isNew && isBlank(e) ? 'Volver' : 'Listo'} onPress={done} style={{ paddingHorizontal: 18 }} /><Small accessibilityLiveRegion="polite" style={{ flex: 1, paddingHorizontal: 10 }}>{status}</Small>
-      <IconButton icon={Type} label="Formato" onPress={() => setFormat(!format)} /><IconButton icon={ImagePlus} label="Agregar fotos" disabled={busy || full} onPress={() => void add(() => importPhotos(Math.min(12, 40 - e.photos.length)))} /><IconButton icon={Camera} label="Tomar foto" disabled={busy || full} onPress={() => void add(takePhoto)} /><IconButton icon={Mic} label="Grabar nota de voz" disabled={recording || e.audios.length >= 20} onPress={() => setRecording(true)} /></>}
+      <IconButton icon={Type} label="Formato" onPress={() => setFormat(!format)} />{plus.button}<IconButton icon={Mic} label="Grabar nota de voz" disabled={recording || e.audios.length >= 20} onPress={() => setRecording(true)} /></>}
       bar={format && <View style={[s.row, { justifyContent: 'space-between', width: '100%', maxWidth: 340, alignSelf: 'center', paddingBottom: 6 }]}>{tools.map(([f, I]) => <IconButton key={f} icon={I} label={formatNames[f]} onPress={() => mark(f)} />)}</View>}>
       {error !== '' && <Text accessibilityRole="alert" style={{ color: area('health') }}>{error}</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="Fecha, ánimo, lugar y etiquetas" onPress={() => setMore(true)} style={[s.row, { minHeight: 44, gap: 10, alignSelf: 'flex-start' }]}><Small size={15} style={{ flexShrink: 1 }}>{[dayLabel(e.day, today) ?? formatDay(e.day, { day: 'numeric', month: 'long' }), e.mood && MOODS[e.mood - 1], e.place, e.song?.title, ...e.tags.map((t) => `#${t}`)].filter(Boolean).join(' · ')}</Small><SlidersHorizontal size={16} strokeWidth={1.6} color={c.ink3} /></Pressable>
       {e.photos.length > 0 && <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -18 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 18 }}>{e.photos.map((p, i) => <View key={p} style={{ width: 148, height: 148 }}><Photo id={p} label={`Foto ${i + 1}`} style={{ width: '100%', height: '100%', borderRadius: 18 }} /><View style={{ position: 'absolute', right: 2, bottom: 2, flexDirection: 'row', backgroundColor: '#0A0D0CB8', borderRadius: 22 }}>{i > 0 && <Action icon={ChevronLeft} label={`Mover foto ${i + 1} antes`} onPress={() => { const l = [...now.current.photos]; [l[i - 1], l[i]] = [l[i]!, l[i - 1]!]; set({ photos: l }); }} />}<Action icon={X} label={`Quitar foto ${i + 1}`} onPress={() => { const old = now.current.photos; set({ photos: old.filter((x) => x !== p) }); toast('Foto quitada', () => set({ photos: old })); }} /></View></View>)}</ScrollView>}
       <TextInput autoFocus={touch?.field === 'title'} selection={aim} onSelectionChange={() => { if (aim) setAim(undefined); }} accessibilityLabel="Título" placeholder="Título" placeholderTextColor={c.ink3} value={e.title} maxLength={120} onChangeText={(title) => set({ title })} style={{ color: c.ink, fontFamily: book(), fontSize: 34, letterSpacing: -0.6, minHeight: 50, padding: 0 }} />
       {recording && <Recorder onClose={() => setRecording(false)} onClip={(x) => set({ audios: [...now.current.audios, x] })} />}
-      <TextInput ref={body} multiline scrollEnabled={false} autoFocus={isNew || touch?.field === 'text'} accessibilityLabel="Texto" placeholder="Empieza a escribir…" placeholderTextColor={c.ink3} value={e.text} maxLength={50000} selection={force} onSelectionChange={(x) => { sel.current = x.nativeEvent.selection; if (force) setForce(undefined); }} onChangeText={(text) => set({ text })} style={{ color: c.ink, fontFamily: book(), fontSize: 20.5, lineHeight: 33, minHeight: 320, padding: 0, textAlignVertical: 'top' }} />
+      <TextInput ref={body} multiline scrollEnabled={false} autoFocus={isNew || touch?.field === 'text'} accessibilityLabel="Texto" placeholder="Empieza a escribir…" placeholderTextColor={c.ink3} value={e.text} maxLength={50000} selection={force} onSelectionChange={(x) => { sel.current = x.nativeEvent.selection; if (force) setForce(undefined); }} onChangeText={(text) => set({ text })} style={{ color: c.ink, fontFamily: book(), fontSize: 20.5, lineHeight: 33, minHeight: e.files.length || e.audios.length ? 150 : 320, padding: 0, textAlignVertical: 'top' }} />
+      <Docs files={e.files} onRemove={(id) => { const old = now.current.files; set({ files: old.filter((x) => x.id !== id) }); toast('Archivo quitado', () => set({ files: old })); }} />
       {e.audios.map((a) => <Clip key={a.id} {...a} onRemove={() => { const old = now.current.audios; set({ audios: old.filter((x) => x.id !== a.id) }); toast('Audio quitado', () => set({ audios: old })); }} />)}
-      <Modal visible={more} animationType={still ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={() => setMore(false)}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.card }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 60, gap: 22, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
+      {plus.sheet}<Modal visible={more} animationType={still ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={() => setMore(false)}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.card }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 60, gap: 22, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
         <View style={s.row}><Title style={{ flex: 1 }}>Detalles</Title><Pad lit label="Hecho" onPress={() => setMore(false)} style={{ paddingHorizontal: 18 }} /></View>
         <Group label="¿Cómo te sentías?">{MOODS.map((m, i) => <Chip key={m} label={m} on={e.mood === i + 1} onPress={() => set({ mood: e.mood === i + 1 ? undefined : i + 1 })} />)}</Group>
         <Fold label={`Fecha: ${dayLabel(e.day, today) ?? formatDay(e.day, { day: 'numeric', month: 'long', year: 'numeric' })}`}><Calendar day={e.day} onPick={(day) => set({ day })} /></Fold>

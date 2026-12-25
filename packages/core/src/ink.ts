@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { Entry } from './schema';
 
+/** La escritura a mano se muestra cuando esté terminada. */
+export const INK_READY = false;
 /** Medidas de una hoja. Todo lo escrito usa estas unidades, sin importar la pantalla. */
 export const PAGE = { w: 1000, h: 1414 };
 export const INK_TOOLS = ['pen', 'pencil', 'fountain', 'brush', 'marker'] as const;
@@ -22,7 +24,7 @@ export type InkPage = Entry['pages'][number];
 
 export const PAPERS = ['blank', 'lined', 'grid', 'dots'] as const;
 export const paperNames: Record<(typeof PAPERS)[number], string> = { blank: 'En blanco', lined: 'Rayado', grid: 'Cuadriculado', dots: 'Punteado' };
-export const paperTones = { light: { name: 'Claro', fill: '#FBF9F2', rule: '#C9D0E6' }, dark: { name: 'Oscuro', fill: '#161A27', rule: '#353C55' } } as const;
+export const paperTones = { light: { name: 'Claro', fill: '#FAF8F1', rule: '#D6D5CB' }, dark: { name: 'Oscuro', fill: '#141917', rule: '#2C3430' } } as const;
 /** Líneas o puntos de la hoja como un solo trazo. Los puntos son líneas de largo cero con punta redonda. */
 export function paperPath(paper: InkPage['paper']): string {
   const gap = 48, top = 96; let d = '';
@@ -32,8 +34,18 @@ export function paperPath(paper: InkPage['paper']): string {
   return d;
 }
 
-export const PEN_COLORS = ['#1B1E2E', '#3D4FD6', '#D43D5E', '#1E8A5F', '#C77A12', '#8A4FD1', '#FBF7E8', '#93A1FF', '#FFE86B', '#FF8FA8', '#7FD8B0'];
-export const penColorNames = ['Tinta', 'Azul', 'Rojo', 'Verde', 'Ocre', 'Morado', 'Crema', 'Lavanda', 'Amarillo', 'Rosa', 'Menta'];
+export const PEN_COLORS = ['#1B201D', '#2F4A7D', '#A83F4C', '#2E7354', '#A8792F', '#6B5490', '#F3F1EA', '#A3AEDD', '#DDA0B0', '#8CCBAA', '#D9C08C'];
+export const penColorNames = ['Tinta', 'Azul', 'Vino', 'Verde', 'Ocre', 'Ciruela', 'Marfil', 'Lavanda', 'Rosa', 'Jade', 'Dorado'];
+/** Grosor mínimo, máximo e inicial de cada punta, y qué tan opaca empieza. */
+export const inkSizes: Record<InkTool, { min: number; max: number; start: number; alpha: number }> = {
+  pen: { min: 1.5, max: 14, start: 3.5, alpha: 1 }, pencil: { min: 2, max: 18, start: 4, alpha: 0.75 }, fountain: { min: 3, max: 26, start: 7, alpha: 1 },
+  brush: { min: 6, max: 70, start: 18, alpha: 1 }, marker: { min: 16, max: 80, start: 34, alpha: 0.35 },
+};
+/** Al cambiar el tono de la hoja, la tinta oscura y la marfil se intercambian para que lo escrito se siga leyendo. */
+export function swapInk(s: InkSheet, tone: InkPage['tone']): InkSheet {
+  const [from, to] = tone === 'dark' ? [PEN_COLORS[0]!, PEN_COLORS[6]!] : [PEN_COLORS[6]!, PEN_COLORS[0]!], f = <T extends { color: string }>(x: T): T => (x.color === from ? { ...x, color: to } : x);
+  return { ...s, strokes: s.strokes.map(f), texts: s.texts.map(f) };
+}
 
 export const emptySheet = (): InkSheet => ({ v: 1, strokes: [], texts: [] });
 export const isBlankSheet = (s: InkSheet) => !s.strokes.length && !s.texts.length;

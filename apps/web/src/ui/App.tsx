@@ -36,7 +36,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const [msg, setMsg] = useState<{ text: string; undo?: () => void; n: number } | null>(null);
   const [timer, setTimer] = useState<Timing | null>(null);
   const [quick, setQuick] = useState(false);
-  const compose = useRef(false), [composed, setComposed] = useState(0);
+  const compose = useRef<false | 'text' | 'ink'>(false), [composed, setComposed] = useState(0);
   const settings = route[0] === 'ajustes';
   const { tab, sub } = resolveRoute(route[0], route[1]);
   const { theme, motion } = state.settings;
@@ -59,7 +59,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     host, store, state, idx: logIndex(state), today,
     openHabit: setOpen, editHabit: (h) => setEdit({ h }), editGoal: (g, seed) => setGoal({ g, seed }),
     startTimer: (habitId, minutes) => setTimer({ habitId, minutes, endsAt: Date.now() + minutes * 60_000 }),
-    openQuick: () => setQuick(true), startEntry: () => { compose.current = true; setComposed((n) => n + 1); host.go('diario', 'entradas'); },
+    openQuick: () => setQuick(true), startEntry: (how = 'text') => { compose.current = how; setComposed((n) => n + 1); host.go('diario', 'entradas'); },
     toast: (text, undo) => setMsg({ text, undo, n: Date.now() }),
   }), [host, store, state, today]);
 

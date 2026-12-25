@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { ArrowRight, BookHeart, Droplet, Repeat2, Target, X } from 'lucide-react';
-import { formatDay, formatNumber, hoursText, inGlasses, isBinary, parseQuick, timeText, widgetHabit, type QuickItem } from '@habitos/core';
+import { ArrowRight, BookHeart, Droplet, Repeat2, Signature, Target, X } from 'lucide-react';
+import { INK_READY, formatDay, formatNumber, hoursText, inGlasses, isBinary, parseQuick, timeText, widgetHabit, type QuickItem } from '@habitos/core';
 import { useUi } from './context';
 import { Sheet } from './HabitDialogs';
 import { MoodPicker, MOODS, useLogging } from './panels';
@@ -58,6 +58,6 @@ export function QuickSheet({ onClose }: { onClose: () => void }) {
       <QuickForm onSaved={onClose} />
       <section><h3>¿Cómo te sientes?</h3><MoodPicker /></section>
       <div className="actions">{water && <button onClick={then(() => log(water))}><Droplet size={22} aria-hidden /><b>{inGlasses(water) ? 'Un vaso de agua' : `${formatNumber(water.step)} ${water.unit} de agua`}</b></button>}
-        <button onClick={then(startEntry)}><BookHeart size={22} aria-hidden /><b>Entrada del diario</b></button><button onClick={then(() => editHabit(null))}><Repeat2 size={22} aria-hidden /><b>Nuevo hábito</b></button><button onClick={then(() => editGoal(null))}><Target size={22} aria-hidden /><b>Nueva meta</b></button></div></div></Sheet>
+        <button onClick={then(() => startEntry())}><BookHeart size={22} aria-hidden /><b>Entrada del diario</b></button>{INK_READY && <button onClick={then(() => startEntry('ink'))}><Signature size={22} aria-hidden /><b>Escribir a mano</b></button>}<button onClick={then(() => editHabit(null))}><Repeat2 size={22} aria-hidden /><b>Nuevo hábito</b></button><button onClick={then(() => editGoal(null))}><Target size={22} aria-hidden /><b>Nueva meta</b></button></div></div></Sheet>
   );
 }

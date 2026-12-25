@@ -1,42 +1,57 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowLeft, Bold, ChevronLeft, ChevronRight, Heading, Heart, ImagePlus, Italic, List, Mic, Music, Pause, PenLine, Play, Plus, Quote, RefreshCw, Search, SlidersHorizontal, Square, Type, X, type LucideIcon } from 'lucide-react';
-import { addDays, applyFormat, blocksOf, byMonth, clock, dayLabel, entryName, findEntries, formatDay, formatNames, isBlank, monthEnd, monthStart, newEntry, parseTags, plainText, promptFor, sourceAt, tagsOf, weekday, withVersion, type Entry, type Format } from '@habitos/core';
+import { ArrowLeft, Bold, ChevronLeft, ChevronRight, Heading, Heart, ImagePlus, Italic, List, Mic, Music, Paperclip, Pause, PenLine, Play, Plus, Quote, Signature, RefreshCw, Search, SlidersHorizontal, Square, Type, X, type LucideIcon } from 'lucide-react';
+import { INK_READY, addDays, applyFormat, blocksOf, byMonth, clock, dayLabel, entryName, findEntries, formatDay, formatNames, isBlank, monthEnd, monthStart, newEntry, parseTags, plainText, promptFor, sourceAt, tagsOf, weekday, withVersion, type Entry, type Format } from '@habitos/core';
+import { Ink, Leaf, type InkFiles } from './Ink';
+import { pdfOf } from './pdf';
+import { AddFiles, Docs, takeIn, useDrop } from './files';
 import { importAudio, useRecorder } from './audio';
 import { useUi } from './context';
 import { Sheet } from './HabitDialogs';
 import { Fold, MOODS, Panel } from './panels';
-import { importPhoto, usePhoto, volatile } from './photos';
+import { getPhoto, putPhoto, usePhoto } from './photos';
 
-type View = { name: 'list' } | { name: 'read'; id: string } | { name: 'edit'; entry: Entry; isNew: boolean; details?: boolean };
+type View = { name: 'list' } | { name: 'read'; id: string } | { name: 'edit'; entry: Entry; isNew: boolean; details?: boolean; /** Hoja que se abre al entrar. */ leaf?: number };
 /** Dónde se tocó la entrada: el campo, el lugar del cursor y su altura en la pantalla. */
 interface Touch { field: 'title' | 'text'; at: number; top: number }
 
-export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<boolean> }) {
+export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<false | 'text' | 'ink'> }) {
   const { state, today } = useUi();
   const [view, setView] = useState<View>({ name: 'list' });
   const back = () => setView({ name: 'list' }), read = (id: string) => setView({ name: 'read', id });
-  const write = (patch: Partial<Entry> = {}, day = today) => setView({ name: 'edit', entry: newEntry(crypto.randomUUID(), day, patch), isNew: true });
+  const write = (patch: Partial<Entry> = {}, day = today, leaf?: number) => setView({ name: 'edit', entry: newEntry(crypto.randomUUID(), day, patch), isNew: true, leaf });
   const begin = useRef(write);
-  useEffect(() => { if (compose?.current) { compose.current = false; begin.current(); } }, [compose]);
+  useEffect(() => { if (compose?.current) { const ink = compose.current === 'ink'; compose.current = false; begin.current({}, undefined, ink ? 0 : undefined); } }, [compose]);
   /** Pasa de leer a escribir en el mismo toque: así el teclado se abre y el texto no se mueve de lugar. */
-  function touch(entry: Entry, t: Touch | 'details') {
-    flushSync(() => setView({ name: 'edit', entry, isNew: false, details: t === 'details' }));
-    if (t === 'details') return;
+  function touch(entry: Entry, t: Touch | 'details' | number) {
+    flushSync(() => setView({ name: 'edit', entry, isNew: false, details: t === 'details', leaf: typeof t === 'number' ? t : undefined }));
+    if (typeof t !== 'object') return;
     const el = document.getElementById(`j-${t.field}`) as HTMLInputElement | HTMLTextAreaElement | null;
     if (!el) return;
     el.focus({ preventScroll: true }); el.setSelectionRange(t.at, t.at); window.scrollBy(0, el.getBoundingClientRect().top - t.top);
   }
   const place = view.name === 'list' ? '' : view.name === 'read' ? view.id : view.entry.id;
   useEffect(() => { window.scrollTo(0, 0); }, [place, view.name]);
-  if (view.name === 'edit') return <Editor key={view.entry.id} start={view.entry} isNew={view.isNew} details={view.details} onDone={(id) => (id ? read(id) : back())} />;
+  if (view.name === 'edit') return <Editor key={view.entry.id} start={view.entry} isNew={view.isNew} details={view.details} leaf={view.leaf} onDone={(id) => (id ? read(id) : back())} />;
   const entry = view.name === 'read' && state.entries.find((e) => e.id === view.id);
   if (entry) return <Reader entry={entry} onBack={back} onEdit={(t) => touch(entry, t)} />;
   if (mode === 'photos') return <Photos onOpen={read} onWrite={() => write()} />;
   if (mode === 'favorites') return <Favorites onOpen={read} />;
   return <Entries onOpen={read} onWrite={write} />;
 }
+
+/** Las hojas se guardan junto a las fotos y los audios, fuera del estado. */
+const inkFiles: InkFiles = {
+  get: getPhoto, put: putPhoto,
+  async share(pages, kind) {
+    const blob = kind === 'pdf' ? await pdfOf(pages) : await new Promise<Blob | null>((ok) => pages[0]!.toBlob(ok, 'image/png'));
+    if (!blob) throw new Error('sin imagen');
+    const file = new File([blob], `diario.${kind}`, { type: blob.type });
+    if (navigator.maxTouchPoints && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+    const url = URL.createObjectURL(file); Object.assign(document.createElement('a'), { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
+};
 
 const wideQuery = '(min-width: 1000px)';
 const useWide = () => useSyncExternalStore((fn) => { const m = matchMedia(wideQuery); m.addEventListener('change', fn); return () => m.removeEventListener('change', fn); }, () => matchMedia(wideQuery).matches, () => false);
@@ -71,8 +86,9 @@ function Row({ e, onOpen }: { e: Entry; onOpen: () => void }) {
   const text = plainText(e.text), title = e.title.trim();
   return (
     <li><button className="jcard" onClick={onOpen}>{e.photos.length > 0 && <span className="pics" data-n={Math.min(3, e.photos.length)}>{e.photos.slice(0, 3).map((p, i) => <Tile key={p} id={p} more={i === 2 ? e.photos.length - 3 : 0} />)}</span>}
+      {!e.photos.length && e.pages[0] && <span className="leaf-top"><Leaf page={e.pages[0]} files={inkFiles} /></span>}
       <span className="jcard-text">{(title || !text) && <b className="serif">{title || entryName(e)}</b>}{text && <span className={title ? 'clip' : 'clip lone'}>{text}</span>}
-        <span className="jcard-foot"><span className="cap">{formatDay(e.day, { weekday: 'long', day: 'numeric' })}{e.place && `, ${e.place}`}</span>{e.audios.length > 0 && <Mic size={15} strokeWidth={1.6} aria-label="Con nota de voz" />}{e.favorite && <Heart size={15} className="fav" aria-label="Favorita" />}</span></span></button></li>
+        <span className="jcard-foot"><span className="cap">{formatDay(e.day, { weekday: 'long', day: 'numeric' })}{e.place && `, ${e.place}`}</span>{e.files.length > 0 && <Paperclip size={15} strokeWidth={1.6} aria-label="Con archivos" />}{e.audios.length > 0 && <Mic size={15} strokeWidth={1.6} aria-label="Con nota de voz" />}{e.favorite && <Heart size={15} className="fav" aria-label="Favorita" />}</span></span></button></li>
   );
 }
 function Tile({ id, more }: { id: string; more: number }) {
@@ -113,18 +129,23 @@ function Clip({ id, seconds }: { id: string; seconds: number }) {
   );
 }
 
-function Reader({ entry: e, onBack, onEdit }: { entry: Entry; onBack: () => void; onEdit: (t: Touch | 'details') => void }) {
+function Reader({ entry: e, onBack, onEdit }: { entry: Entry; onBack: () => void; onEdit: (t: Touch | 'details' | number) => void }) {
   const { store, today, toast } = useUi();
-  const [shot, setShot] = useState<number | null>(null), [sure, setSure] = useState(false);
-  const near = dayLabel(e.day, today);
+  const [shot, setShot] = useState<number | null>(null), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
+  // Se agrega sin salir de la lectura.
+  const now = () => store.getState().entries.find((x) => x.id === e.id) ?? e;
+  const add = async (list: File[]) => { setBusy(true); await takeIn(list, now, (p) => store.saveEntry({ ...now(), ...p }), toast); setBusy(false); };
+  const drop = useDrop(add), near = dayLabel(e.day, today);
   const facts = ([['Ánimo', e.mood && MOODS[e.mood - 1]], ['Lugar', e.place], ['Canción', e.song?.title && [e.song.title, e.song.artist].filter(Boolean).join(', ')], ['Etiquetas', e.tags.map((t) => `#${t}`).join(' ')]] as const).filter(([, v]) => v);
   return (
-    <article className="journal read">
-      <div className="jtop"><button className="icon-btn" aria-label="Volver al diario" onClick={onBack}><ArrowLeft size={20} strokeWidth={1.7} /></button><span /><button className="icon-btn" aria-label="Favorita" aria-pressed={e.favorite} onClick={() => store.saveEntry({ ...e, favorite: !e.favorite })}><Heart size={20} strokeWidth={1.7} fill={e.favorite ? 'currentColor' : 'none'} /></button></div>
+    <article className="journal read" {...drop}>
+      <div className="jtop"><button className="icon-btn" aria-label="Volver al diario" onClick={onBack}><ArrowLeft size={20} strokeWidth={1.7} /></button><span className="when" role="status">{busy && 'Agregando'}</span><AddFiles busy={busy} onAdd={add} /><button className="icon-btn" aria-label="Favorita" aria-pressed={e.favorite} onClick={() => store.saveEntry({ ...e, favorite: !e.favorite })}><Heart size={20} strokeWidth={1.7} fill={e.favorite ? 'currentColor' : 'none'} /></button></div>
       {e.photos.length > 0 && <div className="pics tall" data-n={Math.min(3, e.photos.length)}>{e.photos.slice(0, 3).map((p, i) => <Shot key={p} id={p} label={`Ver foto ${i + 1} de ${e.photos.length}`} more={i === 2 ? e.photos.length - 3 : 0} onClick={() => setShot(i)} />)}</div>}
       <header><p className="when">{near ? `${near}, ` : ''}{formatDay(e.day, { weekday: near ? undefined : 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>{e.title.trim() && <h2 className="serif" onClick={(x) => { const p = tapped(x); if (p) onEdit({ field: 'title', at: p.n, top: x.currentTarget.getBoundingClientRect().top }); }}>{e.title}</h2>}</header>
       <button className="sr" onClick={() => onEdit({ field: 'text', at: e.text.length, top: 160 })}>Editar entrada</button>
       <Written text={e.text} onTap={(at, top) => onEdit({ field: 'text', at, top })} />
+      {e.pages.map((p, i) => <button key={p.id} className="leaf-open" aria-label={`Abrir la hoja ${i + 1} de ${e.pages.length}`} onClick={() => onEdit(i)}><Leaf page={p} files={inkFiles} width={1200} /></button>)}
+      <Docs files={e.files} />
       {e.audios.map((a) => <Clip key={a.id} {...a} />)}
       {facts.length > 0 && <button className="facts" onClick={() => onEdit('details')}>{facts.map(([k, v]) => <span key={k}><span className="sr">{k}: </span>{v}</span>)}</button>}
       {e.versions.length > 0 && <Fold label="Versiones anteriores" count={e.versions.length}><ul className="versions">{e.versions.map((v, i) => <li key={v.at + i}><div><b className="mono">{new Date(v.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</b><p className="clip muted">{v.title && `${v.title}. `}{plainText(v.text)}</p></div><button className="btn" onClick={() => { store.saveEntry(withVersion({ ...e, title: v.title, text: v.text }, e)); toast('Versión recuperada', () => store.saveEntry(e)); }}>Recuperar</button></li>)}</ul></Fold>}
@@ -168,10 +189,10 @@ function Viewer({ photos, at, onMove, onClose }: { photos: string[]; at: number;
 
 const tools: [Format, LucideIcon][] = [['title', Heading], ['bold', Bold], ['italic', Italic], ['item', List], ['quote', Quote]];
 
-function Editor({ start, isNew, details = false, onDone }: { start: Entry; isNew: boolean; details?: boolean; onDone: (id: string | null) => void }) {
+function Editor({ start, isNew, details = false, leaf, onDone }: { start: Entry; isNew: boolean; details?: boolean; leaf?: number; onDone: (id: string | null) => void }) {
   const { state, store, today, toast } = useUi();
-  const [e, setE] = useState(start), [tags, setTags] = useState(start.tags.join(', ')), [status, setStatus] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [format, setFormat] = useState(false), [more, setMore] = useState(details);
-  const area = useRef<HTMLTextAreaElement>(null), photos = useRef<HTMLInputElement>(null), sound = useRef<HTMLInputElement>(null);
+  const [e, setE] = useState(start), [tags, setTags] = useState(start.tags.join(', ')), [status, setStatus] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [format, setFormat] = useState(false), [more, setMore] = useState(details), [ink, setInk] = useState<number | null>(leaf ?? null);
+  const area = useRef<HTMLTextAreaElement>(null), sound = useRef<HTMLInputElement>(null);
   const now = useRef(start), timer = useRef<ReturnType<typeof setTimeout>>(undefined), kept = useRef(isNew);
 
   function flush(): boolean {
@@ -197,31 +218,35 @@ function Editor({ start, isNew, details = false, onDone }: { start: Entry; isNew
     const a = area.current!; const r = applyFormat(now.current.text, a.selectionStart, a.selectionEnd, f);
     set({ text: r.text }); requestAnimationFrame(() => { a.focus(); a.setSelectionRange(r.start, r.end); });
   }
-  async function addPhotos(files: File[]) {
-    setBusy(true);
-    for (const f of files.slice(0, 40 - now.current.photos.length)) { try { const p = await importPhoto(f); set({ photos: [...now.current.photos, p.id] }); } catch (x) { toast((x as Error).message); } }
-    if (volatile) toast('Este navegador no guarda fotos: se perderán al cerrar la página.');
-    setBusy(false);
-  }
+  const add = async (list: File[]) => { setBusy(true); await takeIn(list, () => now.current, set, toast); setBusy(false); };
+  const drop = useDrop(add);
   function done() { if (!flush()) return; const ok = store.getState().entries.some((x) => x.id === e.id); onDone(ok ? e.id : null); }
   const swap = (i: number) => { const p = [...now.current.photos]; [p[i - 1], p[i]] = [p[i]!, p[i - 1]!]; set({ photos: p }); };
+  // Si se entró directo a la hoja, al terminar se ve la entrada completa.
+  const inkDone = () => { setInk(null); if (leaf !== undefined) done(); };
+  const setPages = useRef((pages: Entry['pages']) => set({ pages }));
+  useEffect(() => { setPages.current = (pages) => set({ pages }); });
+  const [onPages] = useState(() => (p: Entry['pages']) => setPages.current(p));
   const known = tagsOf(state.entries).filter((t) => !e.tags.includes(t)).slice(0, 6);
   return (
-    <div className="journal write">
+    <div className="journal write" {...drop}>
       <div className="jtop"><button className="btn accent" onClick={done}>{isNew && isBlank(e) ? 'Volver' : 'Listo'}</button><span className="when" role="status">{status}</span>
         <button className="icon-btn" aria-label="Formato" title="Formato" aria-expanded={format} onPointerDown={(x) => x.preventDefault()} onClick={() => setFormat(!format)}><Type size={20} strokeWidth={1.6} /></button>
-        <button className="icon-btn" aria-label="Agregar fotos" title="Agregar fotos" disabled={busy || e.photos.length >= 40} onClick={() => photos.current?.click()}><ImagePlus size={20} strokeWidth={1.6} /></button>
+        <AddFiles busy={busy} onAdd={add} />
         <button className="icon-btn" aria-label="Grabar nota de voz" title="Grabar nota de voz" disabled={mic.seconds !== null || e.audios.length >= 20} onClick={() => void mic.start()}><Mic size={20} strokeWidth={1.6} /></button>
+        {INK_READY && <button className="icon-btn" aria-label="Escribir a mano" title="Escribir a mano" onClick={() => setInk(0)}><Signature size={20} strokeWidth={1.6} /></button>}
         {format && <div className="formats" role="toolbar" aria-label="Formato">{tools.map(([f, I]) => <button key={f} className="icon-btn" aria-label={formatNames[f]} title={formatNames[f]} onPointerDown={(x) => x.preventDefault()} onClick={() => mark(f)}><I size={19} strokeWidth={1.7} /></button>)}</div>}</div>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="about" aria-label="Fecha, ánimo, lugar y etiquetas" onClick={() => setMore(true)}><span>{[dayLabel(e.day, today) ?? formatDay(e.day, { day: 'numeric', month: 'long' }), e.mood && MOODS[e.mood - 1], e.place, e.song?.title, ...e.tags.map((t) => `#${t}`)].filter(Boolean).join(' · ')}</span><SlidersHorizontal size={16} strokeWidth={1.6} /></button>
       {e.photos.length > 0 && <ul className="strip">{e.photos.map((p, i) => <li key={p}><Photo id={p} n={i + 1} /><div>{i > 0 && <button aria-label={`Mover foto ${i + 1} antes`} onClick={() => swap(i)}><ChevronLeft size={17} /></button>}<button aria-label={`Quitar foto ${i + 1}`} onClick={() => { const old = now.current.photos; set({ photos: old.filter((x) => x !== p) }); toast('Foto quitada', () => set({ photos: old })); }}><X size={16} /></button></div></li>)}</ul>}
       <input id="j-title" className="big-title serif" value={e.title} maxLength={120} placeholder="Título" aria-label="Título" onChange={(x) => set({ title: x.target.value })} />
-      <input ref={photos} type="file" accept="image/*" multiple hidden onChange={(x) => { const f = [...(x.target.files ?? [])]; x.target.value = ''; if (f.length) void addPhotos(f); }} />
       <input ref={sound} type="file" accept="audio/*" hidden onChange={(x) => { const f = x.target.files?.[0]; x.target.value = ''; if (f) void importAudio(f).then((c) => set({ audios: [...now.current.audios, c] })).catch((y: Error) => toast(y.message)); }} />
       {mic.seconds !== null && <div className="card recording"><i aria-hidden /><b className="mono">{clock(mic.seconds)}</b><span className="muted">Grabando</span><button className="btn" onClick={mic.cancel}>Descartar</button><button className="btn accent" onClick={mic.stop}><Square size={14} />Terminar</button></div>}
-      <textarea id="j-text" ref={area} className="page" autoFocus={isNew} maxLength={50000} value={e.text} placeholder="Empieza a escribir…" aria-label="Texto" onChange={(x) => set({ text: x.target.value })} />
+      <textarea id="j-text" ref={area} className="page" autoFocus={isNew && leaf === undefined} maxLength={50000} value={e.text} placeholder="Empieza a escribir…" aria-label="Texto" onChange={(x) => set({ text: x.target.value })} />
+      <Docs files={e.files} onRemove={(id) => { const old = now.current.files; set({ files: old.filter((x) => x.id !== id) }); toast('Archivo quitado', () => set({ files: old })); }} />
+      {e.pages.length > 0 && <ul className="leaves">{e.pages.map((p, i) => <li key={p.id}><button aria-label={`Editar la hoja ${i + 1}`} onClick={() => setInk(i)}><Leaf page={p} files={inkFiles} width={500} /></button></li>)}</ul>}
       {e.audios.map((a) => <div key={a.id} className="clip-row"><Clip {...a} /><button className="round" aria-label="Quitar audio" onClick={() => { const old = now.current.audios; set({ audios: old.filter((x) => x.id !== a.id) }); toast('Audio quitado', () => set({ audios: old })); }}><X size={17} /></button></div>)}
+      {ink !== null && <Ink start={e.pages} at={ink} files={inkFiles} onPages={onPages} onDone={inkDone} notify={toast} />}
       {more && <Sheet title="Detalles" onClose={() => setMore(false)}><div className="form details">
         <fieldset><legend>¿Cómo te sentías?</legend><div className="chips">{MOODS.map((m, i) => <button key={m} className="chip" aria-pressed={e.mood === i + 1} onClick={() => set({ mood: e.mood === i + 1 ? undefined : i + 1 })}>{m}</button>)}</div></fieldset>
         <div className="cols"><label className="field">Fecha<input id="j-day" type="date" value={e.day} max={today} onChange={(x) => { if (x.target.value && x.target.value <= today) set({ day: x.target.value }); }} /></label><label className="field">Lugar<input id="j-place" value={e.place ?? ''} maxLength={120} placeholder="Escríbelo tú" onChange={(x) => set({ place: x.target.value || undefined })} /></label></div>

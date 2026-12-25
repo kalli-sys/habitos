@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { emptyState, usedFiles, type AppState } from '@habitos/core';
+import { emptyState, readSheet, usedFiles, type AppState } from '@habitos/core';
 import { useUi } from './context';
 import { getPhoto, putPhoto } from './photos';
 
@@ -23,8 +23,8 @@ export function Settings() {
     try {
       const { photos = {}, ...copy } = JSON.parse(await f.text()) as AppState & { photos?: Record<string, string> };
       store.replace(copy as AppState);
-      // Solo imágenes y audios incrustados: una copia alterada no puede hacer que la app pida nada a internet.
-      for (const [id, url] of Object.entries(photos)) if (/^data:(image\/(jpeg|png|webp)|audio\/[\w.+-]+(;codecs=[\w.,-]+)?);base64,/.test(url)) await putPhoto(url, id);
+      // Solo archivos y hojas incrustados: una copia alterada no puede hacer que la app pida nada a internet.
+      for (const [id, url] of Object.entries(photos)) if (/^data:[\w.+-]+\/[\w.+-]+(;[\w-]+=[\w.,+-]+)*;base64,[\w+/=]*$/.test(url) || readSheet(url)) await putPhoto(url, id);
       setError(''); toast('Copia restaurada', () => store.replace(before)); }
     catch { setError('Ese archivo no es una copia válida de Habitos. Tus datos no cambiaron.'); }
   }
@@ -42,7 +42,7 @@ export function Settings() {
       {writing.length > 0 && <section className="card form"><h2>Diario</h2><label className="field">Hábito que se marca al escribir<select id="j-habit" value={writing.some((h) => h.id === s.writingHabit) ? s.writingHabit : ''} onChange={(e) => store.setSettings({ writingHabit: e.target.value || undefined })}><option value="">Ninguno</option>{writing.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label></section>}
       {host.account}
       <section className="card form"><h2>Tus datos</h2>
-        <p className="muted">Tus registros se guardan solo en este dispositivo. Descarga una copia para no perderlos; incluye las fotos y los audios.</p>
+        <p className="muted">Tus registros se guardan solo en este dispositivo. Descarga una copia para no perderlos; incluye las fotos, los audios y los archivos.</p>
         {host.files && <div className="row"><button className="btn" onClick={() => void download()}>Descargar copia</button>
           <button className="btn" onClick={() => file.current?.click()}>Restaurar copia</button>
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); e.target.value = ''; }} /></div>}

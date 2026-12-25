@@ -1,3 +1,4 @@
+import { getDocumentAsync, type DocumentPickerAsset } from 'expo-document-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync, type ImagePickerAsset } from 'expo-image-picker';
 
@@ -17,4 +18,14 @@ export async function shrink(a: ImagePickerAsset) {
   const c = ImageManipulator.manipulate(a.uri);
   if (Math.max(a.width, a.height) > 1400) c.resize(a.width >= a.height ? { width: 1400 } : { height: 1400 });
   return (await c.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.84 });
+}
+/** Abre los archivos del sistema: la app solo recibe los que la persona elige. */
+export async function pickDocs(): Promise<DocumentPickerAsset[]> {
+  const r = await getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
+  return r.canceled ? [] : r.assets;
+}
+/** Una imagen elegida desde los archivos no trae sus medidas. */
+export async function shrinkFile(uri: string) {
+  const r = await ImageManipulator.manipulate(uri).renderAsync();
+  return shrink({ uri, width: r.width, height: r.height } as ImagePickerAsset);
 }

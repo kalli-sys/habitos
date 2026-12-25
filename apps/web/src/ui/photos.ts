@@ -24,9 +24,9 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
     t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => bad(t.error);
   });
 }
-export async function putPhoto(url: string, id: string = crypto.randomUUID()): Promise<string> {
+export async function putPhoto(url: string, id: string = crypto.randomUUID(), cache = true): Promise<string> {
   const v = { url, at: Date.now() };
-  memory.set(id, v);
+  if (cache || !(await open())) memory.set(id, v);
   try { await run('readwrite', (s) => s.put(v, id)); } catch { memory.delete(id); throw new Error('No hay espacio para guardar el archivo en este dispositivo.'); }
   return id;
 }
@@ -34,7 +34,8 @@ export async function getPhoto(id: string): Promise<string | undefined> {
   const m = memory.get(id);
   if (m) return m.url;
   const v = await run<Saved>('readonly', (s) => s.get(id)).catch(() => undefined);
-  if (v) memory.set(id, v);
+  // Los documentos pueden pesar mucho: solo se conservan en memoria las fotos, los audios y las hojas.
+  if (v && !/^data:(application|video|text)\//.test(v.url)) memory.set(id, v);
   return v?.url;
 }
 /** Borra los archivos que nada usa. Espera un día para que «Deshacer» siempre las encuentre. */
