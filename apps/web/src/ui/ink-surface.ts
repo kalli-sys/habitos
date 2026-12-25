@@ -87,6 +87,8 @@ export class InkSurface {
   private act: Act | null = null;
   private hold: ReturnType<typeof setTimeout> | undefined;
   private frame = 0; private stale = false; private w = 0; private h = 0; private dpr = 1; private fitted = true;
+  /** La vista antes de subir la hoja, y si el último toque fue con ratón: sin teclado en pantalla no hace falta moverla. */
+  private before: View | null = null; private mouse = false;
   private hover: [number, number] | null = null;
   private watch: ResizeObserver; private off = new AbortController();
 
@@ -113,7 +115,9 @@ export class InkSurface {
   get zoom() { return this.view.k / this.fitScale(); }
   fit() { this.fitted = true; const k = this.fitScale(); this.view = { k, x: (this.w - PAGE.w * k) / 2, y: Math.max(12, (this.h - PAGE.h * k) / 2) }; this.on.view(); this.draw(true); }
   /** Sube la hoja para que el teclado no tape lo que se escribe. */
-  reveal(y: number) { const top = this.h * 0.18, at = this.toScreen(0, y)[1]; if (at > this.h * 0.4) { this.view = { ...this.view, y: this.view.y - (at - top) }; this.on.view(); this.draw(true); } }
+  reveal(y: number) { if (this.mouse) return; const top = this.h * 0.18, at = this.toScreen(0, y)[1]; if (at > this.h * 0.4) { this.before = { ...this.view }; this.view = { ...this.view, y: this.view.y - (at - top) }; this.on.view(); this.draw(true); } }
+  /** Al terminar el texto, la hoja vuelve a donde estaba. */
+  settleBack() { const b = this.before; this.before = null; if (b && b.k === this.view.k) { this.view = b; this.on.view(); this.draw(true); } }
   zoomBy(f: number) { this.zoomAt(this.w / 2, this.h / 2, f); }
 
   private fitScale() { return Math.min((this.w - 24) / PAGE.w, 1.15) || 1; }
@@ -141,7 +145,7 @@ export class InkSurface {
   private down = (e: PointerEvent) => {
     e.preventDefault(); if (e.pointerType === 'mouse' && e.button > 1) return;
     try { this.live.setPointerCapture(e.pointerId); } catch { /* el puntero ya se soltó */ }
-    const pen = e.pointerType === 'pen';
+    const pen = e.pointerType === 'pen'; this.mouse = e.pointerType === 'mouse';
     if (pen) { this.on.pen(); if (this.act?.kind === 'pan' || (this.act && this.fingers.size)) this.drop(); this.fingers.clear(); }
     if (e.pointerType === 'touch') {
       // Mientras el lápiz escribe, la palma no hace nada.

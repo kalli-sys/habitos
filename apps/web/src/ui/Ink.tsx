@@ -28,7 +28,9 @@ export function Ink({ start, at = 0, files, onPages, onDone, notify }: { start: 
   const root = useRef<HTMLDivElement>(null), area = useRef<HTMLTextAreaElement>(null), surface = useRef<InkSurface | null>(null);
   const live = useRef({ pages, i }), sheets = useRef(new Map<string, InkSheet>()), past = useRef(new Map<string, Past>()), session = useRef(new Map<string, string>()), dirty = useRef(new Set<string>()), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const page = pages[i]!, tone = paperTones[page.tone];
-  const color = prefs.colors[prefs.tool] ?? PEN_COLORS[page.tone === 'dark' ? 6 : 0]!, width = prefs.widths[prefs.tool] ?? inkSizes[prefs.tool].start, alpha = prefs.alphas[prefs.tool] ?? inkSizes[prefs.tool].alpha;
+  // El texto nunca usa el color del resaltador, que casi no se lee.
+  const inkOf: InkTool = prefs.mode === 'text' && prefs.tool === 'marker' ? 'pen' : prefs.tool;
+  const color = prefs.colors[inkOf] ?? PEN_COLORS[page.tone === 'dark' ? 6 : 0]!, width = prefs.widths[prefs.tool] ?? inkSizes[prefs.tool].start, alpha = prefs.alphas[prefs.tool] ?? inkSizes[prefs.tool].alpha;
   const cfg: InkConfig = { mode: prefs.mode, tool: prefs.tool, color, width, alpha, shape: prefs.shape, whole: prefs.whole, reach: prefs.reach, size: prefs.size, penOnly: prefs.penOnly };
   const editing = useRef<PenText | null>(null);
 
@@ -65,7 +67,7 @@ export function Ink({ start, at = 0, files, onPages, onDone, notify }: { start: 
   const apply = (s: InkSheet, keep = false) => { put(s); surface.current?.show(s, live.current.pages[live.current.i]!, keep); };
 
   function commit() {
-    const t = editing.current; if (!t) return; editing.current = null; setEdit(null); surface.current?.hide([]);
+    const t = editing.current; if (!t) return; editing.current = null; setEdit(null); surface.current?.hide([]); surface.current?.settleBack();
     const now = surface.current!.sheet, text = t.text.trimEnd(), old = now.texts.find((x) => x.id === t.id);
     if (!text ? !old : old?.text === text && old.size === t.size && old.color === t.color) return;
     const texts = text ? [...now.texts.filter((x) => x.id !== t.id), { ...t, text, lines: wrapText(text, t.w, t.size) }] : now.texts.filter((x) => x.id !== t.id);
@@ -121,7 +123,7 @@ export function Ink({ start, at = 0, files, onPages, onDone, notify }: { start: 
   }
   function tint(c: string) {
     if (picked) { const s = surface.current!, ids = s.selected, f = <T extends { id: string; color: string }>(x: T): T => (ids.has(x.id) ? { ...x, color: c } : x); apply({ ...s.sheet, strokes: s.sheet.strokes.map(f), texts: s.sheet.texts.map(f) }, true); return; }
-    change({ colors: { ...prefs.colors, [prefs.tool]: c } });
+    change({ colors: { ...prefs.colors, [inkOf]: c } });
     if (editing.current) { editing.current = { ...editing.current, color: c }; setEdit(editing.current); }
   }
 

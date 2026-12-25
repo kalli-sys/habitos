@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Entry } from './schema';
 
 /** La escritura a mano se muestra cuando esté terminada. */
-export const INK_READY = false;
+export const INK_READY = true;
 /** Medidas de una hoja. Todo lo escrito usa estas unidades, sin importar la pantalla. */
 export const PAGE = { w: 1000, h: 1414 };
 export const INK_TOOLS = ['pen', 'pencil', 'fountain', 'brush', 'marker'] as const;

@@ -89,7 +89,8 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
   useEffect(() => { const save = () => { last.current(); }; addEventListener('pagehide', save); document.addEventListener('visibilitychange', save); return () => { removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', save); save(); }; }, []);
   useLayoutEffect(() => { const a = title.current; if (a) { a.style.height = 'auto'; a.style.height = `${a.scrollHeight}px`; } }, [e.title]);
   useEffect(() => { if (!pop) return; const out = (x: PointerEvent) => { if (!(x.target as HTMLElement).closest('.pop,.block-grip,.page-tools')) setPop(null); }; document.addEventListener('pointerdown', out); return () => document.removeEventListener('pointerdown', out); }, [pop]);
-  const setPages = useRef((pages: Entry['pages']) => set({ pages })); useEffect(() => { setPages.current = (pages) => set({ pages }); });
+  // Las hojas ya vienen con su propia espera: se guardan de inmediato para no perderlas si la app se cierra.
+  const setPages = useRef((pages: Entry['pages']) => set({ pages })); useEffect(() => { setPages.current = (pages) => { set({ pages }); flush(); }; });
   const [onPages] = useState(() => (p: Entry['pages']) => setPages.current(p));
 
   const back = () => { if (flush()) onBack(); };
