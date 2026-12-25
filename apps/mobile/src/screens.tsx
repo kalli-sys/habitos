@@ -8,6 +8,7 @@ import { store } from './storage';
 import { DayList, Fold, HabitRow, Home } from './panels';
 import { Routines, Widgets } from './Routines';
 import { Activity, Emotions, Entries, GoalMap, Goals, Health, Stats, Wheel } from './sections';
+import { Vision } from './Vision';
 import { Big, Button, CalmContext, Card, Mono, Panel, s, Text, useUi } from './ui';
 
 export const WIDE = 720;
@@ -22,7 +23,7 @@ export function TabScreen({ id }: { id: TabId }) {
   const cur = tab.subs.find((x) => x.id === sub)!;
   const views: Record<string, ReactNode> = {
     'inicio/resumen': <Home />, 'habitos/hoy': <Today />, 'habitos/todos': <All />, 'inicio/actividad': <Activity />, 'inicio/widgets': <Widgets />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
-    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />,
+    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />,
   };
   const error = store.saveError();
   return (

@@ -10,6 +10,7 @@ import { Glass, PctRing, YearMap } from './marks';
 import { RoutinesCard } from './Routines';
 import { Empty, WIDE } from './screens';
 import { store } from './storage';
+import { VisionCard } from './Vision';
 import { Bar, Big, Card, Mono, Pad, Panel, s, success, tap, Text, useUi } from './ui';
 
 const units: Record<string, string> = { días: 'día', semanas: 'semana', meses: 'mes' };
@@ -238,6 +239,7 @@ export function Home() {
       case 'quick': return <QuickLog />;
       case 'goals': return <GoalsCard />;
       case 'routines': return <RoutinesCard />;
+      case 'vision': return <VisionCard />;
       case 'countdown': return <Countdown />;
       case 'habits': return active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${due.filter((h) => isMet(h, idx, today)).length}/${due.length} hoy`}><DayList due={due} /></Panel> : <Empty />;
       case 'streaks': return <Streaks habits={active} />;

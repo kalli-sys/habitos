@@ -14,7 +14,7 @@ export default function Settings() {
       <Group label="Modo"><Chip label="Oscuro" on={theme === 'dark'} onPress={() => store.setSettings({ theme: 'dark' })} /><Chip label="Claro" on={theme === 'light'} onPress={() => store.setSettings({ theme: 'light' })} /></Group>
       <Group label="Animaciones"><Chip label="Según el dispositivo" on={motion === 'system'} onPress={() => store.setSettings({ motion: 'system' })} /><Chip label="Reducidas" on={motion === 'reduced'} onPress={() => store.setSettings({ motion: 'reduced' })} /></Group>
       <View style={{ gap: 12 }}>
-        <Text dim>Tus registros se guardan solo en este dispositivo.</Text>
+        <Text dim>Tus registros se guardan solo en este dispositivo. La copia no incluye las fotos de tus tableros.</Text>
         <Button label="Compartir una copia" onPress={() => { void Share.share({ message: JSON.stringify(state) }).catch(() => toast('No se pudo compartir la copia')); }} />
         {sure ? <><Text>¿Borrar todos los hábitos y registros?</Text><View style={s.wrap}><Button danger label="Sí, borrar" onPress={() => { const before = state; store.replace({ ...emptyState(), settings: state.settings }); setSure(false); toast('Datos borrados', () => store.replace(before)); }} /><Button label="Cancelar" onPress={() => setSure(false)} /></View></>
           : <Button danger label="Borrar datos de este dispositivo" onPress={() => setSure(true)} />}

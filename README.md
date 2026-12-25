@@ -24,9 +24,11 @@ Web y móvil comparten estas secciones, y todo se guarda en el dispositivo:
 
 - Inicio: resumen, widgets que se agregan, quitan, mueven y cambian de tamaño, y actividad.
 - Hábitos: Hoy, Todos, Rutinas (orden, horario y temporizador) y Estadísticas.
-- Metas: objetivos vinculados con hábitos y mapa de objetivos. En la web las burbujas se mueven libremente; en el móvil las ramas se ven como lista.
+- Metas: objetivos vinculados con hábitos y mapa de objetivos. En la web las burbujas se mueven libremente; en el móvil las ramas se ven como lista. Vision Board: tableros por año con fotos, frases, notas y dibujo, vinculados con metas y exportables como imagen.
 - Bienestar: agua, sueño, ejercicio, ánimo, energía y rueda de la vida.
 - Diario: una nota de texto por día.
+
+Las fotos son copias reducidas y sin ubicación, guardadas aparte del estado: IndexedDB en la web, archivos privados en el móvil. La copia de seguridad de la web las incluye; la del móvil todavía no.
 
 Sin probar o pendiente:
 
