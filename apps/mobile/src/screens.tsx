@@ -7,7 +7,7 @@ import { dayProgress, formatDay, greeting, openSubs, ruleText, scheduleOn, statu
 import { store } from './storage';
 import { capital, DayList, DayStrip, Fold, HabitRow, Home } from './panels';
 import { Routines } from './Routines';
-import { Activity, Emotions, GoalMap, Goals, Health, Stats, Wheel } from './sections';
+import { Emotions, GoalMap, Goals, Health, Stats, Wheel } from './sections';
 import { Entries, Favorites, Photos } from './Journal';
 import { Vision } from './Vision';
 import { Button, Card, Panel, s, Text, Title, useUi } from './ui';
@@ -25,7 +25,7 @@ export function TabScreen({ id }: { id: TabId }) {
   const home = id === 'inicio' && sub === 'resumen';
   const cur = subs.find((x) => x.id === sub)!;
   const views: Record<string, ReactNode> = {
-    'inicio/resumen': <Home />, 'habitos/hoy': <Today />, 'habitos/todos': <All />, 'inicio/actividad': <Activity />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
+    'inicio/resumen': <Home />, 'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/favoritos': <Favorites />,
   };
   const error = store.saveError();
@@ -36,10 +36,10 @@ export function TabScreen({ id }: { id: TabId }) {
           <Text dim>{home ? capital(formatDay(today)) : cur.hint}</Text></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/ajustes')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Settings size={21} strokeWidth={1.6} color={c.ink2} /></Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -18, borderBottomWidth: 1, borderColor: `${c.ink}14` }} contentContainerStyle={{ paddingHorizontal: 18, gap: 24 }}>
+      {subs.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -18, borderBottomWidth: 1, borderColor: `${c.ink}14` }} contentContainerStyle={{ paddingHorizontal: 18, gap: 24 }}>
         {subs.map((x) => { const on = x.id === sub; return <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setSub(x.id)} style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text bold style={{ color: on ? c.ink : c.ink3 }}>{x.label}</Text><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1.5, borderRadius: 1, backgroundColor: on ? c.ink : 'transparent' }} /></Pressable>; })}
-      </ScrollView>
+      </ScrollView>}
       {error && <Card><Text accessibilityRole="alert">{error}</Text></Card>}
       {views[`${id}/${sub}`]}
     </ScrollView>

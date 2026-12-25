@@ -9,7 +9,7 @@ import { GoalMap } from './GoalMap';
 import { Goals, GoalSheet } from './Goals';
 import { Home } from './panels';
 import { QuickSheet } from './Quick';
-import { Activity, All, Planned, Stats, Today } from './screens';
+import { All, Planned, Stats, Today } from './screens';
 import { Routines, TimerBar, type Timing } from './Routines';
 import { Settings } from './Settings';
 import { Journal } from './Journal';
@@ -65,7 +65,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
 
   const key = `${tab.id}/${sub.id}`;
   const screens: Record<string, React.ReactNode> = {
-    'inicio/resumen': <Home />, 'inicio/actividad': <Activity />,
+    'inicio/resumen': <Home />,
     'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />,
     'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,
@@ -87,7 +87,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
           <div className="top"><div><h1>{settings ? 'Ajustes' : key === 'inicio/resumen' ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</h1>
             <p className="muted">{settings ? 'Tu perfil, la apariencia y tus datos.' : key === 'inicio/resumen' ? <span className="cap">{formatDay(today)}</span> : sub.hint}</p></div>
             <Link tab="ajustes" className="gear" aria-label="Ajustes"><Gear size={21} strokeWidth={1.6} /></Link>
-            {!settings && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{openSubs(tab).map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>
+            {!settings && openSubs(tab).length > 1 && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{openSubs(tab).map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>
           {settings ? <Settings /> : screens[key] ?? <Planned sub={sub} />}
           {host.notice}
         </main>

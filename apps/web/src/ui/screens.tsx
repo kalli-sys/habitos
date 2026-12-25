@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Hourglass, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Hourglass, X } from 'lucide-react';
 import {
   activeDayStreak, addDays, consistency, dayProgress, formatDay, formatNumber, isBinary, isMet, monthEnd, monthStart, ruleText, scheduleOn,
   statusNames, statusOn, streakOf, targetText, type Habit, type SubTab,
@@ -77,6 +77,7 @@ export function Stats() {
         <MonthGrid habits={shown} days={days} onName={one ? undefined : setPick} />
       </section>
       <section className="card map"><header><h2>Últimos doce meses</h2></header><YearMap habits={shown} idx={idx} today={today} area={one?.area} /></section>
+      <Fold label="Ver registros por día"><Records habits={shown} /></Fold>
     </div>
   );
 }
@@ -99,21 +100,19 @@ function MonthGrid({ habits, days, onName }: { habits: Habit[]; days: string[]; 
   );
 }
 
-export function Activity() {
+/** Lo registrado día por día, para revisar cantidades o quitar un error. */
+function Records({ habits }: { habits: Habit[] }) {
   const { state, store, today, toast } = useUi();
   const [n, setN] = useState(7);
-  const by = new Map(state.habits.map((h) => [h.id, h]));
-  const days = new Map<string, typeof state.logs>();
-  for (const l of state.logs) if (!l.deleted && l.day <= today) days.set(l.day, [...(days.get(l.day) ?? []), l]);
+  const by = new Map(habits.map((h) => [h.id, h])), days = new Map<string, typeof state.logs>();
+  for (const l of state.logs) if (!l.deleted && l.day <= today && by.has(l.habitId)) days.set(l.day, [...(days.get(l.day) ?? []), l]);
   const keys = [...days.keys()].sort().reverse();
-  if (!keys.length) return <div className="empty card"><h2>Sin registros todavía</h2><p>Aquí verás cada registro que hagas, y podrás quitar los que no correspondan.</p></div>;
+  if (!keys.length) return <p className="muted">Todavía no hay registros.</p>;
   return (
-    <div className="stack">
-      {keys.slice(0, n).map((d) => <section key={d} className="card"><header><h2 className="cap">{d === today ? 'Hoy' : formatDay(d)}</h2></header><ul className="log">{days.get(d)!.map((l) => { const h = by.get(l.habitId); return h && <li key={l.id}>
+    <>{keys.slice(0, n).map((d) => <section key={d} className="log-day"><h3 className="cap">{d === today ? 'Hoy' : formatDay(d)}</h3><ul className="log">{days.get(d)!.map((l) => { const h = by.get(l.habitId)!; return <li key={l.id}>
         <i className="dot" style={{ background: areaVar(h.area) }} /><span>{h.name}</span><b>{isBinary(h.kind) ? 'Completado' : `${formatNumber(l.value)} ${h.unit}`}</b>
-        <button className="icon-btn" aria-label={`Quitar registro de ${h.name}`} onClick={() => { store.removeLog(l.id); toast(`${h.name}: registro quitado`, () => store.restoreLog(l.id)); }}><Trash2 size={17} /></button></li>; })}</ul></section>)}
-      {keys.length > n && <button className="btn wide" onClick={() => setN(n + 14)}>Ver días anteriores</button>}
-    </div>
+        <button className="icon-btn" aria-label={`Quitar registro de ${h.name}`} onClick={() => { store.removeLog(l.id); toast(`${h.name}: registro quitado`, () => store.restoreLog(l.id)); }}><X size={17} strokeWidth={1.7} /></button></li>; })}</ul></section>)}
+      {keys.length > n && <button className="btn" onClick={() => setN(n + 14)}>Ver días anteriores</button>}</>
   );
 }
 

@@ -16,7 +16,6 @@ export interface Tab { id: TabId; label: string; area: AreaId; subs: SubTab[] }
 export const TABS: Tab[] = [
   { id: 'inicio', label: 'Inicio', area: 'growth', subs: [
     { id: 'resumen', label: 'Resumen' },
-    { id: 'actividad', label: 'Actividad', hint: 'Todo lo que has registrado, por día.' },
   ] },
   { id: 'habitos', label: 'Hábitos', area: 'habits', subs: [
     { id: 'hoy', label: 'Hoy', hint: 'Toca el botón para marcar un hábito.' },

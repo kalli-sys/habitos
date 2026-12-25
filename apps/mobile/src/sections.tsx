@@ -195,6 +195,7 @@ export function Stats() {
           : <MonthGrid habits={active} days={days} onName={setPick} onMark={mark} />}
       </Panel>
       <Panel title="Mapa de constancia" meta="12 meses"><YearMap habits={shown} /></Panel>
+      <Fold label="Ver registros por día"><Records habits={shown} /></Fold>
     </>
   );
 }
@@ -218,17 +219,18 @@ function MonthGrid({ habits, days, onName, onMark }: { habits: Habit[]; days: st
   );
 }
 
-export function Activity() {
+/** Lo registrado día por día, para revisar cantidades o quitar un error. */
+function Records({ habits }: { habits: Habit[] }) {
   const { state, today, c, toast } = useUi();
   const [n, setN] = useState(7);
-  const by = new Map(state.habits.map((h) => [h.id, h])), days = new Map<string, typeof state.logs>();
-  for (const l of state.logs) if (!l.deleted && l.day <= today) days.set(l.day, [...(days.get(l.day) ?? []), l]);
+  const by = new Map(habits.map((h) => [h.id, h])), days = new Map<string, typeof state.logs>();
+  for (const l of state.logs) if (!l.deleted && l.day <= today && by.has(l.habitId)) days.set(l.day, [...(days.get(l.day) ?? []), l]);
   const keys = [...days.keys()].sort().reverse();
-  if (!keys.length) return <Card><Text bold>Sin registros todavía</Text><Text dim>Aquí verás cada registro que hagas, y podrás quitar los que no correspondan.</Text></Card>;
+  if (!keys.length) return <Text dim>Todavía no hay registros.</Text>;
   return (
     <>
-      {keys.slice(0, n).map((d) => <Panel key={d} title={d === today ? 'Hoy' : formatDay(d)} style={{ gap: 4 }}>{days.get(d)!.map((l) => { const h = by.get(l.habitId); return h && <View key={l.id} style={[s.row, { minHeight: 44 }]}><Text style={{ flex: 1 }}>{h.name}</Text><Small style={{ color: c.label }}>{isBinary(h.kind) ? 'Completado' : `${formatNumber(l.value)} ${h.unit}`}</Small>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Quitar registro de ${h.name}`} onPress={() => { store.removeLog(l.id); toast(`${h.name}: registro quitado`, () => store.restoreLog(l.id)); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><X size={17} color={c.ink2} /></Pressable></View>; })}</Panel>)}
+      {keys.slice(0, n).map((d) => <View key={d} style={{ marginTop: 8 }}><Text bold>{d === today ? 'Hoy' : capital(formatDay(d))}</Text>{days.get(d)!.map((l) => { const h = by.get(l.habitId)!; return <View key={l.id} style={[s.row, { minHeight: 44 }]}><Text dim style={{ flex: 1 }}>{h.name}</Text><Small>{isBinary(h.kind) ? 'Completado' : `${formatNumber(l.value)} ${h.unit}`}</Small>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Quitar registro de ${h.name}`} onPress={() => { store.removeLog(l.id); toast(`${h.name}: registro quitado`, () => store.restoreLog(l.id)); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><X size={17} strokeWidth={1.7} color={c.ink3} /></Pressable></View>; })}</View>)}
       {keys.length > n && <Pad label="Ver días anteriores" onPress={() => setN(n + 14)} />}
     </>
   );
