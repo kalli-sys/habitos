@@ -18,7 +18,7 @@ export const sampleBoard: Board = {
   strokes: [],
 };
 export const sampleEntry = (today: DayKey) => newEntry(id(304), addDays(today, -2), {
-  title: 'Fin de semana junto al mar', text: 'Salimos temprano y llegamos con el sol. **Todo se sintió más lento.**', photos: ['ejemplo-mar', 'ejemplo-monte'], mood: 5, place: 'Costa de Oaxaca', tags: ['Viajes'],
+  title: 'Fin de semana junto al mar', text: 'Salimos temprano y llegamos con el sol. **Todo se sintió más lento.**', photos: ['ejemplo-mar', 'ejemplo-monte'], mood: 5, place: 'Costa de Oaxaca', geo: { lat: 15.8610, lng: -97.0720 }, tags: ['Viajes'],
   at: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z',
 });
 export const sampleRoutines = sampleState('2026-12-25').routines;

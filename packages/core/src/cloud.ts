@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { formatDay, type DayKey, addDays, dayOf } from './dates';
 import { newEntry, usedFiles, withVersion } from './journal';
 import { digest, openEntries } from './obsidian';
-import { boardSchema, checkinSchema, entrySchema, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, sleepSchema, stateSchema, tripMarkSchema, wheelSchema, type Entry } from './schema';
+import { boardSchema, checkinSchema, entrySchema, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, sleepSchema, stateSchema, tripMarkSchema, wheelSchema, type Entry, type Geo } from './schema';
 import type { AppState, Store } from './store';
 
 // Lo que guarda la nube -----------------------------------------------------------
@@ -11,7 +11,7 @@ export interface CloudRow { kind: string; id: string; data: unknown; seq: number
 export interface CloudChange { kind: string; id: string; data: unknown; /** Versión que este dispositivo conocía; 0 si es nuevo. */ base: number }
 export interface TripPhoto { bucket: string; path: string }
 /** Una salida o viaje de la app de familia, tal como lo entrega la vista `habitos.trips`. */
-export interface Trip { id: string; title: string; from: DayKey; to: DayKey; place?: string; photos: TripPhoto[]; updatedAt: string }
+export interface Trip { id: string; title: string; from: DayKey; to: DayKey; place?: string; geo?: Geo; photos: TripPhoto[]; updatedAt: string }
 export type MediaKind = 'photo' | 'audio' | 'file' | 'ink';
 export interface MediaData { body: ArrayBuffer; type: string }
 export interface Cloud {
@@ -97,7 +97,7 @@ export function tripDates(t: Pick<Trip, 'from' | 'to'>): string {
 const MAX_TRIP_PHOTOS = 12;
 export const tripEntryId = (id: string) => fixedId(`viaje/${id}`);
 export function tripEntry(t: Trip, photos: string[]): Entry {
-  return newEntry(tripEntryId(t.id), t.to, { title: t.title.trim().slice(0, 120) || 'Viaje', place: t.place?.trim().slice(0, 120) || undefined, text: `${tripDates(t)}\n> ¿Cómo lo viviste?\n`, photos, at: t.updatedAt, updatedAt: t.updatedAt });
+  return newEntry(tripEntryId(t.id), t.to, { title: t.title.trim().slice(0, 120) || 'Viaje', place: t.place?.trim().slice(0, 120) || undefined, geo: t.geo, text: `${tripDates(t)}\n> ¿Cómo lo viviste?\n`, photos, at: t.updatedAt, updatedAt: t.updatedAt });
 }
 
 // Sincronización ---------------------------------------------------------------------

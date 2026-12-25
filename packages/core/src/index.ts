@@ -13,6 +13,7 @@ export * from './widgets';
 export * from './vision';
 export * from './journal';
 export * from './pages';
+export * from './places';
 export * from './sample';
 export * from './obsidian';
 export * from './cloud';

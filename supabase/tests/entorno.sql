@@ -15,7 +15,7 @@ grant execute on all functions in schema auth to authenticated;
 
 -- App de familia inventada, para comprobar que Habitos no la toca.
 create table public.family_members (family text, user_id uuid, primary key (family, user_id));
-create table public.trips (id uuid primary key, family text, title text, starts_on date, ends_on date, place text, updated_at timestamptz default now());
+create table public.trips (id uuid primary key, family text, title text, starts_on date, ends_on date, place text, lat numeric, lng numeric, updated_at timestamptz default now());
 create table public.trip_photos (id uuid primary key default gen_random_uuid(), trip_id uuid references public.trips, bucket text, path text, created_at timestamptz default now());
 alter table public.family_members enable row level security; alter table public.trips enable row level security; alter table public.trip_photos enable row level security;
 grant select on public.family_members, public.trips, public.trip_photos to authenticated;

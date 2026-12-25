@@ -39,6 +39,16 @@ Sin probar o pendiente:
 - Las cuentas y la nube están escritas en web y móvil, pero apagadas: el proyecto de Supabase todavía no existe. Se probaron con un servidor simulado sobre PostgreSQL, no con Supabase real. En móvil faltan Apple y Google; solo hay correo.
 - Faltan las secciones marcadas con `phase` en `packages/core/src/nav.ts`.
 
+## Mapa y ubicación
+
+En Diario › Mapa se ven las entradas que tienen lugar. Las de la app de familia y las etiquetadas «salida», «viaje», «paseo» o «excursión» cuentan como salidas (ver `packages/core/src/places.ts`).
+
+- La posición se pide una sola vez: al tocar «Usar mi ubicación» o «Ver dónde estoy», y al empezar una entrada de hoy si «Guardar dónde escribo» está encendido (apagado de fábrica). No hay seguimiento ni permiso en segundo plano. Se guarda con cuatro decimales, unos diez metros.
+- `packages/map` tiene el mapa (MapLibre). Las calles vienen de OpenFreeMap, sin clave; ese servicio recibe la zona que se mira. Sin internet se usa un mapa general incluido en la app (Natural Earth, dominio público).
+- La app móvil muestra el mismo mapa en un WebView. Tras cambiar `packages/map`, corre `npm run page -w @habitos/map` para crear de nuevo `apps/mobile/src/map-page.ts`.
+- La vista previa no puede pedir la ubicación ni descargar calles: ahí se usa el mapa general y el lugar se elige tocando.
+- Sin probar: las calles reales de OpenFreeMap (se simularon), el mapa y el permiso en teléfonos reales, y los nombres de lugar que da el teléfono.
+
 ## Cuentas, nube y app de familia
 
 Habitos compartirá el proyecto de Supabase y la cuenta con la app de familia. Para encenderlo:

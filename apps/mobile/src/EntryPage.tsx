@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState as Lifecycle, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, TextInput, View, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowDown, ArrowUp, Bold, CalendarDays, Camera, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, MapPin, Mic, Minus, Music, Paperclip, Plus, Quote, Smile, SmilePlus, Sparkles, Tag, Trash2, Type, X, type LucideIcon } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Bold, CalendarDays, Camera, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, Map as MapIcon, MapPin, Mic, Minus, Music, Paperclip, Plus, Quote, Smile, SmilePlus, Sparkles, Tag, Trash2, Type, X, type LucideIcon } from 'lucide-react-native';
 import { applyFormat, blockNames, blocksOf, dayLabel, fileInfo, formatDay, isBlank, lineAs, lineOf, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, recount, sourceAt, tagsOf, TEMPLATES, withVersion, type BlockType, type Entry } from '@habitos/core';
 import { book, Calendar, Clip, cover as fill, More, Mosaic, Photo, Recorder, Serif, Viewer } from './Journal';
 import { capital, MOODS } from './panels';
@@ -12,6 +12,8 @@ import { IconButton } from './Routines';
 import { Sheet, SheetRow, useCloseSheet } from './Sheet';
 import { store } from './storage';
 import { Chip, Inset, Small, s, success, Text, typeface, useUi } from './ui';
+import { locate, type Located } from './locate';
+import { PlaceSheet } from './Places';
 
 const kinds: [BlockType, LucideIcon, string][] = [['text', Type, 'Un párrafo'], ['title', Heading1, 'Para empezar una parte'], ['sub', Heading2, 'Más pequeño'], ['item', List, 'Con puntos'], ['num', ListOrdered, 'Se cuenta sola'], ['quote', Quote, 'Una frase para recordar'], ['note', Sparkles, 'Un recuadro que resalta'], ['rule', Minus, 'Una línea entre partes']];
 const oneRow = Platform.OS === 'web' ? { rows: 1 } : {};
@@ -25,7 +27,7 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
   const { state, today, c, toast, area } = useUi();
   const router = useRouter(), inset = useSafeAreaInsets(), back = () => (router.canGoBack() ? router.back() : router.replace('/diario'));
   const [e, setE] = useState(start), [spot, setSpot] = useState<Spot | null>(null), [titled, setTitled] = useState(false), [status, setStatus] = useState(''), [error, setError] = useState('');
-  const [sheet, setSheet] = useState<'' | 'icon' | 'insert' | 'media' | 'cover' | 'more' | 'versions' | 'sure'>(''), [menu, setMenu] = useState<number | null>(null), [recording, setRecording] = useState(false), [busy, setBusy] = useState(false), [shot, setShot] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<'' | 'icon' | 'insert' | 'media' | 'cover' | 'more' | 'versions' | 'sure' | 'place'>(''), [menu, setMenu] = useState<number | null>(null), [recording, setRecording] = useState(false), [busy, setBusy] = useState(false), [shot, setShot] = useState<number | null>(null);
   const now = useRef(start), base = useRef(start), timer = useRef<ReturnType<typeof setTimeout>>(undefined), kept = useRef(isNew), sel = useRef({ start: 0, end: 0 }), keys = useRef(0), gone = useRef(false);
 
   function flush(): boolean {
@@ -33,12 +35,23 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
     clearTimeout(timer.current); timer.current = undefined;
     try { store.saveEntry(now.current); setError(''); setStatus(isBlank(now.current) ? '' : 'Guardado'); return true; } catch (x) { setError((x as Error).message); setStatus(''); return false; }
   }
+  const sought = useRef(!isNew || !state.settings.placeNew || start.day !== today || Boolean(start.geo)), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  /** Una sola vez, al empezar a escribir. Si la página ya se cerró, el lugar se agrega a lo guardado. */
+  async function addPlace() {
+    sought.current = true;
+    let at: Located; try { at = await locate(); } catch { return; }
+    if (alive.current) { if (!now.current.geo) set({ geo: at.geo, place: now.current.place || at.name }); return; }
+    const saved = store.getState().entries.find((x) => x.id === start.id); if (saved && !saved.geo) store.saveEntry({ ...saved, geo: at.geo, place: saved.place || at.name });
+  }
   /** Cada cambio se guarda solo un momento después. */
   function set(p: Partial<Entry>) {
     let next = { ...now.current, ...p };
     // La primera vez que cambia el texto de una entrada existente se conserva cómo estaba.
     if (!kept.current && ('text' in p || 'title' in p)) { kept.current = true; next = withVersion(next, base.current); }
+    if ('geo' in p) sought.current = true;
     now.current = next; setE(next); setStatus('Guardando');
+    if (!sought.current && !isBlank(next)) void addPlace();
     clearTimeout(timer.current); timer.current = setTimeout(flush, 500);
   }
   const last = useRef(flush);
@@ -142,7 +155,7 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
           {(!e.icon || !front.length) && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginTop: e.icon ? 4 : 12 }}>{!e.icon && <Ghost icon={SmilePlus} label="Agregar icono" onPress={() => setSheet('icon')} />}{!front.length && <Ghost icon={ImagePlus} label="Agregar portada" onPress={() => setSheet('cover')} />}</View>}
           {error !== '' && <Text accessibilityRole="alert" style={{ color: area('health') }}>{error}</Text>}
           <TextInput accessibilityLabel="Título" placeholder="Título" placeholderTextColor={c.ink3} value={e.title} multiline scrollEnabled={false} submitBehavior="submit" {...oneRow} returnKeyType="next" maxLength={120} onFocus={() => { setSpot(null); setTitled(true); }} onSubmitEditing={() => { setTitled(false); focus(0, 0); }} onChangeText={(t) => { if (t.includes('\n')) { setTitled(false); focus(0, 0); } else set({ title: t }); }} style={{ color: c.ink, ...book(), fontSize: 35, lineHeight: 41, letterSpacing: -0.7, padding: 0, marginTop: 6, marginBottom: 8, minHeight: 44 }} />
-          <Properties e={e} set={set} today={today} known={tagsOf(state.entries)} />
+          <Properties e={e} set={set} today={today} known={tagsOf(state.entries)} onPlace={() => { setSpot(null); setSheet('place'); }} />
           <View style={{ paddingTop: 14 }}>{rows.map((line, i) => {
             const b = lineOf(line), at = spot?.i === i;
             if (b.type === 'photo') return <View key={i} style={{ paddingVertical: 8 }}><Pressable accessibilityRole="imagebutton" accessibilityLabel="Ver imagen" onPress={() => setShot(e.photos.indexOf(b.id!))}><Photo id={b.id!} style={{ width: '100%', aspectRatio: 1.4, borderRadius: 16 }} /></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Opciones de la imagen" onPress={() => setMenu(i)} style={{ position: 'absolute', top: 14, right: 6, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0A0D0C99' }}><Ellipsis size={20} color="#fff" /></Pressable></View>;
@@ -168,6 +181,7 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
         <IconButton icon={ArrowUp} label="Subir" disabled={spot.i === 0} onPress={() => move(spot.i, -1)} /><IconButton icon={ArrowDown} label="Bajar" disabled={spot.i >= rows.length - 1} onPress={() => move(spot.i, 1)} /><IconButton icon={Copy} label="Duplicar" onPress={() => twin(spot.i)} /><IconButton icon={Trash2} label="Eliminar bloque" onPress={() => remove(spot.i)} /></ScrollView></View>}
 
       {sheet === 'icon' && <Sheet title="Icono" onClose={() => setSheet('')}><Icons value={e.icon} onPick={(icon) => set({ icon })} /></Sheet>}
+      {sheet === 'place' && <PlaceSheet e={e} set={set} onClose={() => setSheet('')} />}
       {sheet === 'media' && <Sheet title="Agregar" onClose={() => setSheet('')}>{options('body')}</Sheet>}
       {sheet === 'cover' && <Sheet title="Portada" onClose={() => setSheet('')}>{options('cover')}</Sheet>}
       {sheet === 'insert' && <Sheet title="Agregar un bloque" onClose={() => setSheet('')}><Inset>{kinds.map(([t, I, about]) => <SheetRow key={t} icon={I} label={blockNames[t]} value={about} run={() => insert(t)} />)}</Inset>{options('body')}<Inset><SheetRow icon={Mic} label="Grabar nota de voz" run={() => { setSpot(null); setRecording(true); }} /></Inset></Sheet>}
@@ -225,7 +239,7 @@ function Icons({ value, onPick }: { value?: string; onPick: (v?: string) => void
   return <><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{PAGE_ICONS.map((x) => <Pressable key={x} accessibilityRole="button" accessibilityLabel={x} accessibilityState={{ selected: x === value }} onPress={() => close(() => onPick(x))} style={{ width: `${100 / 7}%`, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: x === value ? `${c.ink}1C` : 'transparent' }}><RNText style={{ fontSize: 27 }}>{x}</RNText></Pressable>)}</View>{value && <Inset><SheetRow label="Quitar icono" icon={X} run={() => onPick(undefined)} /></Inset>}</>;
 }
 /** Detalles de la entrada. Los vacíos se piden con «Agregar un detalle». */
-function Properties({ e, set, today, known }: { e: Entry; set: (p: Partial<Entry>) => void; today: string; known: string[] }) {
+function Properties({ e, set, today, known, onPlace }: { e: Entry; set: (p: Partial<Entry>) => void; onPlace: () => void; today: string; known: string[] }) {
   const { c } = useUi(), [all, setAll] = useState(false), [open, setOpen] = useState<'' | 'day' | 'mood' | 'tags'>(''), [tags, setTags] = useState(e.tags.join(', '));
   const flip = (x: typeof open) => { if (x === 'tags') setTags(e.tags.join(', ')); setOpen(open === x ? '' : x); }, more = known.filter((t) => !e.tags.includes(t)).slice(0, 6), empty = !e.mood || !e.place || !e.tags.length || !e.song?.title;
   const input = (label: string, value: string, hint: string, onChangeText: (t: string) => void, extra: object = {}) => <TextInput accessibilityLabel={label} value={value} maxLength={120} placeholder={hint} placeholderTextColor={c.ink3} onChangeText={onChangeText} {...extra} style={{ flex: 1, minHeight: 44, minWidth: 0, padding: 0, color: c.ink, ...typeface({ fontSize: 16 }) }} />;
@@ -237,7 +251,7 @@ function Properties({ e, set, today, known }: { e: Entry; set: (p: Partial<Entry
       {open === 'day' && <View style={{ paddingVertical: 8 }}><Calendar day={e.day} onPick={(day) => { set({ day }); setOpen(''); }} /></View>}
       {row(Smile, 'Ánimo', Boolean(e.mood), <Text size={16} style={!e.mood && { color: c.ink3 }}>{e.mood ? MOODS[e.mood - 1] : 'Elige uno'}</Text>, () => flip('mood'))}
       {open === 'mood' && <View style={[s.wrap, { paddingVertical: 8 }]}>{MOODS.map((m, i) => <Chip key={m} label={m} on={e.mood === i + 1} onPress={() => { set({ mood: e.mood === i + 1 ? undefined : i + 1 }); setOpen(''); }} />)}</View>}
-      {row(MapPin, 'Lugar', Boolean(e.place), input('Lugar', e.place ?? '', 'Escríbelo tú', (t) => set({ place: t || undefined })))}
+      {row(MapPin, 'Lugar', Boolean(e.place || e.geo), <>{input('Lugar', e.place ?? '', e.geo ? 'Ponle nombre' : 'Escríbelo tú', (t) => set({ place: t || undefined }))}<Pressable accessibilityRole="button" accessibilityLabel={e.geo ? 'Cambiar el lugar en el mapa' : 'Elegir en el mapa'} onPress={onPlace} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 }}><MapIcon size={18} strokeWidth={1.6} color={e.geo ? c.glow : c.ink3} /></Pressable></>)}
       {open === 'tags' ? row(Tag, 'Etiquetas', true, input('Etiquetas, separadas por comas', tags, 'Viajes, Familia', (t) => { setTags(t); set({ tags: parseTags(t) }); }, { autoFocus: true, onSubmitEditing: () => setOpen(''), returnKeyType: 'done' }))
         : row(Tag, 'Etiquetas', e.tags.length > 0, e.tags.length ? <View style={[s.wrap, { paddingVertical: 6 }]}>{e.tags.map((t) => <View key={t} style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: `${c.glow}2B` }}><Text size={15}>{t}</Text></View>)}</View> : <Text size={16} style={{ color: c.ink3 }}>Agrega una</Text>, () => flip('tags'))}
       {open === 'tags' && more.length > 0 && <View style={[s.wrap, { paddingVertical: 8 }]}>{more.map((t) => <Chip key={t} label={`+ ${t}`} on={false} onPress={() => { const l = [...e.tags, t].slice(0, 12); setTags(l.join(', ')); set({ tags: l }); }} />)}</View>}

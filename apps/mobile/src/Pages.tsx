@@ -7,6 +7,8 @@ import { Small, tap, Text, useUi } from './ui';
 type Box = ComponentRef<typeof View>;
 /** Lleva la pantalla al inicio de la lista al cambiar de hoja. */
 export const ToTop = createContext<(list: Box) => void>(() => {});
+/** Detiene el desplazamiento de la pantalla mientras se mueve algo dentro de ella, como el mapa. */
+export const Hold = createContext<(on: boolean) => void>(() => {});
 export function useToTop(gap: number) {
   const box = useRef<ComponentRef<typeof ScrollView>>(null), y = useRef(0);
   const toTop = (list: Box) => (box.current as unknown as Box | null)?.measureInWindow((_x, start) => list.measureInWindow((_l, at) => { const off = at - start - gap; if (off < 0) box.current?.scrollTo({ y: Math.max(0, y.current + off), animated: false }); }));

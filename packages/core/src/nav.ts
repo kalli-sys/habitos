@@ -36,8 +36,8 @@ export const TABS: Tab[] = [
   ] },
   { id: 'diario', label: 'Diario', area: 'journal', subs: [
     { id: 'entradas', label: 'Entradas', hint: 'Lo que quieres recordar.' },
-    { id: 'fotografias', label: 'Fotografías', hint: 'Las fotos de tus entradas, por mes.' },
-    { id: 'lugares', label: 'Lugares', phase: 13, about: 'Un mapa con los lugares que decidas asociar a tus entradas.' },
+    { id: 'fotografias', label: 'Fotos', hint: 'Las fotos de tus entradas, por mes.' },
+    { id: 'lugares', label: 'Mapa', hint: 'Dónde escribiste y a dónde saliste.' },
     { id: 'recuerdos', label: 'Recuerdos', phase: 13, about: 'Un día como hoy, resúmenes de cada mes y recopilaciones de tus viajes.' },
     { id: 'favoritos', label: 'Favoritos', hint: 'Los momentos que marcaste con el corazón.' },
   ] },

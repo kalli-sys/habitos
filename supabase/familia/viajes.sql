@@ -9,6 +9,9 @@ select
   t.starts_on,
   coalesce(t.ends_on, t.starts_on) as ends_on,
   t.place,
+  -- El punto en el mapa. Si la app de familia no lo guarda, déjalos vacíos: null::float8.
+  t.lat::float8 as lat,
+  t.lng::float8 as lng,
   coalesce((select jsonb_agg(jsonb_build_object('bucket', p.bucket, 'path', p.path) order by p.created_at) from public.trip_photos p where p.trip_id = t.id), '[]') as photos,
   t.updated_at
 from public.trips t;

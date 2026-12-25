@@ -9,7 +9,7 @@ const headers = [
 ];
 
 const config: NextConfig = {
-  transpilePackages: ['@habitos/core'],
+  transpilePackages: ['@habitos/core', '@habitos/map'],
   poweredByHeader: false,
   headers: async () => [{ source: '/:path*', headers }],
 };

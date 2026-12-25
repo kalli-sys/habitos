@@ -1,13 +1,14 @@
 import type { DayKey } from './dates';
 import { blocksOf, entryName, isBlank, newEntry, parseTags, placedIn, withVersion } from './journal';
-import type { Entry } from './schema';
+import { parseGeo } from './places';
+import type { Entry, Geo } from './schema';
 import type { Store } from './store';
 
 /** Carpeta de Habitos dentro de la de Obsidian. Las demás notas no se leen. */
 export const VAULT_DIR = 'Habitos';
 export const VAULT_FILES = 'Adjuntos';
 const MOOD_WORDS = ['Muy mal', 'Mal', 'Neutral', 'Bien', 'Excelente'];
-const OWN = ['habitos', 'titulo', 'fecha', 'icono', 'animo', 'lugar', 'cancion', 'artista', 'favorita', 'tags', 'portada', 'archivos', 'audios', 'hojas'];
+const OWN = ['habitos', 'titulo', 'fecha', 'icono', 'animo', 'lugar', 'ubicacion', 'cancion', 'artista', 'favorita', 'tags', 'portada', 'archivos', 'audios', 'hojas'];
 
 /** Nombre que aceptan Obsidian, iOS, Android y Windows. */
 export const safeName = (s: string) => s.normalize('NFC').replace(/[\\/:*?"<>|#^[\]\p{Cc}]/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|[. ]+$/g, '').slice(0, 80).trim();
@@ -56,7 +57,7 @@ export function toNote(e: Entry, files: VaultFile[] = vaultFiles(e), rest = ''):
     return b.type === 'note' ? `> [!note] ${line.slice(2)}` : line;
   });
   const props = ([
-    ['habitos', e.id], ['titulo', e.title.trim() && q(e.title.trim())], ['fecha', e.day], ['icono', e.icon && q(e.icon)], ['animo', e.mood && MOOD_WORDS[e.mood - 1]], ['lugar', e.place && q(e.place)],
+    ['habitos', e.id], ['titulo', e.title.trim() && q(e.title.trim())], ['fecha', e.day], ['icono', e.icon && q(e.icon)], ['animo', e.mood && MOOD_WORDS[e.mood - 1]], ['lugar', e.place && q(e.place)], ['ubicacion', e.geo && q(`${e.geo.lat}, ${e.geo.lng}`)],
     ['cancion', e.song?.title && q(e.song.title)], ['artista', e.song?.artist && q(e.song.artist)], ['favorita', e.favorite && 'true'], ['tags', e.tags.map((t) => `\n  - ${q(slug(t))}`).join('')],
     ['portada', of('photo')], ['archivos', of('file')], ['audios', of('audio')], ['hojas', of('page')],
   ] as const).filter(([, v]) => v).map(([k, v]) => `${k}:${String(v).startsWith('\n') ? '' : ' '}${v}`);
@@ -66,7 +67,7 @@ export function toNote(e: Entry, files: VaultFile[] = vaultFiles(e), rest = ''):
 /** Un adjunto que la nota menciona, en el lugar donde va. */
 export interface NoteRef { name: string; embed: boolean }
 export interface ParsedNote {
-  id?: string; title?: string; day?: DayKey; icon?: string; mood?: number; place?: string; song?: Entry['song']; favorite: boolean; tags: string[];
+  id?: string; title?: string; day?: DayKey; icon?: string; mood?: number; place?: string; geo?: Geo; song?: Entry['song']; favorite: boolean; tags: string[];
   cover: string[]; files: string[]; audios: string[]; lines: (string | NoteRef)[]; rest: string;
 }
 function scalar(v: string): string {
@@ -104,7 +105,7 @@ export function readNote(raw: string, path: string): ParsedNote {
   const date = realDay(get('fecha')) ?? realDay(rest.find((l) => /^(date|created|creado):/i.test(l))) ?? realDay(file);
   return {
     id: id && /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(id) ? id.toLowerCase() : undefined,
-    title: (get('titulo') ?? (id ? '' : file.replace(/^\d{4}-\d{2}-\d{2}\s*[-–]?\s*/, ''))).slice(0, 120), day: date, icon: get('icono')?.slice(0, 16), mood: mood || undefined, place: get('lugar')?.slice(0, 120),
+    title: (get('titulo') ?? (id ? '' : file.replace(/^\d{4}-\d{2}-\d{2}\s*[-–]?\s*/, ''))).slice(0, 120), day: date, icon: get('icono')?.slice(0, 16), mood: mood || undefined, place: get('lugar')?.slice(0, 120), geo: parseGeo(get('ubicacion')),
     song: song ? { title: song.slice(0, 120), artist: get('artista')?.slice(0, 120) } : undefined, favorite: get('favorita') === 'true', tags: parseTags(listOf(own.get('tags') ?? '').join(',')),
     cover: names('portada'), files: names('archivos'), audios: names('audios'), lines, rest: rest.join('\n').replace(/\n+$/, ''),
   };
@@ -169,7 +170,7 @@ export async function syncVault(store: Store, vault: Vault, mem: VaultMemory, uu
     const text = p.lines.map((l) => { if (typeof l === 'string') return l; const t = got.get(l.name); if (!t || t.kind === 'audio') return `${l.embed ? '!' : ''}[[${l.name}]]`; inline.push(t); return `${t.kind === 'photo' ? '!' : ''}[](${t.id})`; }).join('\n');
     const all = [...p.cover, ...p.files, ...p.audios].flatMap((n) => got.get(n) ?? []).concat(inline).filter((t, i, l) => l.findIndex((x) => x.id === t.id) === i), kind = (k: Taken['kind']) => all.filter((t) => t.kind === k);
     let next: Entry = {
-      ...base, day: p.day ?? base.day, title: p.title ?? '', text, icon: p.icon, mood: p.mood, place: p.place, song: p.song, favorite: p.favorite,
+      ...base, day: p.day ?? base.day, title: p.title ?? '', text, icon: p.icon, mood: p.mood, place: p.place, geo: p.geo, song: p.song, favorite: p.favorite,
       tags: p.tags.map((t) => base.tags.find((o) => slug(o).toLowerCase() === t.toLowerCase()) ?? t), photos: kind('photo').map((t) => t.id),
       files: kind('file').map((t) => base.files.find((f) => f.id === t.id) ?? { id: t.id, name: (t.name ?? 'Archivo').slice(-200), type: t.type ?? '', size: t.size ?? 0 }),
       audios: kind('audio').map((t) => base.audios.find((a) => a.id === t.id) ?? { id: t.id, seconds: t.seconds ?? 0 }),

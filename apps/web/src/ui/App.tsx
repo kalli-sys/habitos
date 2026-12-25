@@ -77,7 +77,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     'habitos/hoy': <MyHabits />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />,
     'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,
-    'diario/entradas': <Journal key={`e${composed}`} mode="entries" compose={compose} />, 'diario/fotografias': <Journal key="p" mode="photos" />, 'diario/favoritos': <Journal key="f" mode="favorites" />,
+    'diario/entradas': <Journal key={`e${composed}`} mode="entries" compose={compose} />, 'diario/fotografias': <Journal key="p" mode="photos" />, 'diario/favoritos': <Journal key="f" mode="favorites" />, 'diario/lugares': <Journal key="m" mode="places" />,
   };
   const error = store.saveError(), heading = settings ? 'Ajustes' : tab.label;
   const top = useRef<HTMLHeadingElement>(null), [small, setSmall] = useState(false);

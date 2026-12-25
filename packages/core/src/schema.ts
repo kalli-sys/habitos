@@ -44,6 +44,8 @@ export const settingsSchema = z.object({
   motion: z.enum(['system', 'reduced']),
   /** Hábito que se marca solo al escribir en el diario. */
   writingHabit: z.uuid().optional(),
+  /** Agrega la ubicación del dispositivo a cada entrada nueva. Apagado hasta que la persona lo pida. */
+  placeNew: z.boolean().optional(),
 });
 const stamp = z.string();
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -52,6 +54,8 @@ export const sleepSchema = z.object({ day, hours: z.number().min(0).max(24), fro
 export const checkinSchema = z.object({ day, mood: z.number().int().min(1).max(5).optional(), energy: z.number().int().min(1).max(5).optional(), updatedAt: stamp });
 export const lineSchema = z.object({ day, text: z.string().max(2000), updatedAt: stamp });
 const file = z.string().min(1).max(80);
+/** Un punto en el mapa. */
+export const geoSchema = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 export const entrySchema = z.object({
   id: z.uuid(), day, title: z.string().max(120, 'Usa un título de 120 caracteres o menos'), text: z.string().max(50_000, 'Esta entrada ya es muy larga. Continúa en otra.'),
   /** Identificadores: los archivos se guardan aparte. */
@@ -63,6 +67,8 @@ export const entrySchema = z.object({
   /** Emoji que identifica la página. */
   icon: z.string().max(16).optional(),
   mood: z.number().int().min(1).max(5).optional(), place: z.string().max(120).optional(),
+  /** Dónde ocurrió: un solo punto que la persona aceptó guardar. No hay recorrido ni seguimiento. */
+  geo: geoSchema.optional(),
   song: z.object({ title: z.string().max(120), artist: z.string().max(120).optional() }).optional(),
   tags: z.array(z.string().min(1).max(30)).max(12), favorite: z.boolean(),
   /** La nota breve del widget «Una línea al día». */
@@ -140,6 +146,7 @@ export const stateSchema = z.object({
   /** Distribución elegida del inicio. Sin ella se usa la inicial. */
   widgets: z.array(widgetSchema).optional(),
 });
+export type Geo = z.infer<typeof geoSchema>;
 export type Entry = z.infer<typeof entrySchema>;
 export type Board = z.infer<typeof boardSchema>;
 export type BoardItem = z.infer<typeof boardItemSchema>;

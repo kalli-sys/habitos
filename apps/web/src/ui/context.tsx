@@ -11,6 +11,10 @@ export interface Host {
   files: boolean;
   /** Entrega un archivo creado por la app. Falta donde no se permiten descargas. */
   save?: (name: string, data: Blob) => Promise<void>;
+  /** Falso donde no se pueden cargar calles de internet: el mapa muestra solo lo incluido en la app. */
+  streets?: boolean;
+  /** Sustituye el aviso cuando no se puede leer la ubicación. */
+  locateNote?: string;
   account: ReactNode;
   /** Con cuenta: cierra la sesión y quita los datos de este dispositivo, sin borrarlos de la nube. */
   leave?: () => Promise<void>;

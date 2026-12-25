@@ -1,7 +1,7 @@
 // Vista previa: la misma interfaz de la app, en un solo archivo y con datos ficticios.
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createStore, dayOf, emptyState, sampleState, type KeyValue } from '@habitos/core';
+import { createStore, dayOf, emptyState, sampleState, type Entry, type KeyValue } from '@habitos/core';
 import { App } from '../src/ui/App';
 import type { Host } from '../src/ui/context';
 import { putPhoto } from '../src/ui/photos';
@@ -32,6 +32,11 @@ if (raw) {
   const s = store.getState();
   if (s.boards.some((b) => b.id === sampleBoard.id && b.updatedAt === sampleBoard.updatedAt && b.strokes.length)) store.replace({ ...s, boards: s.boards.map((b) => (b.id === sampleBoard.id ? sampleBoard : b)) });
 }
+// El mapa llegó después: los ejemplos que nadie cambió reciben su lugar.
+if (raw) {
+  const s = store.getState(), places = new Map([...sampleState(dayOf(new Date())).entries, sampleEntry(dayOf(new Date()))].map((e) => [e.id, e])), same = (e: Entry) => { const o = places.get(e.id); return o && !e.geo && e.title === o.title && e.text === o.text && e.updatedAt === o.updatedAt ? { ...e, place: o.place, geo: o.geo } : e; };
+  if (s.entries.some((e) => same(e) !== e)) store.replace({ ...s, entries: s.entries.map(same) });
+}
 for (const [id, svg] of Object.entries(scenes)) void putPhoto(`data:image/svg+xml,${encodeURIComponent(svg)}`, id).catch(() => {});
 const isSample = () => store.getState().habits.some((h) => h.id.startsWith('00000000-0000-4000'));
 const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;
@@ -53,7 +58,7 @@ function Preview() {
     return () => { off(); removeEventListener('hashchange', on); };
   }, []);
   const host = useMemo<Host>(() => ({
-    getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, account: null, save: downloads ? async (filename, data) => { try { await downloads.save({ filename, data }); } catch { throw new Error('No se guardó el archivo.'); } } : undefined,
+    getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, account: null, streets: false, locateNote: 'La vista previa no puede leer tu ubicación; la app sí podrá. Aquí toca el mapa para elegir el lugar.', save: downloads ? async (filename, data) => { try { await downloads.save({ filename, data }); } catch { throw new Error('No se guardó el archivo.'); } } : undefined,
     notice: sample && <p className="banner"><span>Datos de ejemplo</span>
       <button className="btn small" onClick={() => store.replace({ ...emptyState(), settings: store.getState().settings })}>Empezar en blanco</button></p>,
   }), [sample, downloads]);

@@ -9,12 +9,13 @@ import { inkFiles, Shot } from './journal-parts';
 import { Pages, type Spot } from './Pages';
 import { MOODS, Panel } from './panels';
 import { usePhoto } from './photos';
+import { Places, type PlacesView } from './Places';
 
 type View = { name: 'list' } | { name: 'page'; entry: Entry; isNew: boolean; leaf?: number };
 
-export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<false | 'text' | 'ink'> }) {
+export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites' | 'places'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<false | 'text' | 'ink'> }) {
   const { state, today } = useUi();
-  const [view, setView] = useState<View>({ name: 'list' }), y = useRef(0), [spot] = useState<Spot>(() => ({ key: '', n: 0 }));
+  const [view, setView] = useState<View>({ name: 'list' }), y = useRef(0), [spot] = useState<Spot>(() => ({ key: '', n: 0 })), [zone] = useState<PlacesView>(() => ({}));
   const back = () => { setView({ name: 'list' }); requestAnimationFrame(() => window.scrollTo(0, y.current)); };
   const read = (id: string) => { const entry = state.entries.find((e) => e.id === id); if (entry) { y.current = window.scrollY; setView({ name: 'page', entry, isNew: false }); } };
   const write = (patch: Partial<Entry> = {}, day = today, leaf?: number) => { y.current = window.scrollY; setView({ name: 'page', entry: newEntry(crypto.randomUUID(), day, patch), isNew: true, leaf }); };
@@ -23,6 +24,7 @@ export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favor
   const place = view.name === 'page' ? view.entry.id : '';
   useEffect(() => { if (place) window.scrollTo(0, 0); }, [place]);
   if (view.name === 'page') return <EntryPage key={place} start={view.entry} isNew={view.isNew} leaf={view.leaf} onBack={back} />;
+  if (mode === 'places') return <Places view={zone} onOpen={read} />;
   if (mode === 'photos') return <Photos spot={spot} onOpen={read} onWrite={() => write()} />;
   if (mode === 'favorites') return <Favorites spot={spot} onOpen={read} />;
   return <Entries spot={spot} onOpen={read} onWrite={write} />;
@@ -57,8 +59,8 @@ function Listing({ entries, filter, spot, rows = false, onOpen }: { entries: Ent
   return <Pages items={entries} label="entradas" filter={filter} spot={spot}>{(shown) => byMonth(shown).map((m) => <section key={m.month}><h3 className="month">{formatDay(m.month, { month: 'long', year: 'numeric' })}</h3><ul className={rows ? 'page-list' : 'entry-list'}>{m.entries.map((e) => rows ? <Line key={e.id} e={e} onOpen={() => onOpen(e.id)} /> : <Row key={e.id} e={e} onOpen={() => onOpen(e.id)} />)}</ul></section>)}</Pages>;
 }
 /** Renglón compacto: icono, título y fecha. */
-function Line({ e, onOpen }: { e: Entry; onOpen: () => void }) {
-  return <li><button onClick={onOpen}><span className="page-icon" aria-hidden>{e.icon ?? <FileText size={18} strokeWidth={1.5} />}</span><b>{entryName(e)}</b>{e.favorite && <Heart size={14} className="fav" aria-label="Favorita" />}<span>{formatDay(e.day, { weekday: 'short', day: 'numeric' })}</span></button></li>;
+export function Line({ e, place, onOpen }: { e: Entry; place?: boolean; onOpen: () => void }) {
+  return <li><button onClick={onOpen}><span className="page-icon" aria-hidden>{e.icon ?? <FileText size={18} strokeWidth={1.5} />}</span><b>{entryName(e)}{place && e.place && e.place !== entryName(e) && <small>{e.place}</small>}</b>{e.favorite && <Heart size={14} className="fav" aria-label="Favorita" />}<span>{formatDay(e.day, place ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric' })}</span></button></li>;
 }
 function Row({ e, onOpen }: { e: Entry; onOpen: () => void }) {
   const text = plainText(e.text), title = e.title.trim();

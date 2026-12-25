@@ -4,6 +4,7 @@ import { emptyState, readSheet, usedFiles, type AppState } from '@habitos/core';
 import { useUi } from './context';
 import { Obsidian } from './Obsidian';
 import { getPhoto, putPhoto } from './photos';
+import { PlaceSwitch } from './Places';
 
 export function Settings() {
   const { state, store, host, today, toast } = useUi();
@@ -38,6 +39,7 @@ export function Settings() {
       <section><div className="inset"><label htmlFor="s-name"><b>Tu nombre</b><input id="s-name" value={s.name} maxLength={60} autoComplete="given-name" placeholder="Escríbelo aquí" onChange={(e) => store.setSettings({ name: e.target.value })} /></label></div></section>
       <section><h2 className="inset-title">Apariencia</h2><div className="inset">{Choice({ k: 'theme', label: 'Modo', options: [['dark', 'Oscuro'], ['light', 'Claro']] })}{Choice({ k: 'motion', label: 'Animaciones', options: [['system', 'Normales'], ['reduced', 'Reducidas']] })}</div></section>
       {writing.length > 0 && <section><h2 className="inset-title">Diario</h2><div className="inset"><label htmlFor="j-habit"><b>Al escribir se marca</b><select id="j-habit" className="inset-select" value={writing.some((h) => h.id === s.writingHabit) ? s.writingHabit : ''} onChange={(e) => store.setSettings({ writingHabit: e.target.value || undefined })}><option value="">Ninguno</option>{writing.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label></div><p className="inset-note">Ese hábito se completa solo cada día que escribas una entrada.</p></section>}
+      <section><h2 className="inset-title">Mapa</h2><PlaceSwitch /><p className="inset-note">Las calles se descargan de OpenFreeMap, que recibe la zona que miras, no tus entradas.</p></section>
       <Obsidian />
       {host.account}
       <section><h2 className="inset-title">Tus datos</h2><div className="inset">

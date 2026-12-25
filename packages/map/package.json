@@ -1,0 +1,21 @@
+{
+  "name": "@habitos/map",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "page": "node build.mjs"
+  },
+  "dependencies": {
+    "@habitos/core": "*",
+    "maplibre-gl": "5.24.2"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3"
+  }
+}

@@ -4,7 +4,7 @@
 \set beto 'bbbbbbbb-0000-4000-8000-000000000002'
 insert into auth.users values (:'ana'), (:'beto');
 insert into public.family_members values ('x', :'ana'), ('x', :'beto'), ('otra', gen_random_uuid());
-insert into public.trips values ('c0000000-0000-4000-8000-000000000001', 'x', 'Oaxaca', '2026-12-12', '2026-12-15', 'Oaxaca'), ('c0000000-0000-4000-8000-000000000002', 'otra', 'Ajeno', '2026-12-12', null, null);
+insert into public.trips (id, family, title, starts_on, ends_on, place) values ('c0000000-0000-4000-8000-000000000001', 'x', 'Oaxaca', '2026-12-12', '2026-12-15', 'Oaxaca'), ('c0000000-0000-4000-8000-000000000002', 'otra', 'Ajeno', '2026-12-12', null, null);
 insert into public.trip_photos (trip_id, bucket, path) values ('c0000000-0000-4000-8000-000000000001', 'familia', 'x/1.jpg');
 
 do $$ begin
@@ -32,7 +32,7 @@ begin
   begin perform habitos.push('[{"kind":"otro","id":"x","data":{},"base":0}]'); raise exception 'FALLO: tipo desconocido aceptado'; exception when check_violation then null; end;
   begin perform habitos.push(jsonb_build_array(jsonb_build_object('kind', 'entry', 'id', 'x', 'data', jsonb_build_object('t', repeat('a', 4000001)), 'base', 0))); raise exception 'FALLO: registro enorme aceptado'; exception when check_violation then null; end;
   insert into storage.objects (bucket_id, name) values ('habitos', auth.uid() || '/foto');
-  select count(*) into n from habitos.trips; assert n = 1, 'se ven viajes de otra familia';
+  select count(*) into n from habitos.trips; assert (select lat is null and lng is null from habitos.trips), 'un viaje sin punto debe llegar vacío'; assert n = 1, 'se ven viajes de otra familia';
   assert (select photos -> 0 ->> 'path' from habitos.trips) = 'x/1.jpg', 'faltan las fotos del viaje';
 end $$;
 
