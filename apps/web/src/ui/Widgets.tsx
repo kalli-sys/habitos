@@ -1,12 +1,13 @@
 'use client';
 import { useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, LayoutGrid, Plus, X } from 'lucide-react';
+import { GripVertical, Plus, X } from 'lucide-react';
 import { DEFAULT_WIDGETS, moveItem, areaNames, sizeNames, widgetHabit, WIDGETS, type WidgetSize } from '@habitos/core';
 import { useUi } from './context';
-import { Panel } from './panels';
+import { Sheet } from './HabitDialogs';
 
-export function Widgets() {
-  const { state, store, toast } = useUi();
+/** Qué se ve en el inicio y en qué orden. Cada cambio se guarda al momento. */
+export function EditView({ onClose }: { onClose: () => void }) {
+  const { state, store } = useUi();
   const list = (state.widgets ?? DEFAULT_WIDGETS).filter((w) => WIDGETS.some((x) => x.id === w.id));
   const set = store.setWidgets;
   const [held, setHeld] = useState<string | null>(null);
@@ -23,24 +24,20 @@ export function Widgets() {
     const r = box.current.children[over]!.getBoundingClientRect(), mid = r.top + r.height / 2;
     if (over > from ? e.clientY > mid : e.clientY < mid) set(moveItem(list, from, over));
   }
+  const nudge = (e: React.KeyboardEvent, i: number) => { const to = { ArrowUp: i - 1, ArrowDown: i + 1 }[e.key]; if (to === undefined) return; e.preventDefault(); set(moveItem(list, i, to)); };
   return (
-    <div className="wheel">
-      <Panel title="En tu inicio" icon={LayoutGrid} meta={`${list.length} widgets`}>
-        <ul className="places" ref={box}>{list.map((w, i) => { const x = info(w.id); return (
-          <li key={w.id} data-held={held === w.id}>
-            <span className="grip" aria-hidden onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setHeld(w.id); }} onPointerMove={drag} onPointerUp={() => setHeld(null)} onPointerCancel={() => setHeld(null)}><GripVertical size={18} /></span>
-            <span className="place-name"><b>{x.name}</b><small>{lacks(w.id) ?? x.about}</small></span>
-            <span className="sizes" role="group" aria-label={`Tamaño de ${x.name}`}>{(['s', 'm', 'l'] as WidgetSize[]).map((s) => <button key={s} aria-pressed={w.size === s} aria-label={sizeNames[s]} title={sizeNames[s]} onClick={() => set(list.map((y) => (y.id === w.id ? { ...y, size: s } : y)))}><i data-size={s} /></button>)}</span>
-            <span className="place-act"><button className="icon-btn" aria-label={`Subir ${x.name}`} disabled={!i} onClick={() => set(moveItem(list, i, i - 1))}><ArrowUp size={17} /></button><button className="icon-btn" aria-label={`Bajar ${x.name}`} disabled={i === list.length - 1} onClick={() => set(moveItem(list, i, i + 1))}><ArrowDown size={17} /></button>
-              <button className="icon-btn" aria-label={`Quitar ${x.name}`} onClick={() => { const before = state.widgets; set(list.filter((y) => y.id !== w.id)); toast(`${x.name} quitado del inicio`, () => set(before)); }}><X size={17} /></button></span>
-          </li>); })}</ul>
-        {!list.length && <p className="muted">Tu inicio está vacío. Agrega un widget de la lista.</p>}
-      </Panel>
-      <div className="stack start">
-        <Panel title="Disponibles" icon={Plus}>{free.length ? <ul className="places">{free.map((w) => <li key={w.id}><span className="place-name"><b>{w.name}</b><small>{lacks(w.id) ?? w.about}</small></span><button className="round lit" aria-label={`Agregar ${w.name}`} onClick={() => { set([...list, { id: w.id, size: w.size }]); toast(`${w.name} agregado al inicio`); }}><Plus size={18} /></button></li>)}</ul> : <p className="muted">Ya tienes todos en tu inicio.</p>}</Panel>
-        <p className="muted">El tamaño se nota en iPad y computadora. En el teléfono cada widget ocupa todo el ancho.</p>
-        {state.widgets && <button className="btn" onClick={() => { const before = state.widgets; set(undefined); toast('Inicio restablecido', () => set(before)); }}>Volver a la distribución inicial</button>}
-      </div>
-    </div>
+    <Sheet title="Editar vista" onClose={onClose}>
+      <ul className="places" ref={box}>{list.map((w, i) => { const x = info(w.id); return (
+        <li key={w.id} data-held={held === w.id}>
+          <button className="grip" aria-label={`Mover ${x.name}. Usa las flechas arriba y abajo`} onKeyDown={(e) => nudge(e, i)} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setHeld(w.id); }} onPointerMove={drag} onPointerUp={() => setHeld(null)} onPointerCancel={() => setHeld(null)}><GripVertical size={18} /></button>
+          <span className="place-name"><b>{x.name}</b>{lacks(w.id) && <small>{lacks(w.id)}</small>}</span>
+          <span className="sizes" role="group" aria-label={`Tamaño de ${x.name}`}>{(['s', 'm', 'l'] as WidgetSize[]).map((s) => <button key={s} aria-pressed={w.size === s} aria-label={sizeNames[s]} title={sizeNames[s]} onClick={() => set(list.map((y) => (y.id === w.id ? { ...y, size: s } : y)))}><i data-size={s} /></button>)}</span>
+          <button className="icon-btn" aria-label={`Quitar ${x.name}`} onClick={() => set(list.filter((y) => y.id !== w.id))}><X size={18} strokeWidth={1.7} /></button>
+        </li>); })}</ul>
+      {!list.length && <p className="muted">Tu inicio está vacío. Agrega algo de la lista.</p>}
+      {free.length > 0 && <><h3 className="places-more">Agregar</h3>
+        <ul className="places">{free.map((w) => <li key={w.id}><span className="place-name"><b>{w.name}</b><small>{lacks(w.id) ?? w.about}</small></span><button className="icon-btn" aria-label={`Agregar ${w.name}`} onClick={() => set([...list, { id: w.id, size: w.size }])}><Plus size={20} strokeWidth={1.7} /></button></li>)}</ul></>}
+      {state.widgets && <button className="linkish" onClick={() => set(undefined)}>Volver a la vista inicial</button>}
+    </Sheet>
   );
 }

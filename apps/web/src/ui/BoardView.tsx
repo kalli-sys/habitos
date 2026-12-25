@@ -1,5 +1,5 @@
 'use client';
-import { background, BOARD, goalProgress, inkPath, inkWidth, NOTE, type Board, type BoardItem } from '@habitos/core';
+import { background, BOARD, inkPath, inkWidth, NOTE, type Board, type BoardItem } from '@habitos/core';
 import { ImageOff } from 'lucide-react';
 import { useUi } from './context';
 import { getPhoto, loadImage, usePhoto } from './photos';
@@ -16,17 +16,16 @@ export const itemName = (i: BoardItem, goal?: string) => i.text?.trim() || (goal
 
 /** Dibujo del tablero. Las medidas usan unidades del contenedor, así que sirve igual de portada que de editor. */
 export function BoardView({ board, live, selected, children, ...rest }: { board: Board; live?: BoardItem | null; selected?: string | null; children?: React.ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
-  const { state, idx, today } = useUi();
+  const { state } = useUi();
   const bg = background(board.background);
   return (
     <div {...rest} className={`vision ${rest.className ?? ''}`} style={{ aspectRatio: `${BOARD.w} / ${BOARD.h}`, background: `linear-gradient(160deg,${bg.from},${bg.to})` }}>
       {board.items.map((saved) => {
-        const i = live?.id === saved.id ? live : saved, g = state.goals.find((x) => x.id === i.goalId), pct = g && goalProgress(g, state.habits, idx, today).pct;
+        const i = live?.id === saved.id ? live : saved, g = state.goals.find((x) => x.id === i.goalId);
         return (
-          <div key={i.id} data-item={i.id} data-kind={i.kind} data-on={selected === i.id} className="piece" {...(rest.onPointerDown ? { tabIndex: 0, role: 'button', 'aria-pressed': selected === i.id, 'aria-label': `${itemName(i, g?.name)}. Seleccionar` } : {})}
+          <div key={i.id} data-item={i.id} data-kind={i.kind} data-on={selected === i.id} className="piece" {...(rest.onPointerDown || rest.onClick ? { tabIndex: 0, role: 'button', 'aria-pressed': selected === i.id, 'aria-label': `${itemName(i, g?.name)}. Seleccionar` } : {})}
             style={{ left: u(i.x), top: u(i.y), width: u(i.w), height: i.kind === 'photo' ? u(i.h) : undefined, transform: `translate(-50%,-50%) rotate(${i.r}deg)`, ...(i.kind !== 'photo' && { fontSize: u(i.size ?? 80), color: i.kind === 'note' ? NOTE.ink : i.color }) }}>
             {i.kind === 'photo' ? <><Photo id={i.real ?? i.photo} />{i.real && <Photo id={i.photo} className="before" />}</> : i.text}
-            {(pct !== undefined || i.doneOn) && <span className="tag">{i.doneOn ? 'Cumplida' : `${pct}%`}</span>}
           </div>
         );
       })}
@@ -57,9 +56,10 @@ export async function boardImage(b: Board): Promise<string> {
     c.save(); c.translate(i.x, i.y); c.rotate((i.r * Math.PI) / 180);
     if (i.kind === 'photo') { await pic(i.real ?? i.photo, -i.w / 2, -i.h / 2, i.w, i.h, 18); if (i.real) { const x = -i.w / 2 + i.w * 0.05, y = i.h / 2 - i.h * 0.33, w = i.w * 0.28, h = i.h * 0.28; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(x - 5, y - 5, w + 10, h + 10, 14); c.fill(); await pic(i.photo, x, y, w, h, 10); } }
     else {
-      const note = i.kind === 'note', size = i.size ?? 80, pad = note ? size * NOTE.pad : 0, lh = size * (note ? 1.35 : 1), font = note ? `500 ${size}px "Hanken Grotesk Variable", "Hanken Grotesk", sans-serif` : `800 ${size}px "Big Shoulders", "Big Shoulders Variable", Impact, sans-serif`;
+      const note = i.kind === 'note', size = i.size ?? 80, pad = note ? size * NOTE.pad : 0, lh = size * (note ? 1.35 : 1.08), font = `${note ? 450 : 500} ${size}px "Hanken Grotesk Variable", "Hanken Grotesk", sans-serif`;
+      if ('letterSpacing' in c) c.letterSpacing = note ? '0px' : `${-0.035 * size}px`;
       c.font = font;
-      const lines = wrap(c, note ? i.text ?? '' : (i.text ?? '').toLocaleUpperCase('es'), i.w - pad * 2), h = lines.length * lh + pad * 2;
+      const lines = wrap(c, i.text ?? '', i.w - pad * 2), h = lines.length * lh + pad * 2;
       if (note) { c.fillStyle = NOTE.paper; c.beginPath(); c.roundRect(-i.w / 2, -h / 2, i.w, h, 14); c.fill(); }
       c.fillStyle = note ? NOTE.ink : i.color ?? '#FBF7E8'; c.textBaseline = 'middle'; c.textAlign = note ? 'left' : 'center';
       lines.forEach((l, n) => c.fillText(l, note ? -i.w / 2 + pad : 0, -h / 2 + pad + (n + 0.5) * lh));

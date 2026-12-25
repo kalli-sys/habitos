@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BringToFront, Check, Eraser, ImagePlus, MoreHorizontal, NotebookPen, Pencil, PencilLine, Plus, Quote, Redo2, Rotate3d, SendToBack, Trash2, Undo2 } from 'lucide-react';
-import { BACKGROUNDS, BOARD, byYear, INKS, inkNames, inkPath, inkWidth, moveTo, photoSize, placeNew, strokeNear, toFront, turn, visionYear, type Board, type BoardItem, type InkStroke } from '@habitos/core';
+import { ArrowLeft, BringToFront, Eraser, ImagePlus, MoreHorizontal, NotebookPen, Pencil, PencilLine, Plus, Quote, Redo2, Rotate3d, SendToBack, Trash2, Undo2 } from 'lucide-react';
+import { BACKGROUNDS, BOARD, byYear, formatDay, goalProgress, INKS, inkNames, inkPath, inkWidth, moveTo, photoSize, placeNew, strokeNear, toFront, turn, visionYear, type Board, type BoardItem, type InkStroke } from '@habitos/core';
 import { boardImage, BoardView, itemName } from './BoardView';
 import { Link, useUi } from './context';
 import { Sheet } from './HabitDialogs';
@@ -15,11 +15,12 @@ export function Vision() {
   useEffect(() => { window.scrollTo(0, 0); }, [open]);
   if (board) return <Editor key={board.id} board={board} onBack={() => setOpen(null)} />;
   const sheet = fresh && <BoardSheet board={{ id: crypto.randomUUID(), name: `Mi visión ${visionYear(today)}`, year: visionYear(today), background: 'noche', items: [], strokes: [], updatedAt: '' }} onClose={() => setFresh(false)} onSave={(b) => { store.saveBoard(b); setFresh(false); setOpen(b.id); }} />;
-  if (!state.boards.length) return <>{sheet}<div className="card starter"><h3>Pon tu futuro a la vista</h3><p className="muted">Reúne fotos, frases y dibujos de lo que quieres vivir, y vincúlalos con tus metas.</p><button className="btn accent" onClick={() => setFresh(true)}><Plus size={17} />Crear un tablero</button></div></>;
+  const years = byYear(state.boards);
+  if (!years.length) return <>{sheet}<div className="card starter"><h3>Pon tu futuro a la vista</h3><p className="muted">Reúne fotos, frases y dibujos de lo que quieres vivir, y vincúlalos con tus metas.</p><button className="btn accent" onClick={() => setFresh(true)}><Plus size={17} />Crear un tablero</button></div></>;
   return (
-    <div className="stack">{byYear(state.boards).map((y) => <section key={y.year} className="stack"><h2 className="mono">{y.year}</h2><div className="boards">{y.boards.map((b) => { const done = b.items.filter((i) => i.doneOn).length; return (
-      <button key={b.id} className="cover" onClick={() => setOpen(b.id)} aria-label={`Abrir ${b.name}`}><BoardView board={b} /><b>{b.name}</b><small className="muted">{b.items.length} {b.items.length === 1 ? 'elemento' : 'elementos'}{done > 0 && ` · ${done} ${done === 1 ? 'cumplida' : 'cumplidas'}`}</small></button>); })}</div></section>)}
-      <button className="btn wide" onClick={() => setFresh(true)}><Plus size={17} />Nuevo tablero</button>{sheet}</div>
+    <div className="stack">{years.map((y) => <section key={y.year} className="stack">{years.length > 1 && <h2 className="mono">{y.year}</h2>}<div className="boards">{y.boards.map((b) => (
+      <button key={b.id} className="cover" onClick={() => setOpen(b.id)} aria-label={`Abrir ${b.name}`}><BoardView board={b} /><b>{b.name}</b></button>))}</div></section>)}
+      <button className="btn new-board" onClick={() => setFresh(true)}><Plus size={17} />Nuevo tablero</button>{sheet}</div>
   );
 }
 
@@ -27,7 +28,9 @@ type Tool = 'move' | 'pen' | 'erase';
 interface Finger { x: number; y: number }
 
 function Editor({ board: b, onBack }: { board: Board; onBack: () => void }) {
-  const { store, toast, state } = useUi();
+  const { store, toast, state, idx, today } = useUi();
+  // Se abre para mirarlo; las herramientas aparecen solo al editar.
+  const [editing, setEditing] = useState(!b.items.length && !b.strokes.length);
   const [tool, setTool] = useState<Tool>('move'), [ink, setInk] = useState({ color: INKS[0]!, width: 8 });
   const [sel, setSel] = useState<string | null>(null), [live, setLive] = useState<BoardItem | null>(null), [stroke, setStroke] = useState<InkStroke | null>(null);
   const [edit, setEdit] = useState<BoardItem | null>(null), [more, setMore] = useState(false), [image, setImage] = useState(''), [busy, setBusy] = useState(false);
@@ -118,16 +121,23 @@ function Editor({ board: b, onBack }: { board: Board; onBack: () => void }) {
     e.preventDefault();
   }
   const drop = (it: BoardItem) => { if (save({ ...b, items: b.items.filter((i) => i.id !== it.id) })) { setSel(null); toast('Elemento quitado', () => store.saveBoard({ ...b })); } };
-  const text = (kind: 'quote' | 'note') => { setTool('move'); setEdit({ id: crypto.randomUUID(), kind, text: '', r: 0, ...placeNew(b), w: kind === 'quote' ? 640 : 400, h: 200, size: kind === 'quote' ? 110 : 40, color: ['crema', 'arena', 'lavanda'].includes(b.background) ? INKS[5] : INKS[0] }); };
-  const shown = live ?? item;
-
+  const text = (kind: 'quote' | 'note') => { setTool('move'); setEdit({ id: crypto.randomUUID(), kind, text: '', r: 0, ...placeNew(b), w: kind === 'quote' ? 640 : 400, h: 200, size: kind === 'quote' ? 88 : 40, color: ['crema', 'arena', 'lavanda'].includes(b.background) ? INKS[5] : INKS[0] }); };
+  const shown = live ?? item, linked = item && state.goals.find((g) => g.id === item.goalId), view = hidden.size ? { ...b, strokes: b.strokes.filter((s) => !hidden.has(s.id)) } : b;
+  const finish = () => { setSel(null); if (tool === 'move') setEditing(false); else setTool('move'); };
+  const top = <div className="studio-top"><button className="icon-btn" aria-label="Volver a los tableros" onClick={onBack}><ArrowLeft size={20} strokeWidth={1.7} /></button><b>{b.name}</b>
+    {editing ? <>{past.length > 0 && <button className="icon-btn" aria-label="Deshacer" onClick={() => step(past, setPast, setNext)}><Undo2 size={19} strokeWidth={1.7} /></button>}{next.length > 0 && <button className="icon-btn" aria-label="Rehacer" onClick={() => step(next, setNext, setPast)}><Redo2 size={19} strokeWidth={1.7} /></button>}
+      <button className="icon-btn" aria-label="Opciones del tablero" onClick={() => setMore(true)}><MoreHorizontal size={20} strokeWidth={1.7} /></button><button className="btn accent" onClick={finish}>Listo</button></>
+      : <button className="btn" onClick={() => { setSel(null); setEditing(true); }}>Editar</button>}</div>;
+  if (!editing) return (
+    <div className="studio">{top}
+      <div className="easel"><BoardView board={b} selected={sel} onClick={(e) => setSel((e.target as HTMLElement).closest<HTMLElement>('[data-item]')?.dataset.item ?? null)} onKeyDown={(e) => { const id = (e.target as HTMLElement).dataset.item; if (id && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSel(id); } }} /></div>
+      <p className="caption" aria-live="polite">{item?.doneOn ? `Se cumplió el ${formatDay(item.doneOn, { day: 'numeric', month: 'long', year: 'numeric' })}` : linked ? <Link tab="metas" sub="objetivos">{linked.name}<span>{goalProgress(linked, state.habits, idx, today).pct}%</span></Link> : !item && b.items.some((i) => i.goalId) ? 'Toca una foto para ver su meta' : ''}</p>
+    </div>
+  );
   return (
-    <div className="studio">
-      <div className="studio-top"><button className="btn" onClick={onBack}><ArrowLeft size={17} />Tableros</button><b>{b.name}</b>
-        <button className="icon-btn" aria-label="Deshacer" disabled={!past.length} onClick={() => step(past, setPast, setNext)}><Undo2 size={19} /></button><button className="icon-btn" aria-label="Rehacer" disabled={!next.length} onClick={() => step(next, setNext, setPast)}><Redo2 size={19} /></button>
-        <button className="icon-btn" aria-label="Opciones del tablero" onClick={() => setMore(true)}><MoreHorizontal size={20} /></button></div>
+    <div className="studio" data-edit>{top}
       <div ref={box} className="easel" data-tool={tool} onKeyDown={key}>
-        <BoardView board={hidden.size ? { ...b, strokes: b.strokes.filter((s) => !hidden.has(s.id)) } : b} live={live} selected={sel} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <BoardView board={view} live={live} selected={sel} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           {stroke && <svg className="ink" viewBox={`0 0 ${BOARD.w} ${BOARD.h}`} aria-hidden><path d={inkPath(stroke)} stroke={stroke.color} strokeWidth={inkWidth(stroke)} /></svg>}
           {shown && tool === 'move' && <Knob i={shown} box={box} />}
           {!b.items.length && !b.strokes.length && !stroke && <p className="blank">Agrega una foto o escribe una frase para empezar.</p>}
@@ -135,10 +145,11 @@ function Editor({ board: b, onBack }: { board: Board; onBack: () => void }) {
       </div>
       <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => { void add(e.target.files).finally(() => { if (file.current) file.current.value = ''; }); }} />
       {tool !== 'move' ? <div className="studio-bar"><div className="swatches" role="group" aria-label="Color">{INKS.map((c, n) => <button key={c} aria-label={inkNames[n]} aria-pressed={tool === 'pen' && ink.color === c} style={{ background: c }} onClick={() => { setInk({ ...ink, color: c }); setTool('pen'); }} />)}</div>
-        <div className="row">{([[4, 'Fino'], [8, 'Medio'], [18, 'Grueso']] as const).map(([w, l]) => <button key={w} className="chip" aria-pressed={tool === 'pen' && ink.width === w} onClick={() => { setInk({ ...ink, width: w }); setTool('pen'); }}>{l}</button>)}<button className="chip" aria-pressed={tool === 'erase'} onClick={() => setTool('erase')}><Eraser size={16} />Borrador</button><button className="btn accent" onClick={() => setTool('move')}>Listo</button></div></div>
-        : item ? <div className="studio-bar"><div className="row"><button className="btn" onClick={() => setEdit(item)}><PencilLine size={16} />Editar</button><button className="btn" onClick={() => save({ ...b, items: toFront(b.items, item.id) })}><BringToFront size={16} />Al frente</button><button className="btn" onClick={() => save({ ...b, items: toFront(b.items, item.id, false) })}><SendToBack size={16} />Atrás</button><button className="btn danger" onClick={() => drop(item)}><Trash2 size={16} />Quitar</button><button className="btn accent" onClick={() => setSel(null)}><Check size={16} />Listo</button></div></div>
-          : <div className="studio-bar"><div className="row"><button className="btn accent" disabled={busy} onClick={() => file.current?.click()}><ImagePlus size={17} />{busy ? 'Agregando…' : 'Fotos'}</button><button className="btn" onClick={() => text('quote')}><Quote size={16} />Frase</button><button className="btn" onClick={() => text('note')}><NotebookPen size={16} />Nota</button><button className="btn" onClick={() => { setSel(null); setTool('pen'); }}><Pencil size={16} />Dibujar</button></div></div>}
-      {edit && <ItemSheet item={edit} isNew={!b.items.some((i) => i.id === edit.id)} onClose={() => setEdit(null)} onSave={(i) => { if (put(i)) { setSel(i.id); setEdit(null); } }} />}
+        <div className="tools-row">{([[4, 'Fino'], [8, 'Medio'], [18, 'Grueso']] as const).map(([w, l]) => <button key={w} aria-label={`Trazo ${l.toLowerCase()}`} aria-pressed={tool === 'pen' && ink.width === w} onClick={() => { setInk({ ...ink, width: w }); setTool('pen'); }}><i style={{ width: 4 + w, height: 4 + w }} /></button>)}<button aria-label="Borrador" aria-pressed={tool === 'erase'} onClick={() => setTool('erase')}><Eraser size={20} strokeWidth={1.6} /></button></div></div>
+        : item ? <div className="tools-row"><button onClick={() => setEdit(item)}><PencilLine size={21} strokeWidth={1.5} />Editar</button><button onClick={() => drop(item)}><Trash2 size={21} strokeWidth={1.5} />Quitar</button></div>
+          : <div className="tools-row"><button disabled={busy} onClick={() => file.current?.click()}><ImagePlus size={21} strokeWidth={1.5} />{busy ? 'Agregando…' : 'Fotos'}</button><button onClick={() => text('quote')}><Quote size={21} strokeWidth={1.5} />Frase</button><button onClick={() => text('note')}><NotebookPen size={21} strokeWidth={1.5} />Nota</button><button onClick={() => { setSel(null); setTool('pen'); }}><Pencil size={21} strokeWidth={1.5} />Dibujar</button></div>}
+      {edit && <ItemSheet item={edit} isNew={!b.items.some((i) => i.id === edit.id)} onClose={() => setEdit(null)} onSave={(i) => { if (put(i)) { setSel(i.id); setEdit(null); } }}
+        onOrder={(i, front) => { if (save({ ...b, items: toFront(b.items.map((x) => (x.id === i.id ? i : x)), i.id, front) })) setEdit(null); }} />}
       {more && <BoardSheet board={b} onClose={() => setMore(false)} onSave={(n) => { if (save(n)) setMore(false); }} onExport={() => { setMore(false); void boardImage(b).then(setImage).catch(() => toast('No se pudo crear la imagen')); }}
         onRemove={() => { const before = state; store.removeBoard(b.id); toast('Tablero eliminado', () => store.replace(before)); onBack(); }} />}
       {image && <ImageSheet url={image} name={b.name} onClose={() => setImage('')} />}
@@ -155,7 +166,7 @@ function Knob({ i, box }: { i: BoardItem; box: React.RefObject<HTMLDivElement | 
   return <span data-knob className="knob-turn" style={{ left: `${px / 10}%`, top: `${(py / BOARD.h) * 100}%` }} title="Arrastra para girar y cambiar el tamaño"><Rotate3d size={16} aria-hidden /></span>;
 }
 
-function ItemSheet({ item, isNew, onSave, onClose }: { item: BoardItem; isNew: boolean; onSave: (i: BoardItem) => void; onClose: () => void }) {
+function ItemSheet({ item, isNew, onSave, onOrder, onClose }: { item: BoardItem; isNew: boolean; onSave: (i: BoardItem) => void; /** Guarda y lo pone delante o detrás de los demás. */ onOrder: (i: BoardItem, front: boolean) => void; onClose: () => void }) {
   const { state, today, toast } = useUi();
   const [i, setI] = useState(item), [error, setError] = useState('');
   const file = useRef<HTMLInputElement>(null), real = usePhoto(i.real);
@@ -169,7 +180,8 @@ function ItemSheet({ item, isNew, onSave, onClose }: { item: BoardItem; isNew: b
       <button type="button" className="switch" role="switch" aria-checked={Boolean(i.doneOn)} onClick={() => set(i.doneOn ? { doneOn: undefined, real: undefined } : { doneOn: today })}><span>Ya se cumplió</span><i /></button>
       {i.doneOn && photo && <div className="row">{real && <span className="thumb" style={{ backgroundImage: `url(${real})` }} />}<button type="button" className="btn" onClick={() => file.current?.click()}><ImagePlus size={16} />{i.real ? 'Cambiar foto real' : 'Agregar foto de cómo ocurrió'}</button>{i.real && <button type="button" className="btn" onClick={() => set({ real: undefined })}>Quitar foto real</button>}
         <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importPhoto(f).then((p) => set({ real: p.id })).catch((x: Error) => toast(x.message)); e.target.value = ''; }} /></div>}
-      {error && <p className="error" role="alert">{error}</p>}<button className="btn accent wide">{isNew ? 'Agregar al tablero' : 'Guardar'}</button></form></Sheet>
+      {error && <p className="error" role="alert">{error}</p>}<button className="btn accent wide">{isNew ? 'Agregar al tablero' : 'Guardar'}</button>
+      {!isNew && <div className="row"><button type="button" className="btn" onClick={() => onOrder(i, true)}><BringToFront size={16} />Traer al frente</button><button type="button" className="btn" onClick={() => onOrder(i, false)}><SendToBack size={16} />Enviar atrás</button></div>}</form></Sheet>
   );
 }
 

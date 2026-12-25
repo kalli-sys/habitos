@@ -17,7 +17,6 @@ import { Emotions, Health } from './Wellness';
 import { cleanPhotos } from './photos';
 import { Vision } from './Vision';
 import { Wheel } from './Wheel';
-import { Widgets } from './Widgets';
 
 const noop = () => () => {};
 
@@ -66,7 +65,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
 
   const key = `${tab.id}/${sub.id}`;
   const screens: Record<string, React.ReactNode> = {
-    'inicio/resumen': <Home />, 'inicio/actividad': <Activity />, 'inicio/widgets': <Widgets />,
+    'inicio/resumen': <Home />, 'inicio/actividad': <Activity />,
     'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />,
     'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,

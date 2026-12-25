@@ -1,5 +1,4 @@
 import { Stack } from 'expo-router';
-import { BigShoulders_800ExtraBold } from '@expo-google-fonts/big-shoulders/800ExtraBold';
 import { HankenGrotesk_300Light } from '@expo-google-fonts/hanken-grotesk/300Light';
 import { HankenGrotesk_400Regular } from '@expo-google-fonts/hanken-grotesk/400Regular';
 import { HankenGrotesk_500Medium } from '@expo-google-fonts/hanken-grotesk/500Medium';
@@ -16,7 +15,7 @@ import { TimerBar } from '../src/Routines';
 import { Text, UiProvider, useUi } from '../src/ui';
 
 export default function Layout() {
-  const [ready, failed] = useFonts({ BigShoulders_800ExtraBold, HankenGrotesk_300Light, HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold });
+  const [ready, failed] = useFonts({ HankenGrotesk_300Light, HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold });
   // Si algo no se pudo leer, no se borra ningún archivo: podría pertenecer a lo que falta.
   useEffect(() => { try { if (!store.saveError()) cleanPhotos(usedFiles(store.getState())); } catch { /* se intenta de nuevo en el próximo inicio */ } }, []);
   // Si una fuente no carga, la app abre igual con la del sistema.
@@ -34,6 +33,7 @@ function Screens() {
       <Stack screenOptions={{ headerShown: false, animation: still ? 'none' : 'default', contentStyle: { backgroundColor: c.bg }, headerStyle: { backgroundColor: c.card }, headerTintColor: c.ink, headerShadowVisible: false, headerBackTitle: 'Volver', headerTitleStyle: { fontFamily: 'HankenGrotesk_500Medium' } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="registrar" options={{ ...modal, title: '¿Qué quieres registrar?' }} />
+        <Stack.Screen name="vista" options={{ ...modal, title: 'Editar vista' }} />
         <Stack.Screen name="nuevo" options={{ ...modal, title: 'Nuevo hábito' }} />
         <Stack.Screen name="habito/[id]" options={{ ...modal, title: '' }} />
         <Stack.Screen name="habito/editar" options={{ ...modal, title: 'Editar hábito' }} />

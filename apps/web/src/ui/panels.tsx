@@ -1,6 +1,6 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Activity, Angry, BookOpen, Check, ChevronDown, Droplet, Flame, Frown, Hourglass, Laugh, Meh, Minus, Moon, PenLine, Plus, Repeat2, Smile, Sparkles, Target, Footprints, type LucideIcon } from 'lucide-react';
+import { Activity, Angry, BookOpen, Check, ChevronDown, Droplet, Flame, Frown, Hourglass, Laugh, Meh, Minus, Moon, PenLine, Plus, Repeat2, Smile, SlidersHorizontal, Sparkles, Target, Footprints, type LucideIcon } from 'lucide-react';
 import {
   activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, inGlasses, isBinary, isMet, logIndex, progressOn, ruleText, scheduleOn, stepText, streakOf,
   targetOn, valueOn, weekStart, widgetHabit, type Habit,
@@ -13,6 +13,7 @@ import { RoutinesCard } from './Routines';
 import { QuickForm } from './Quick';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
+import { EditView } from './Widgets';
 
 export function Panel({ title, icon: I, meta, className = '', children, style }: { title: ReactNode; icon?: LucideIcon; meta?: ReactNode; className?: string; children: ReactNode; style?: React.CSSProperties }) {
   return (
@@ -249,7 +250,7 @@ function Countdown() {
 export function Home() {
   const { state, idx, today } = useUi();
   const active = state.habits.filter((h) => !h.archived);
-  const [day, setDay] = useState(today), { due, done } = dayProgress(active, idx, day, today);
+  const [day, setDay] = useState(today), { due, done } = dayProgress(active, idx, day, today), [editing, setEditing] = useState(false);
   const fed = (id: string, W: (p: { h: Habit }) => ReactNode) => { const h = widgetHabit(id, state.habits); return h && <W h={h} />; };
   const part = (id: string): ReactNode => {
     switch (id) {
@@ -273,12 +274,13 @@ export function Home() {
     }
   };
   const strip = active.length > 0 && <DayStrip day={day} onPick={setDay} />;
-  if (state.widgets) return <div className="free">{strip}{state.widgets.map((w) => { const x = part(w.id); return x && <div key={w.id} data-size={w.size}>{x}</div>; })}{!state.widgets.length && <Panel title="Tu inicio está vacío"><Link tab="inicio" sub="widgets" className="btn accent">Elegir widgets</Link></Panel>}</div>;
+  const editor = <><button className="btn edit-view" onClick={() => setEditing(true)}><SlidersHorizontal size={16} strokeWidth={1.7} />Editar vista</button>{editing && <EditView onClose={() => setEditing(false)} />}</>;
+  if (state.widgets) return <div className="free">{strip}{state.widgets.map((w) => { const x = part(w.id); return x && <div key={w.id} data-size={w.size}>{x}</div>; })}{!state.widgets.length && <p className="muted">Tu inicio está vacío. Agrega lo que quieras ver.</p>}{editor}</div>;
   return (
     <div className="home">{strip}
       <div className="col">{part('hero')}{part('habits')}</div>
       <div className="col">{part('water')}<CheckIn energy={false} />{part('goals')}</div>
-      <Link tab="inicio" sub="widgets" className="linkish">Cambiar lo que veo aquí</Link>
+      {editor}
     </div>
   );
 }

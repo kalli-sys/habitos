@@ -27,6 +27,11 @@ if (raw && raw.includes('"00000000-0000-4000-8000-000000000001"') && !raw.includ
   const s = store.getState();
   store.replace({ ...s, entries: [...s.entries, sampleEntry(dayOf(new Date()))] });
 }
+// El tablero de ejemplo cambió de diseño: se renueva solo si la persona no lo ha tocado.
+if (raw) {
+  const s = store.getState();
+  if (s.boards.some((b) => b.id === sampleBoard.id && b.updatedAt === sampleBoard.updatedAt && b.strokes.length)) store.replace({ ...s, boards: s.boards.map((b) => (b.id === sampleBoard.id ? sampleBoard : b)) });
+}
 for (const [id, svg] of Object.entries(scenes)) void putPhoto(`data:image/svg+xml,${encodeURIComponent(svg)}`, id).catch(() => {});
 const isSample = () => store.getState().habits.some((h) => h.id.startsWith('00000000-0000-4000'));
 const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;

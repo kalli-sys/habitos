@@ -247,6 +247,7 @@ function Countdown() {
 }
 
 export function Home() {
+  const router = useRouter();
   const { state, idx, today } = useUi();
   const wide = useWindowDimensions().width >= WIDE + 180;
   const active = state.habits.filter((h) => !h.archived), [day, setDay] = useState(today), { due, done } = dayProgress(active, idx, day, today);
@@ -275,10 +276,11 @@ export function Home() {
   };
   const col = (ids: string[]) => ids.map((id) => { const x = part(id); return x && <View key={id}>{x}</View>; });
   const strip = active.length > 0 && <DayStrip day={day} onPick={setDay} />;
+  const editor = <Pad label="Editar vista" onPress={() => router.push('/vista')} style={{ alignSelf: 'center', paddingHorizontal: 22 }} />;
   if (state.widgets) {
     const basis = { s: '30%', m: '48%', l: '100%' } as const;
-    return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{strip}{state.widgets.map((w) => { const x = part(w.id); return x && <View key={w.id} style={{ flexGrow: 1, flexShrink: 1, flexBasis: wide ? basis[w.size] : '100%' }}>{x}</View>; })}{!state.widgets.length && <Text dim>Tu inicio está vacío. Elige qué mostrar en Widgets.</Text>}</View>;
+    return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{strip}{state.widgets.map((w) => { const x = part(w.id); return x && <View key={w.id} style={{ flexGrow: 1, flexShrink: 1, flexBasis: wide ? basis[w.size] : '100%' }}>{x}</View>; })}{!state.widgets.length && <Text dim>Tu inicio está vacío. Agrega lo que quieras ver.</Text>}<View style={{ width: '100%' }}>{editor}</View></View>;
   }
   const left = ['hero', 'habits'], right = ['water', 'mood', 'goals'];
-  return <>{strip}{wide ? <View style={{ flexDirection: 'row', gap: 16 }}><View style={{ flex: 1.15, gap: 16 }}>{col(left)}</View><View style={{ flex: 1, gap: 16 }}>{col(right)}</View></View> : <View style={{ gap: 16 }}>{col([...left, ...right])}</View>}</>;
+  return <>{strip}{wide ? <View style={{ flexDirection: 'row', gap: 16 }}><View style={{ flex: 1.15, gap: 16 }}>{col(left)}</View><View style={{ flex: 1, gap: 16 }}>{col(right)}</View></View> : <View style={{ gap: 16 }}>{col([...left, ...right])}</View>}{editor}</>;
 }

@@ -26,7 +26,7 @@ export const WIDGETS: WidgetInfo[] = [
   { id: 'journal', name: 'Diario', about: 'Tu entrada más reciente', size: 's' },
   { id: 'map', name: 'Mapa de constancia', about: 'Actividad de los últimos doce meses', size: 'l' },
 ];
-// Pocos al empezar: el resto se agrega desde Widgets.
+// Pocos al empezar: el resto se agrega desde «Editar vista».
 const starting = ['hero', 'habits', 'water', 'checkin', 'goals'];
 export const DEFAULT_WIDGETS: WidgetPlace[] = starting.map((id) => ({ id, size: WIDGETS.find((w) => w.id === id)!.size }));
 export const sizeNames: Record<WidgetSize, string> = { s: 'Chico', m: 'Mediano', l: 'Grande' };

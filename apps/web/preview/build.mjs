@@ -16,7 +16,7 @@ const html = `<!DOCTYPE html>
 <html lang="es-MX" data-mode="dark"><head><meta charset="utf-8"><title>Habitos</title>
 <meta name="claude:search" content="Vista previa interactiva de Habitos, una app de hábitos y crecimiento personal. Se registran hábitos, agua, sueño, ánimo y una línea al día; hay metas, un mapa de objetivos con burbujas, un vision board para armar collages con fotos, frases y dibujos y una rueda de la vida. Diseño sobrio en verde casi negro, marfil y jade, cinco pestañas y datos ficticios. También: habit tracker, seguimiento de hábitos.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:wght@800&family=Hanken+Grotesk:wght@300..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..700&display=swap">
 <style>:root{${cssVars('dark')}}:root[data-mode=light]{${cssVars('light')}}
 ${css}</style></head><body><div id="root"><div class="boot">Cargando…</div></div>
 <script>${js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;

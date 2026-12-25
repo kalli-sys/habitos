@@ -3,17 +3,17 @@ import type { Board, BoardItem, InkStroke } from './schema';
 /** Tamaño del tablero en unidades propias; cada pantalla lo escala. x, y son el centro del elemento. */
 export const BOARD = { w: 1000, h: 1250 };
 export const BACKGROUNDS = [
-  { id: 'noche', name: 'Noche', from: '#1B2038', to: '#0C0F1C' },
-  { id: 'lavanda', name: 'Lavanda', from: '#A9B4FF', to: '#6F7EDB' },
+  { id: 'noche', name: 'Noche', from: '#1E2622', to: '#121715' },
+  { id: 'lavanda', name: 'Lavanda', from: '#A9AECB', to: '#7E84A8' },
   { id: 'crema', name: 'Crema', from: '#FBF4DF', to: '#EFE3C0' },
   { id: 'arena', name: 'Arena', from: '#D9C3A5', to: '#B99872' },
   { id: 'bosque', name: 'Bosque', from: '#2F5A4C', to: '#17332B' },
   { id: 'vino', name: 'Vino', from: '#7A3550', to: '#3E1828' },
 ];
 export const background = (id: string) => BACKGROUNDS.find((b) => b.id === id) ?? BACKGROUNDS[0]!;
-export const INKS = ['#FBF7E8', '#FFE86B', '#93A1FF', '#FF8FA8', '#7FD8B0', '#14182A'];
-export const inkNames = ['Crema', 'Amarillo', 'Lavanda', 'Rosa', 'Verde', 'Tinta oscura'];
-export const NOTE = { paper: '#FFF2A1', ink: '#1A1C2C', pad: 0.45 };
+export const INKS = ['#F3F1EA', '#D9C08C', '#A3AEDD', '#DDA0B0', '#8CCBAA', '#151A17'];
+export const inkNames = ['Marfil', 'Dorado', 'Lavanda', 'Rosa', 'Verde', 'Tinta oscura'];
+export const NOTE = { paper: '#EFEBDD', ink: '#1B201D', pad: 0.45 };
 
 /** Trazo suavizado con curvas entre los puntos medios. Los puntos originales no se tocan, así que sigue siendo editable. */
 export function inkPath(s: Pick<InkStroke, 'points'>): string {

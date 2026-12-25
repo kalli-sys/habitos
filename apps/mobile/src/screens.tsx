@@ -6,7 +6,7 @@ import { Settings } from 'lucide-react-native';
 import { dayProgress, formatDay, greeting, openSubs, ruleText, scheduleOn, statusOn, TABS, targetText, type Habit, type TabId } from '@habitos/core';
 import { store } from './storage';
 import { capital, DayList, DayStrip, Fold, HabitRow, Home } from './panels';
-import { Routines, Widgets } from './Routines';
+import { Routines } from './Routines';
 import { Activity, Emotions, GoalMap, Goals, Health, Stats, Wheel } from './sections';
 import { Entries, Favorites, Photos } from './Journal';
 import { Vision } from './Vision';
@@ -25,7 +25,7 @@ export function TabScreen({ id }: { id: TabId }) {
   const home = id === 'inicio' && sub === 'resumen';
   const cur = subs.find((x) => x.id === sub)!;
   const views: Record<string, ReactNode> = {
-    'inicio/resumen': <Home />, 'habitos/hoy': <Today />, 'habitos/todos': <All />, 'inicio/actividad': <Activity />, 'inicio/widgets': <Widgets />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
+    'inicio/resumen': <Home />, 'habitos/hoy': <Today />, 'habitos/todos': <All />, 'inicio/actividad': <Activity />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/favoritos': <Favorites />,
   };
   const error = store.saveError();

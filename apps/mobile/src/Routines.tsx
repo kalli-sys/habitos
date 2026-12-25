@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowDown, ArrowUp, Pencil, Plus, Timer as TimerIcon, X, type LucideIcon } from 'lucide-react-native';
 import { areaNames, canTime, clockText, DEFAULT_WIDGETS, logTimer, moveItem, routineToday, sizeNames, timeText, undoDay, widgetHabit, WIDGETS, type Routine, type WidgetSize } from '@habitos/core';
@@ -57,25 +57,25 @@ export function TimerBar() {
   return <View accessibilityRole="timer" accessibilityLabel={`Temporizador de ${h.name}`} style={[s.row, { width: '100%', maxWidth: 420, padding: 8, paddingLeft: 12, borderRadius: 34, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised }]}><PctRing size={44} value={Math.max(0, left) / (timer.minutes * 60_000)}><TimerIcon size={16} color={c.glow} /></PctRing><View style={{ flex: 1 }}><Text bold size={15}>{h.name}</Text><Small size={11}>se registra al terminar</Small></View><Big size={28}>{clockText(left)}</Big><IconButton icon={X} label="Cancelar temporizador" onPress={stopTimer} /></View>;
 }
 
-export function Widgets() {
-  const { state, c, toast } = useUi();
+/** Qué se ve en el inicio y en qué orden. Cada cambio se guarda al momento. */
+export function EditView() {
+  const { state, c } = useUi();
+  const wide = useWindowDimensions().width >= 720;
   const list = (state.widgets ?? DEFAULT_WIDGETS).filter((w) => WIDGETS.some((x) => x.id === w.id)), set = store.setWidgets;
   const free = WIDGETS.filter((w) => !list.some((x) => x.id === w.id));
-  const note = (id: string) => { const w = WIDGETS.find((x) => x.id === id)!; return w.needs && !widgetHabit(id, state.habits) ? `Aparecerá cuando tengas un hábito con cantidad en ${areaNames[w.needs]}` : w.about; };
-  const line = { borderBottomWidth: 1, borderBottomColor: c.line, paddingBottom: 8 };
+  const lacks = (id: string) => { const n = WIDGETS.find((x) => x.id === id)!.needs; return n && !widgetHabit(id, state.habits) ? `Aparecerá cuando tengas un hábito con cantidad en ${areaNames[n]}` : null; };
+  const line = { minHeight: 60, borderBottomWidth: 1, borderBottomColor: `${c.ink}12`, gap: 0 };
   return (
-    <>
-      <Panel title="En tu inicio" meta={`${list.length} widgets`}>
-        {list.map((w, i) => { const name = WIDGETS.find((x) => x.id === w.id)!.name; return (
-          <View key={w.id} style={line}><Text bold>{name}</Text><Text dim size={13.5}>{note(w.id)}</Text>
-            <View style={[s.row, { gap: 0 }]}><View style={{ flex: 1, flexDirection: 'row' }}>{(['s', 'm', 'l'] as WidgetSize[]).map((z, k) => <Pressable key={z} accessibilityRole="button" accessibilityLabel={`${name}: ${sizeNames[z]}`} accessibilityState={{ selected: w.size === z }} onPress={() => { tap(); set(list.map((y) => (y === w ? { ...y, size: z } : y))); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: [12, 20, 30][k], height: 16, borderRadius: 4, borderWidth: 1.8, borderColor: w.size === z ? c.glow : c.ink3, backgroundColor: w.size === z ? c.glow : 'transparent' }} /></Pressable>)}</View>
-              <IconButton icon={ArrowUp} label={`Subir ${name}`} disabled={!i} onPress={() => set(moveItem(list, i, i - 1))} /><IconButton icon={ArrowDown} label={`Bajar ${name}`} disabled={i === list.length - 1} onPress={() => set(moveItem(list, i, i + 1))} />
-              <IconButton icon={X} label={`Quitar ${name}`} onPress={() => { const before = state.widgets; set(list.filter((y) => y !== w)); toast(`${name} quitado del inicio`, () => set(before)); }} /></View></View>); })}
-        {!list.length && <Text dim>Tu inicio está vacío. Agrega un widget de la lista.</Text>}
-      </Panel>
-      {free.length > 0 && <Panel title="Disponibles">{free.map((w) => <View key={w.id} style={[s.row, line]}><View style={{ flex: 1 }}><Text bold>{w.name}</Text><Text dim size={13.5}>{note(w.id)}</Text></View><IconButton icon={Plus} label={`Agregar ${w.name}`} onPress={() => { set([...list, { id: w.id, size: w.size }]); toast(`${w.name} agregado al inicio`); }} /></View>)}</Panel>}
-      <Text dim size={14}>El tamaño se nota en iPad y computadora. En el teléfono cada widget ocupa todo el ancho.</Text>
-      {state.widgets && <Pad label="Volver a la distribución inicial" onPress={() => { const before = state.widgets; set(undefined); toast('Inicio restablecido', () => set(before)); }} />}
-    </>
+    <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, paddingBottom: 60, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
+      {list.map((w, i) => { const name = WIDGETS.find((x) => x.id === w.id)!.name, need = lacks(w.id); return (
+        <View key={w.id} style={[s.row, line]}><View style={{ flex: 1 }}><Text bold>{name}</Text>{need && <Small>{need}</Small>}</View>
+          {wide && (['s', 'm', 'l'] as WidgetSize[]).map((z, k) => <Pressable key={z} accessibilityRole="button" accessibilityLabel={`${name}: ${sizeNames[z]}`} accessibilityState={{ selected: w.size === z }} onPress={() => { tap(); set(list.map((y) => (y === w ? { ...y, size: z } : y))); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: [12, 20, 30][k], height: 16, borderRadius: 4, borderWidth: 1.5, borderColor: w.size === z ? c.glow : c.ink3, backgroundColor: w.size === z ? c.glow : 'transparent' }} /></Pressable>)}
+          <IconButton icon={ArrowUp} label={`Subir ${name}`} disabled={!i} onPress={() => set(moveItem(list, i, i - 1))} /><IconButton icon={ArrowDown} label={`Bajar ${name}`} disabled={i === list.length - 1} onPress={() => set(moveItem(list, i, i + 1))} />
+          <IconButton icon={X} label={`Quitar ${name}`} onPress={() => set(list.filter((y) => y !== w))} /></View>); })}
+      {!list.length && <Text dim>Tu inicio está vacío. Agrega algo de la lista.</Text>}
+      {free.length > 0 && <Title size={18} style={{ marginTop: 28, marginBottom: 4 }}>Agregar</Title>}
+      {free.map((w) => <View key={w.id} style={[s.row, line, { minHeight: 66 }]}><View style={{ flex: 1 }}><Text bold>{w.name}</Text><Small>{lacks(w.id) ?? w.about}</Small></View><IconButton icon={Plus} label={`Agregar ${w.name}`} onPress={() => { tap(); set([...list, { id: w.id, size: w.size }]); }} /></View>)}
+      {state.widgets && <Pad label="Volver a la vista inicial" onPress={() => set(undefined)} style={{ marginTop: 24, alignSelf: 'center', paddingHorizontal: 22 }} />}
+    </ScrollView>
   );
 }
