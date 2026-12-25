@@ -17,6 +17,8 @@ export interface Ui {
   openHabit: (id: string) => void; editHabit: (h: Habit | null) => void;
   /** Abre una meta, o el formulario de una nueva con un nombre sugerido. */
   editGoal: (g: Goal | null, seed?: string) => void;
+  /** Al terminar, los minutos se registran en el hábito. */
+  startTimer: (habitId: string, minutes: number) => void;
   toast: (text: string, undo?: () => void) => void;
 }
 export const UiContext = createContext<Ui | null>(null);

@@ -20,6 +20,17 @@ npm run typecheck
 
 ## Estado
 
-- Funciona: navegación, Inicio, Hábitos (Hoy, Todos, Estadísticas), Actividad y Ajustes. Todo se guarda en el dispositivo.
-- Sin proyecto de Supabase elegido: el acceso con cuenta (correo, Apple, Google y verificación en dos pasos) está escrito en la web, pero no se ha probado contra un servidor real. Se activa con las variables de `apps/web/.env.example`.
-- Pendiente: sincronización entre dispositivos y las secciones marcadas con `phase` en `packages/core/src/nav.ts`.
+Web y móvil comparten estas secciones, y todo se guarda en el dispositivo:
+
+- Inicio: resumen, widgets que se agregan, quitan, mueven y cambian de tamaño, y actividad.
+- Hábitos: Hoy, Todos, Rutinas (orden, horario y temporizador) y Estadísticas.
+- Metas: objetivos vinculados con hábitos y mapa de objetivos. En la web las burbujas se mueven libremente; en el móvil las ramas se ven como lista.
+- Bienestar: agua, sueño, ejercicio, ánimo, energía y rueda de la vida.
+- Diario: una nota de texto por día.
+
+Sin probar o pendiente:
+
+- La app móvil se comprobó con `tsc`, su compilación y su versión de navegador, no en un iPhone o Android.
+- El horario de una rutina ordena la lista; todavía no envía recordatorios.
+- Sin proyecto de Supabase elegido, el acceso con cuenta (correo, Apple, Google y dos pasos) está escrito en la web, pero no se ha probado contra un servidor real. Se activa con las variables de `apps/web/.env.example`.
+- Falta la sincronización entre dispositivos y las secciones marcadas con `phase` en `packages/core/src/nav.ts`.

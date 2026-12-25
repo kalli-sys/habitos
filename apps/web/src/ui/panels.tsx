@@ -1,13 +1,14 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Activity, ArrowRight, BookOpen, Check, Droplet, Flame, Minus, Moon, PenLine, Plus, Repeat2, Sparkles, Target, Footprints, X, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowRight, BookOpen, Check, Droplet, Flame, Hourglass, Minus, Moon, PenLine, Plus, Repeat2, Sparkles, Target, Footprints, X, type LucideIcon } from 'lucide-react';
 import {
   addDays, diffDays, formatDay, formatNumber, goalProgress, habitsFor, isBinary, isMet, logIndex, parseQuick, progressOn, ruleText, scheduleOn, streakOf,
-  targetOn, valueOn, weekStart, type Habit, type QuickItem,
+  targetOn, valueOn, weekStart, widgetHabit, type Habit, type QuickItem,
 } from '@habitos/core';
 import { PctRing, WeekDots, YearMap } from './charts';
 import { Link, useUi } from './context';
 import { streakText } from './HabitDialogs';
+import { RoutinesCard } from './Routines';
 
 export function Panel({ title, icon: I, meta, className = '', children, style }: { title: string; icon?: LucideIcon; meta?: ReactNode; className?: string; children: ReactNode; style?: React.CSSProperties }) {
   return (
@@ -40,7 +41,7 @@ export function useLogging() {
 }
 
 /** Fila de hábito: el círculo registra y el nombre abre el detalle. */
-export function HabitRow({ h }: { h: Habit }) {
+export function HabitRow({ h, side }: { h: Habit; /** Sustituye la semana y la racha. */ side?: ReactNode }) {
   const { idx, today, openHabit } = useUi();
   const log = useLogging();
   const met = isMet(h, idx, today), binary = isBinary(h.kind), ceiling = h.kind === 'limit' || h.kind === 'reduction';
@@ -54,8 +55,8 @@ export function HabitRow({ h }: { h: Habit }) {
         {met ? <Check size={17} strokeWidth={3} /> : !binary && <Plus size={15} strokeWidth={2.6} />}
       </button>
       <button className="name" onClick={() => openHabit(h.id)} aria-label={`${h.name}, ${detail}. Ver detalle`}><b>{h.name}</b><small>{detail}</small></button>
-      <WeekDots h={h} idx={idx} today={today} />
-      <span className="streak" title="Racha">{s.current > 0 ? `${s.current}${{ días: 'd', semanas: 's', meses: 'm' }[s.unit]}` : ''}</span>
+      {side ?? <><WeekDots h={h} idx={idx} today={today} />
+      <span className="streak" title="Racha">{s.current > 0 ? `${s.current}${{ días: 'd', semanas: 's', meses: 'm' }[s.unit]}` : ''}</span></>}
     </li>
   );
 }
@@ -264,25 +265,48 @@ function GoalsCard() {
   );
 }
 
+function Countdown() {
+  const { state, idx, today } = useUi();
+  const next = state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) })).filter((x) => !x.p.done && x.p.daysLeft !== null && x.p.daysLeft >= 0).sort((a, b) => a.p.daysLeft! - b.p.daysLeft!)[0];
+  return (
+    <Panel title="Cuenta regresiva" icon={Hourglass}>{next ? <><p className="num">{next.p.daysLeft}<span>{next.p.daysLeft === 1 ? 'día' : 'días'}</span></p><p className="count-goal"><b>{next.g.name}</b><span className="mono">{next.p.pct}% · {formatDay(next.g.due!, { day: 'numeric', month: 'long', year: 'numeric' })}</span></p></>
+      : <><p className="muted">Aquí verás los días que faltan para tu próxima meta con fecha.</p><Link tab="metas" sub="objetivos" className="btn">Ver mis metas</Link></>}</Panel>
+  );
+}
+
 export function Home() {
   const { state, idx, today } = useUi();
   const active = state.habits.filter((h) => !h.archived);
   const due = habitsFor(active, idx, today, today), done = due.filter((h) => isMet(h, idx, today)).length;
-  const countable = active.filter((h) => !isBinary(h.kind) && h.kind !== 'limit' && h.kind !== 'reduction');
-  const water = countable.find((h) => h.area === 'water'), move = countable.find((h) => h.area === 'health'), read = countable.find((h) => h.area === 'learning');
+  const fed = (id: string, W: (p: { h: Habit }) => ReactNode) => { const h = widgetHabit(id, state.habits); return h && <W h={h} />; };
+  const part = (id: string): ReactNode => {
+    switch (id) {
+      case 'hero': return <Hero />;
+      case 'quick': return <QuickLog />;
+      case 'goals': return <GoalsCard />;
+      case 'routines': return <RoutinesCard />;
+      case 'countdown': return <Countdown />;
+      case 'habits': return active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${done}/${due.length} hoy`} className="grow">{due.length ? <ul className="rows">{due.map((h) => <HabitRow key={h.id} h={h} />)}</ul> : <p className="muted">Hoy es día de descanso.</p>}</Panel> : <Starter />;
+      case 'streaks': return <Streaks habits={active} />;
+      case 'water': return fed(id, Water);
+      case 'move': case 'calm': return fed(id, Move);
+      case 'reading': return fed(id, Reading);
+      case 'sleep': return <Sleep />;
+      case 'checkin': return <CheckIn />;
+      case 'line': return <OneLine />;
+      case 'map': return active.length > 0 && <Panel title="Mapa de constancia" className="map-panel" icon={Activity} meta="últimos 12 meses"><YearMap habits={active} idx={idx} today={today} /></Panel>;
+      default: return null;
+    }
+  };
+  if (state.widgets) return <div className="free">{state.widgets.map((w) => { const x = part(w.id); return x && <div key={w.id} data-size={w.size}>{x}</div>; })}{!state.widgets.length && <Panel title="Tu inicio está vacío"><Link tab="inicio" sub="widgets" className="btn accent">Elegir widgets</Link></Panel>}</div>;
   return (
     <div className="home">
-      <div className="lead"><Hero /><QuickLog /><GoalsCard /></div>
+      <div className="lead">{part('hero')}{part('quick')}{part('goals')}</div>
       <div className="board">
-        <div className="col">
-          {active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${done}/${due.length} hoy`} className="grow">{due.length ? <ul className="rows">{due.map((h) => <HabitRow key={h.id} h={h} />)}</ul> : <p className="muted">Hoy es día de descanso.</p>}</Panel> : <Starter />}
-          <Streaks habits={active} />
-        </div>
-        <div className="mosaic">
-          {water && <Water h={water} />}<Sleep />{move && <Move h={move} />}{read && <Reading h={read} />}<CheckIn /><OneLine />
-        </div>
+        <div className="col">{part('habits')}{part('streaks')}</div>
+        <div className="mosaic">{part('water')}{part('sleep')}{part('move')}{part('reading')}{part('checkin')}{part('line')}</div>
       </div>
-      {active.length > 0 && <Panel title="Mapa de constancia" className="map-panel" icon={Activity} meta="últimos 12 meses"><YearMap habits={active} idx={idx} today={today} /></Panel>}
+      {part('map')}
     </div>
   );
 }

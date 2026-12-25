@@ -1,7 +1,7 @@
 import type { DayKey } from './dates';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
 import { z } from 'zod';
-import { DEFAULT_AREAS, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, stateSchema, type Checkin, type Goal, type MapNode, type Settings } from './schema';
+import { DEFAULT_AREAS, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, stateSchema, type Checkin, type Goal, type MapNode, type Routine, type Settings, type WidgetPlace } from './schema';
 
 export type AppState = Omit<z.infer<typeof stateSchema>, 'habits' | 'logs'> & { habits: Habit[]; logs: Log[] };
 
@@ -10,7 +10,7 @@ export interface KeyValue { get(key: string): string | null; set(key: string, va
 
 export const emptyState = (): AppState => ({
   version: 1, settings: { name: '', theme: 'dark', motion: 'system' }, habits: [], logs: [],
-  sleep: [], checkins: [], lines: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [],
+  sleep: [], checkins: [], lines: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [],
 });
 
 const KEY = 'habitos.state';
@@ -37,6 +37,11 @@ export interface Store {
   saveNode(n: MapNode): void;
   /** Quita una burbuja y todas sus ramas. */
   removeNode(id: string): void;
+  saveRoutine(r: Routine): void;
+  /** Quita la rutina; sus hábitos y registros se conservan. */
+  removeRoutine(id: string): void;
+  /** Sin lista se vuelve a la distribución inicial. */
+  setWidgets(widgets: WidgetPlace[] | undefined): void;
   setSettings(patch: Partial<Settings>): void;
   replace(next: AppState): void;
   /** Vuelve a leer lo guardado, por ejemplo cuando otra ventana lo cambió. */
@@ -130,6 +135,13 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
       for (let size = 0; size !== gone.size;) { size = gone.size; for (const n of state.map) if (n.parent && gone.has(n.parent)) gone.add(n.id); }
       commit({ ...state, map: state.map.filter((n) => !gone.has(n.id)) });
     },
+    saveRoutine(r) {
+      const next = { ...r, name: r.name.trim(), updatedAt: stamp() };
+      check(routineSchema, next);
+      commit({ ...state, routines: put(state.routines, next, (x) => x.id === r.id) });
+    },
+    removeRoutine: (id) => commit({ ...state, routines: state.routines.filter((r) => r.id !== id) }),
+    setWidgets: (widgets) => commit({ ...state, widgets }),
     getState: () => state,
     subscribe(fn) { subs.add(fn); return () => { subs.delete(fn); }; },
     saveError: () => error,

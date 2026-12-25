@@ -67,6 +67,10 @@ export function sampleState(today: DayKey): AppState {
   ];
   return {
     ...emptyState(), habits, logs, sleep, checkins, lines, goals, map,
+    routines: [
+      { id: id(91), name: 'Rutina de mañana', at: '07:00', items: [{ habitId: id(2), minutes: 10 }, { habitId: id(5) }, { habitId: id(3) }], updatedAt: stamp },
+      { id: id(92), name: 'Rutina de noche', at: '21:30', items: [{ habitId: id(1) }, { habitId: id(4) }], updatedAt: stamp },
+    ],
     wheels: [wheel(addDays(today, -90), [6, 5, 8, 6, 7, 7, 4, 5]), wheel(addDays(today, -6), [8, 6, 9, 7, 8, 9, 5, 7])],
   };
 }

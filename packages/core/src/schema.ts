@@ -64,6 +64,15 @@ export const mapNodeSchema = z.object({
   x: z.number().optional(), y: z.number().optional(), closed: z.boolean().optional(), goalId: z.uuid().optional(), updatedAt: stamp,
 });
 
+export const routineSchema = z.object({
+  id: z.uuid(), name: z.string().trim().min(1, 'Escribe un nombre').max(60),
+  at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Escribe la hora como 07:30').optional(),
+  /** El orden de la lista es el orden de la rutina. */
+  items: z.array(z.object({ habitId: z.uuid(), minutes: z.number().int().min(1, 'El temporizador va de 1 a 240 minutos').max(240, 'El temporizador va de 1 a 240 minutos').optional() })).min(1, 'Agrega al menos un hábito').max(40),
+  updatedAt: stamp,
+});
+export const widgetSchema = z.object({ id: z.string().max(40), size: z.enum(['s', 'm', 'l']) });
+
 export const DEFAULT_AREAS = [
   ['salud', 'Salud'], ['crecimiento', 'Crecimiento'], ['carrera', 'Carrera'], ['familia', 'Familia'],
   ['relaciones', 'Relaciones'], ['aprendizaje', 'Aprendizaje'], ['ocio', 'Ocio'], ['bienestar', 'Bienestar'],
@@ -82,7 +91,12 @@ export const stateSchema = z.object({
   wheels: z.array(wheelSchema).default([]),
   goals: z.array(goalSchema).default([]),
   map: z.array(mapNodeSchema).default([]),
+  routines: z.array(routineSchema).default([]),
+  /** Distribución elegida del inicio. Sin ella se usa la inicial. */
+  widgets: z.array(widgetSchema).optional(),
 });
+export type Routine = z.infer<typeof routineSchema>;
+export type WidgetPlace = z.infer<typeof widgetSchema>;
 export type Goal = z.infer<typeof goalSchema>;
 export type MapNode = z.infer<typeof mapNodeSchema>;
 export type Wheel = z.infer<typeof wheelSchema>;

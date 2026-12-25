@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Trash2 } from 'lucide-react-native';
-import { addDays, AREA_IDS, areaNames, formatDay, goalUnitFor, isDayKey, type Goal, type MapNode } from '@habitos/core';
+import { ArrowDown, ArrowUp, Trash2, X } from 'lucide-react-native';
+import { addDays, AREA_IDS, areaNames, canTime, formatDay, goalUnitFor, isDayKey, moveItem, type Goal, type MapNode, type Routine } from '@habitos/core';
+import { IconButton } from './Routines';
 import { randomUUID, store } from './storage';
 import { Button, Chip, Field, Group, s, success, Text, useUi } from './ui';
 
@@ -75,6 +76,34 @@ export function AreasForm() {
       {list.map((a, i) => <View key={a.id} style={[s.row, { alignItems: 'flex-end' }]}><Field label={`Área ${i + 1}`} value={a.name} maxLength={24} onChangeText={(name) => setList(list.map((x) => (x.id === a.id ? { ...x, name } : x)))} /><Bin label={`Quitar ${a.name}`} disabled={list.length <= 3} onPress={() => setList(list.filter((x) => x.id !== a.id))} /></View>)}
       {list.length < 12 && <Button label="Agregar área" onPress={() => setList([...list, { id: randomUUID(), name: '' }])} />}
       <Problem text={error} /><Button label="Guardar áreas" color={c.glow} onPress={() => { try { store.setAreas(list); toast('Áreas guardadas'); router.back(); } catch (e) { setError((e as Error).message); } }} />
+    </Form>
+  );
+}
+
+export function RoutineForm({ routine }: { routine?: Routine }) {
+  const { state, c, toast } = useUi();
+  const router = useRouter();
+  const [name, setName] = useState(routine?.name ?? ''), [at, setAt] = useState(routine?.at ?? ''), [error, setError] = useState('');
+  const [items, setItems] = useState(() => (routine?.items ?? []).map((i) => ({ habitId: i.habitId, minutes: i.minutes ? String(i.minutes) : '' })));
+  const free = state.habits.filter((h) => !h.archived && !items.some((i) => i.habitId === h.id));
+  function save() {
+    // Acepta «7:30» además de «07:30».
+    const hour = at.trim() && at.trim().padStart(5, '0');
+    try {
+      store.saveRoutine({ id: routine?.id ?? randomUUID(), name, at: hour || undefined, items: items.map((i) => ({ habitId: i.habitId, ...(i.minutes && { minutes: Number(i.minutes) }) })), updatedAt: '' });
+      success(); toast(routine ? 'Rutina guardada' : 'Rutina creada'); router.back();
+    } catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <Form>
+      <Field label="Nombre" value={name} maxLength={60} placeholder="Rutina de mañana" onChangeText={setName} />
+      <Field label="Horario de 24 horas (opcional)" value={at} maxLength={5} placeholder="07:30" keyboardType="numbers-and-punctuation" onChangeText={setAt} />
+      {items.length > 0 && <Group label="Orden y temporizador en minutos"><View style={{ width: '100%', gap: 10 }}>{items.map((i, n) => { const h = state.habits.find((x) => x.id === i.habitId); return h && <View key={i.habitId} style={{ borderBottomWidth: 1, borderBottomColor: c.line, paddingBottom: 8 }}><Text bold>{n + 1}. {h.name}</Text>
+        <View style={[s.row, { gap: 2 }]}><View style={{ flex: 1 }}>{canTime(h) && <TextInput accessibilityLabel={`Minutos para ${h.name}`} placeholder="Sin tiempo" placeholderTextColor={c.ink3} keyboardType="number-pad" value={i.minutes} onChangeText={(t) => setItems(items.map((x) => (x === i ? { ...x, minutes: t.replace(/\D/g, '').slice(0, 3) } : x)))} style={{ maxWidth: 120, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, color: c.ink, paddingHorizontal: 12, fontSize: 16 }} />}</View>
+          <IconButton icon={ArrowUp} label={`Subir ${h.name}`} disabled={!n} onPress={() => setItems(moveItem(items, n, n - 1))} /><IconButton icon={ArrowDown} label={`Bajar ${h.name}`} disabled={n === items.length - 1} onPress={() => setItems(moveItem(items, n, n + 1))} /><IconButton icon={X} label={`Quitar ${h.name}`} onPress={() => setItems(items.filter((x) => x !== i))} /></View></View>; })}</View></Group>}
+      {free.length > 0 && <Group label="Agregar hábitos">{free.map((h) => <Chip key={h.id} label={h.name} on={false} onPress={() => setItems([...items, { habitId: h.id, minutes: '' }])} />)}</Group>}
+      <Problem text={error} /><Button label={routine ? 'Guardar cambios' : 'Crear rutina'} color={c.glow} onPress={save} />
+      {routine && <Remove label="Eliminar rutina" ask="¿Eliminar la rutina? Tus hábitos y registros se conservan." onRemove={() => { const before = store.getState(); store.removeRoutine(routine.id); toast('Rutina eliminada', () => store.replace(before)); router.back(); }} />}
     </Form>
   );
 }

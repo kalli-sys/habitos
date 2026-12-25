@@ -9,9 +9,11 @@ import { GoalMap } from './GoalMap';
 import { Goals, GoalSheet } from './Goals';
 import { Home } from './panels';
 import { Activity, All, Planned, Stats, Today } from './screens';
+import { Routines, TimerBar, type Timing } from './Routines';
 import { Settings } from './Settings';
 import { Emotions, Entries, Health } from './Wellness';
 import { Wheel } from './Wheel';
+import { Widgets } from './Widgets';
 
 const noop = () => () => {};
 
@@ -29,6 +31,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const [edit, setEdit] = useState<{ h: Habit | null } | null>(null);
   const [goal, setGoal] = useState<{ g: Goal | null; seed?: string } | null>(null);
   const [msg, setMsg] = useState<{ text: string; undo?: () => void; n: number } | null>(null);
+  const [timer, setTimer] = useState<Timing | null>(null);
   const settings = route[0] === 'ajustes';
   const { tab, sub } = resolveRoute(route[0], route[1]);
   const { theme, motion } = state.settings;
@@ -48,13 +51,14 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const ui = useMemo<Ui>(() => ({
     host, store, state, idx: logIndex(state), today,
     openHabit: setOpen, editHabit: (h) => setEdit({ h }), editGoal: (g, seed) => setGoal({ g, seed }),
+    startTimer: (habitId, minutes) => setTimer({ habitId, minutes, endsAt: Date.now() + minutes * 60_000 }),
     toast: (text, undo) => setMsg({ text, undo, n: Date.now() }),
   }), [host, store, state, today]);
 
   const key = `${tab.id}/${sub.id}`;
   const screens: Record<string, React.ReactNode> = {
-    'inicio/resumen': <Home />, 'inicio/actividad': <Activity />,
-    'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/estadisticas': <Stats />,
+    'inicio/resumen': <Home />, 'inicio/actividad': <Activity />, 'inicio/widgets': <Widgets />,
+    'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />,
     'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,
     'diario/entradas': <Entries />,
@@ -81,7 +85,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
         <nav className="dock" aria-label="Principal">
           {TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={22} strokeWidth={1.9} aria-hidden /><span>{t.label}</span></Link>; })}
         </nav>
-        <div className="toast-area" role="status">{msg && <div className="toast" key={msg.n}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Deshacer</button>}</div>}</div>
+        <div className="toast-area">{timer && <TimerBar key={timer.endsAt} timer={timer} onEnd={() => setTimer(null)} />}<div role="status">{msg && <div className="toast" key={msg.n}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Deshacer</button>}</div>}</div></div>
         {open && !edit && <HabitSheet key={open} id={open} onClose={() => setOpen(null)} />}
         {goal && <GoalSheet key={goal.g?.id ?? 'nueva'} goal={goal.g} seed={goal.seed} onClose={() => setGoal(null)} />}
         {edit && <HabitForm habit={edit.h} onClose={() => { setEdit(null); }} />}

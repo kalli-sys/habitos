@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Activity, BookOpen, Check, Droplet, Flame, Footprints, Moon, PenLine, Plus, Repeat2, Sparkles, X } from 'lucide-react-native';
+import { Activity, BookOpen, Check, Droplet, Flame, Footprints, Hourglass, Moon, PenLine, Plus, Repeat2, Sparkles, Target, X } from 'lucide-react-native';
 import {
-  addDays, diffDays, formatDay, formatNumber, habitsFor, isBinary, isMet, parseQuick, progressOn, ruleText, scheduleOn, streakOf, targetOn, valueOn, weekStart,
+  addDays, diffDays, formatDay, formatNumber, goalProgress, habitsFor, isBinary, isMet, parseQuick, progressOn, ruleText, scheduleOn, streakOf, targetOn, valueOn, weekStart, widgetHabit,
   type Habit, type QuickItem,
 } from '@habitos/core';
 import { Glass, PctRing, WeekDots, YearMap } from './marks';
+import { RoutinesCard } from './Routines';
 import { Empty, WIDE } from './screens';
 import { store } from './storage';
 import { Bar, Big, Card, Mono, Pad, Panel, s, success, tap, Text, useUi } from './ui';
@@ -37,7 +38,7 @@ function useLogging() {
 }
 
 /** Fila de hábito: el círculo registra y el nombre abre el detalle. */
-export function HabitRow({ h, note }: { h: Habit; note?: string }) {
+export function HabitRow({ h, note, side }: { h: Habit; note?: string; /** Sustituye la semana y la racha. */ side?: ReactNode }) {
   const { idx, today, c } = useUi();
   const router = useRouter();
   const log = useLogging();
@@ -52,8 +53,8 @@ export function HabitRow({ h, note }: { h: Habit; note?: string }) {
       </Pressable>}
       <Pressable accessibilityRole="button" accessibilityLabel={`${h.name}, ${detail}. Ver detalle`} onPress={() => router.push({ pathname: '/habito/[id]', params: { id: h.id } })} style={{ flex: 1, minHeight: 52, justifyContent: 'center' }}>
         <Text bold>{h.name}</Text><Mono>{detail}</Mono></Pressable>
-      {!note && <WeekDots h={h} />}
-      {!note && <Mono style={{ color: c.label, width: 30, textAlign: 'right' }}>{st.current > 0 ? `${st.current}${{ días: 'd', semanas: 's', meses: 'm' }[st.unit]}` : ''}</Mono>}
+      {side ?? (!note && <WeekDots h={h} />)}
+      {!note && !side && <Mono style={{ color: c.label, width: 30, textAlign: 'right' }}>{st.current > 0 ? `${st.current}${{ días: 'd', semanas: 's', meses: 'm' }[st.unit]}` : ''}</Mono>}
     </View>
   );
 }
@@ -204,19 +205,53 @@ export function OneLine({ past: shown = true }: { past?: boolean }) {
     {past.map((l) => <Text key={l.day} dim size={15}><Mono style={{ color: c.label }}>{formatDay(l.day, { weekday: 'short', day: 'numeric' })}</Mono> {l.text}</Text>)}</Panel>;
 }
 
+const ranked = ({ state, idx, today }: ReturnType<typeof useUi>) => state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) }));
+
+function GoalsCard() {
+  const list = ranked(useUi()).sort((a, b) => Number(a.p.done) - Number(b.p.done) || b.p.pct - a.p.pct).slice(0, 3);
+  return <Panel title="Metas" icon={Target}>{list.map(({ g, p }) => <View key={g.id} style={{ gap: 6 }}><View style={[s.row, { justifyContent: 'space-between' }]}><Text bold size={15} style={{ flex: 1 }}>{g.name}</Text><Mono>{p.pct}%</Mono></View><Bar value={p.pct / 100} /></View>)}{!list.length && <Text dim>Elige hacia dónde vas en la pestaña Metas. Tus hábitos harán avanzar la meta.</Text>}</Panel>;
+}
+function Countdown() {
+  const { c, ...ui } = useUi();
+  const next = ranked({ c, ...ui }).filter((x) => !x.p.done && (x.p.daysLeft ?? -1) >= 0).sort((a, b) => a.p.daysLeft! - b.p.daysLeft!)[0];
+  return <Panel title="Cuenta regresiva" icon={Hourglass}>{next ? <><Big>{next.p.daysLeft}<Big size={22} style={{ color: c.ink2 }}> {next.p.daysLeft === 1 ? 'día' : 'días'}</Big></Big><Text bold>{next.g.name}</Text><Mono>{next.p.pct}% · {formatDay(next.g.due!, { day: 'numeric', month: 'long', year: 'numeric' })}</Mono></> : <Text dim>Aquí verás los días que faltan para tu próxima meta con fecha.</Text>}</Panel>;
+}
+
 export function Home() {
   const { state, idx, today } = useUi();
   const wide = useWindowDimensions().width >= WIDE + 180;
   const active = state.habits.filter((h) => !h.archived), due = habitsFor(active, idx, today, today);
-  const count = active.filter((h) => !isBinary(h.kind) && h.kind !== 'limit' && h.kind !== 'reduction'), of = (a: Habit['area']) => count.find((h) => h.area === a);
-  const water = of('water'), move = of('health'), read = of('learning');
-  const left = <>{active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${due.filter((h) => isMet(h, idx, today)).length}/${due.length} hoy`}>{due.length ? due.map((h) => <HabitRow key={h.id} h={h} />) : <Text dim>Hoy es día de descanso.</Text>}</Panel> : <Empty />}<Streaks habits={active} /></>;
-  const right = <>{water && <Water h={water} />}<Sleep />{move && <Move h={move} />}{read && <Reading h={read} />}<CheckIn /><OneLine /></>;
+  const fed = (id: string, W: (p: { h: Habit }) => ReactNode) => { const h = widgetHabit(id, state.habits); return h ? <W h={h} /> : null; };
+  const part = (id: string): ReactNode => {
+    switch (id) {
+      case 'hero': return <Hero />;
+      case 'quick': return <QuickLog />;
+      case 'goals': return <GoalsCard />;
+      case 'routines': return <RoutinesCard />;
+      case 'countdown': return <Countdown />;
+      case 'habits': return active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${due.filter((h) => isMet(h, idx, today)).length}/${due.length} hoy`}>{due.length ? due.map((h) => <HabitRow key={h.id} h={h} />) : <Text dim>Hoy es día de descanso.</Text>}</Panel> : <Empty />;
+      case 'streaks': return <Streaks habits={active} />;
+      case 'water': return fed(id, Water);
+      case 'move': case 'calm': return fed(id, Move);
+      case 'reading': return fed(id, Reading);
+      case 'sleep': return <Sleep />;
+      case 'checkin': return <CheckIn />;
+      case 'line': return <OneLine />;
+      case 'map': return active.length ? <Panel title="Mapa de constancia" icon={Activity} meta="12 meses"><YearMap habits={active} /></Panel> : null;
+      default: return null;
+    }
+  };
+  const col = (ids: string[]) => ids.map((id) => { const x = part(id); return x && <View key={id}>{x}</View>; });
+  if (state.widgets) {
+    const basis = { s: '30%', m: '48%', l: '100%' } as const;
+    return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{state.widgets.map((w) => { const x = part(w.id); return x && <View key={w.id} style={{ flexGrow: 1, flexShrink: 1, flexBasis: wide ? basis[w.size] : '100%' }}>{x}</View>; })}{!state.widgets.length && <Text dim>Tu inicio está vacío. Elige qué mostrar en Widgets.</Text>}</View>;
+  }
+  const left = ['habits', 'streaks', 'goals'], right = ['water', 'sleep', 'move', 'reading', 'checkin', 'line'];
   return (
     <>
       <Hero /><QuickLog />
-      {wide ? <View style={{ flexDirection: 'row', gap: 14 }}><View style={{ flex: 1, gap: 14 }}>{left}</View><View style={{ flex: 1, gap: 14 }}>{right}</View></View> : <>{left}{right}</>}
-      {active.length > 0 && <Panel title="Mapa de constancia" icon={Activity} meta="12 meses"><YearMap habits={active} /></Panel>}
+      {wide ? <View style={{ flexDirection: 'row', gap: 14 }}><View style={{ flex: 1, gap: 14 }}>{col(left)}</View><View style={{ flex: 1, gap: 14 }}>{col(right)}</View></View> : col([...left, ...right])}
+      {part('map')}
     </>
   );
 }

@@ -14,13 +14,13 @@ export interface Tab { id: TabId; label: string; area: AreaId; subs: SubTab[] }
 export const TABS: Tab[] = [
   { id: 'inicio', label: 'Inicio', area: 'growth', subs: [
     { id: 'resumen', label: 'Resumen' },
-    { id: 'widgets', label: 'Widgets', phase: 2, about: 'Aquí podrás agregar, quitar, mover y cambiar el tamaño de los widgets de tu inicio.' },
+    { id: 'widgets', label: 'Widgets' },
     { id: 'actividad', label: 'Actividad' },
   ] },
   { id: 'habitos', label: 'Hábitos', area: 'habits', subs: [
     { id: 'hoy', label: 'Hoy' },
     { id: 'todos', label: 'Todos' },
-    { id: 'rutinas', label: 'Rutinas', phase: 3, about: 'Agruparás varios hábitos en una rutina, con su orden, horario y porcentaje propios.' },
+    { id: 'rutinas', label: 'Rutinas' },
     { id: 'estadisticas', label: 'Estadísticas' },
     { id: 'logros', label: 'Logros', phase: 16, about: 'Aquí se reunirán tus insignias y la fecha en que obtuviste cada una.' },
   ] },

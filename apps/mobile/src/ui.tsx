@@ -16,6 +16,7 @@ export const icons: Record<string, LucideIcon> = {
 interface Ui {
   state: AppState; idx: LogIndex; today: string; c: Surface; area: (a: AreaId) => string; still: boolean;
   toast: (text: string, undo?: () => void) => void; message: { text: string; undo?: () => void } | null; clear: () => void;
+  timer: { habitId: string; minutes: number; endsAt: number } | null; startTimer: (habitId: string, minutes: number) => void; stopTimer: () => void;
 }
 const Ctx = createContext<Ui | null>(null);
 export const useUi = () => useContext(Ctx)!;
@@ -24,6 +25,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const [today, setToday] = useState(() => dayOf(new Date()));
   const [message, setMessage] = useState<Ui['message']>(null);
+  const [timer, setTimer] = useState<Ui['timer']>(null);
   const [systemStill, setSystemStill] = useState(false);
   useEffect(() => {
     const check = () => setToday(dayOf(new Date()));
@@ -38,7 +40,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const ui = useMemo<Ui>(() => ({
     state, today, message, idx: logIndex(state), c: surfaces[theme], area: (a) => areaColors[theme][a], still: motion === 'reduced' || systemStill,
     toast: (text, undo) => setMessage({ text, undo }), clear: () => setMessage(null),
-  }), [state, today, message, theme, motion, systemStill]);
+    timer, startTimer: (habitId, minutes) => setTimer({ habitId, minutes, endsAt: Date.now() + minutes * 60_000 }), stopTimer: () => setTimer(null),
+  }), [state, today, message, timer, theme, motion, systemStill]);
   return <Ctx.Provider value={ui}>{children}</Ctx.Provider>;
 }
 

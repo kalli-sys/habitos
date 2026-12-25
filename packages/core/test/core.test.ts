@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
-  goalProgress, parseQuick, latestWheel, type Goal, type Habit, type KeyValue, type Log, type Rule,
+  goalProgress, parseQuick, latestWheel, routineToday, moveItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
 const today = '2026-12-24'; // jueves
@@ -181,5 +181,22 @@ describe('metas, rueda y mapa', () => {
   it('abre lo guardado por la versión anterior', () => {
     const { version, settings, habits, logs: l } = sampleState(today);
     const r = stateSchema.safeParse({ version, settings, habits, logs: l }); expect(r.success && r.data.areas).toHaveLength(8);
+  });
+  it('la rutina usa los registros de sus hábitos y no cuenta archivados', () => {
+    const a = habit(), b = habit(), c = { ...habit(), archived: true };
+    const r = { id: uuid(), name: 'Mañana', items: [a, b, c].map((h) => ({ habitId: h.id })), updatedAt: '' };
+    expect(routineToday(r, [a, b, c], logs(a, [today]), today)).toMatchObject({ done: 1, pct: 50 });
+    expect(routineToday({ ...r, items: [{ habitId: c.id }] }, [a, b, c], new Map(), today).pct).toBeNull();
+  });
+  it('valida rutinas y al quitarlas conserva los registros', () => {
+    const s = mem(), h = habit(); s.saveHabit(h); s.toggle(h, today, true);
+    expect(() => s.saveRoutine({ id: uuid(), name: 'x', items: [], updatedAt: '' })).toThrow('al menos un hábito');
+    expect(() => s.saveRoutine({ id: uuid(), name: 'x', at: '25:00', items: [{ habitId: h.id }], updatedAt: '' })).toThrow('hora');
+    const id = uuid(); s.saveRoutine({ id, name: 'x', items: [{ habitId: h.id }], updatedAt: '' }); s.removeRoutine(id);
+    expect(s.getState().routines).toHaveLength(0); expect(s.getState().logs).toHaveLength(1);
+  });
+  it('el inicio se reordena y se restablece', () => {
+    const s = mem(); s.setWidgets(moveItem(DEFAULT_WIDGETS, 0, 2)); expect(s.getState().widgets![2]!.id).toBe('hero');
+    s.setWidgets(undefined); expect(s.getState().widgets).toBeUndefined(); expect(moveItem([1, 2], 0, 5)).toEqual([1, 2]);
   });
 });
