@@ -2,15 +2,15 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Plus, Settings } from 'lucide-react-native';
-import { habitsFor, isMet, ruleText, scheduleOn, statusOn, TABS, targetText, type Habit, type TabId } from '@habitos/core';
+import { Settings } from 'lucide-react-native';
+import { dayProgress, formatDay, greeting, openSubs, ruleText, scheduleOn, statusOn, TABS, targetText, type Habit, type TabId } from '@habitos/core';
 import { store } from './storage';
-import { DayList, Fold, HabitRow, Home } from './panels';
+import { capital, DayList, DayStrip, Fold, HabitRow, Home } from './panels';
 import { Routines, Widgets } from './Routines';
 import { Activity, Emotions, GoalMap, Goals, Health, Stats, Wheel } from './sections';
 import { Entries, Favorites, Photos } from './Journal';
 import { Vision } from './Vision';
-import { Big, Button, CalmContext, Card, Mono, Panel, s, Text, useUi } from './ui';
+import { Button, Card, Panel, s, Text, Title, useUi } from './ui';
 
 export const WIDE = 720;
 
@@ -19,9 +19,11 @@ export function TabScreen({ id }: { id: TabId }) {
   const router = useRouter();
   const inset = useSafeAreaInsets();
   const wide = useWindowDimensions().width >= WIDE;
-  const tab = TABS.find((t) => t.id === id)!;
-  const [sub, setSub] = useState(tab.subs[0]!.id);
-  const cur = tab.subs.find((x) => x.id === sub)!;
+  const { state, today } = useUi();
+  const tab = TABS.find((t) => t.id === id)!, subs = openSubs(tab);
+  const [sub, setSub] = useState(subs[0]!.id);
+  const home = id === 'inicio' && sub === 'resumen';
+  const cur = subs.find((x) => x.id === sub)!;
   const views: Record<string, ReactNode> = {
     'inicio/resumen': <Home />, 'habitos/hoy': <Today />, 'habitos/todos': <All />, 'inicio/actividad': <Activity />, 'inicio/widgets': <Widgets />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/favoritos': <Favorites />,
@@ -29,30 +31,19 @@ export function TabScreen({ id }: { id: TabId }) {
   const error = store.saveError();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: inset.top + 16, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 16, gap: 14, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
-      <View style={[s.row, { justifyContent: 'space-between' }]}>
-        <View style={{ flex: 1 }}>
-          <Big accessibilityRole="header" size={38}>{(id === 'inicio' ? 'Habitos' : cur.label).toLocaleUpperCase('es')}</Big>
-        </View>
-        {(id === 'inicio' || id === 'habitos') && <Round label="Nuevo hábito" onPress={() => router.push('/nuevo')}><Plus size={20} color={c.ink} /></Round>}
-        <Round label="Ajustes" onPress={() => router.push('/ajustes')}><Settings size={20} color={c.ink2} /></Round>
+      <View style={[s.row, { alignItems: 'flex-start' }]}>
+        <View style={{ flex: 1, gap: 4 }}><Title size={29}>{home ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</Title>
+          <Text dim>{home ? capital(formatDay(today)) : cur.hint}</Text></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/ajustes')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Settings size={21} color={c.ink2} /></Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-        {tab.subs.map((x) => <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: x.id === sub }} onPress={() => setSub(x.id)}
-          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderRadius: 22, backgroundColor: x.id === sub ? c.card : 'transparent' }}><Mono style={{ color: x.id === sub ? c.label : c.ink2 }}>{x.label}</Mono></Pressable>)}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, borderRadius: 26, backgroundColor: c.card, maxWidth: wide ? 460 : undefined }} contentContainerStyle={{ flexGrow: 1, padding: 4 }}>
+        {subs.map((x) => <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: x.id === sub }} onPress={() => setSub(x.id)}
+          style={{ flexGrow: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 22, backgroundColor: x.id === sub ? c.raised : 'transparent' }}><Text size={15} style={{ fontWeight: '600', color: x.id === sub ? c.ink : c.ink2 }}>{x.label}</Text></Pressable>)}
       </ScrollView>
-      <CalmContext value={id === 'inicio' || id === 'habitos'}>
       {error && <Card><Text accessibilityRole="alert">{error}</Text></Card>}
-      {views[`${id}/${sub}`] ?? <Card style={{ alignItems: 'center', paddingVertical: 48 }}>
-        <Big size={30} style={{ textAlign: 'center' }}>{cur.label.toLocaleUpperCase('es')}</Big><Text dim style={{ textAlign: 'center' }}>{cur.about}</Text>
-        {cur.phase && <Text dim size={14}>Se construye en la fase {cur.phase} del plan.</Text>}</Card>}
-      </CalmContext>
+      {views[`${id}/${sub}`]}
     </ScrollView>
   );
-}
-
-function Round({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
-  const { c } = useUi();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.card }}>{children}</Pressable>;
 }
 
 export function Empty() {
@@ -60,7 +51,7 @@ export function Empty() {
   const router = useRouter();
   return (
     <Card style={{ paddingVertical: 48, alignItems: 'center' }}>
-      <Big size={30}>EMPIEZA CON UN HÁBITO</Big>
+      <Title style={{ textAlign: 'center' }}>Empieza con un hábito</Title>
       <Text dim style={{ textAlign: 'center' }}>Elige algo pequeño que puedas hacer hoy. Después podrás agregar todos los que quieras.</Text>
       <Button label="Crear mi primer hábito" color={c.glow} onPress={() => router.push('/nuevo')} />
     </Card>
@@ -70,13 +61,14 @@ const useActive = () => useUi().state.habits.filter((h) => !h.archived);
 
 function Today() {
   const { idx, today } = useUi();
-  const active = useActive();
+  const active = useActive(), [day, setDay] = useState(today);
   if (!active.length) return <Empty />;
-  const due = habitsFor(active, idx, today, today);
-  const rest = active.filter((h) => !due.includes(h));
+  const { due, done } = dayProgress(active, idx, day, today), rest = active.filter((h) => !due.includes(h));
+  const why = (h: Habit) => { const x = statusOn(h, idx, day, today); return x === 'paused' ? 'En pausa' : x === 'rest' ? 'Descanso o meta del periodo cumplida' : 'Fuera de sus fechas'; };
   return (
-    <Panel title="Hábitos de hoy" meta={`${due.filter((h) => isMet(h, idx, today)).length}/${due.length}`}><View><DayList due={due} />
-      {rest.length > 0 && <Fold label="Hoy no tocan" count={rest.length}>{rest.map((h) => <HabitRow key={h.id} h={h} note={statusOn(h, idx, today, today) === 'paused' ? 'En pausa' : statusOn(h, idx, today, today) === 'rest' ? 'Descanso o meta del periodo cumplida' : 'Fuera de sus fechas'} />)}</Fold>}</View></Panel>
+    <><DayStrip day={day} onPick={setDay} />
+      <Panel title={day === today ? 'Hoy' : capital(formatDay(day))} meta={`${done} de ${due.length}`}><View><DayList due={due} day={day} />
+        {rest.length > 0 && <Fold label="No tocan este día" count={rest.length}>{rest.map((h) => <HabitRow key={h.id} h={h} note={why(h)} />)}</Fold>}</View></Panel></>
   );
 }
 

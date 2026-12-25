@@ -57,33 +57,26 @@ export function Big({ style, size = 46, ...p }: TextProps & { size?: number }) {
   const { c } = useUi();
   return <RNText {...p} style={[{ color: c.ink, fontFamily: 'BigShoulders_800ExtraBold', fontSize: size, lineHeight: size * 1.08 }, style]} />;
 }
-/** Texto de máquina para rótulos y datos secundarios. */
-export function Mono({ style, size = 12.5, ...p }: TextProps & { size?: number }) {
+/** Título de sección o de pantalla vacía. */
+export function Title({ style, size = 22, ...p }: TextProps & { size?: number }) {
   const { c } = useUi();
-  return <RNText {...p} style={[{ color: c.ink2, fontFamily: 'JetBrainsMono_500Medium', fontSize: size }, style]} />;
+  return <RNText accessibilityRole="header" {...p} style={[{ color: c.ink, fontWeight: '700', fontSize: size, lineHeight: size * 1.18, letterSpacing: -size * 0.024 }, style]} />;
+}
+/** Datos secundarios. */
+export function Small({ style, size = 14, ...p }: TextProps & { size?: number }) {
+  const { c } = useUi();
+  return <RNText {...p} style={[{ color: c.ink2, fontSize: size, fontVariant: ['tabular-nums'] }, style]} />;
 }
 export function Card({ style, ...p }: ViewProps) {
   const { c } = useUi();
-  return <View {...p} style={[{ backgroundColor: c.card, borderRadius: 20, borderWidth: 1, borderColor: c.line, padding: 16, gap: 12 }, style]} />;
+  return <View {...p} style={[{ backgroundColor: c.card, borderRadius: 20, borderWidth: 1, borderColor: `${c.line}99`, padding: 16, gap: 12 }, style]} />;
 }
-/** Inicio y Hábitos usan paneles sin icono ni rótulo de color. */
-export const CalmContext = createContext(false);
-export function Panel({ title, icon: I, meta, children, style }: { title: string; icon?: LucideIcon; meta?: string; children: ReactNode; style?: ViewProps['style'] }) {
-  const { c } = useUi();
-  const calm = useContext(CalmContext);
-  return (
-    <Card style={style}>
-      <View style={s.row}>
-        {I && !calm && <View style={{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: `${c.glow}38` }}><I size={15} strokeWidth={2.2} color={c.glow} /></View>}
-        <Mono accessibilityRole="header" style={{ color: calm ? c.ink2 : c.label, letterSpacing: 0.8, flex: 1 }}>{title.toLocaleUpperCase('es')}</Mono>{meta && <Mono>{meta}</Mono>}
-      </View>
-      {children}
-    </Card>
-  );
+export function Panel({ title, meta, children, style }: { title: string; meta?: string; children: ReactNode; style?: ViewProps['style'] }) {
+  return <Card style={style}><View style={s.row}><Title size={17.5} style={{ flex: 1 }}>{title}</Title>{meta && <Small>{meta}</Small>}</View>{children}</Card>;
 }
-export function Bar({ value }: { value: number }) {
+export function Bar({ value, color, height = 8 }: { value: number; color?: string; height?: number }) {
   const { c } = useUi();
-  return <View style={{ height: 8, borderRadius: 5, backgroundColor: c.track, overflow: 'hidden' }}><View style={{ height: 8, borderRadius: 5, backgroundColor: c.glow, width: `${Math.min(100, value * 100)}%` }} /></View>;
+  return <View style={{ height, borderRadius: 5, backgroundColor: c.track, overflow: 'hidden' }}><View style={{ height, borderRadius: 5, backgroundColor: color ?? c.glow, width: `${Math.min(100, value * 100)}%` }} /></View>;
 }
 /** Botón redondeado de los paneles; `lit` es la acción principal. */
 export function Pad({ label, name, lit, style, ...p }: Omit<PressableProps, 'style'> & { label: string; name?: string; lit?: boolean; style?: ViewProps['style'] }) {

@@ -22,6 +22,7 @@ npm run typecheck
 
 Web y móvil comparten estas secciones, y todo se guarda en el dispositivo:
 
+- Desde cualquier pantalla, el botón **+** registra agua, ánimo o texto libre y crea hábitos, metas y entradas. En Inicio y Hábitos se elige uno de los últimos siete días para marcarlo.
 - Inicio: resumen, widgets que se agregan, quitan, mueven y cambian de tamaño, y actividad.
 - Hábitos: Hoy, Todos, Rutinas (orden, horario y temporizador) y Estadísticas.
 - Metas: objetivos vinculados con hábitos y mapa de objetivos. En la web las burbujas se mueven libremente; en el móvil las ramas se ven como lista. Vision Board: tableros por año con fotos, frases, notas y dibujo, vinculados con metas y exportables como imagen.

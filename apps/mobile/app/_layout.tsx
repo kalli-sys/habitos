@@ -1,6 +1,5 @@
 import { Stack } from 'expo-router';
 import { BigShoulders_800ExtraBold } from '@expo-google-fonts/big-shoulders/800ExtraBold';
-import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, View } from 'react-native';
@@ -13,7 +12,7 @@ import { TimerBar } from '../src/Routines';
 import { Text, UiProvider, useUi } from '../src/ui';
 
 export default function Layout() {
-  const [ready, failed] = useFonts({ BigShoulders_800ExtraBold, JetBrainsMono_500Medium });
+  const [ready, failed] = useFonts({ BigShoulders_800ExtraBold });
   // Si algo no se pudo leer, no se borra ningún archivo: podría pertenecer a lo que falta.
   useEffect(() => { try { if (!store.saveError()) cleanPhotos(usedFiles(store.getState())); } catch { /* se intenta de nuevo en el próximo inicio */ } }, []);
   // Si una fuente no carga, la app abre igual con la del sistema.
@@ -30,6 +29,7 @@ function Screens() {
       <StatusBar style={state.settings.theme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, animation: still ? 'none' : 'default', contentStyle: { backgroundColor: c.bg }, headerStyle: { backgroundColor: c.card }, headerTintColor: c.ink, headerShadowVisible: false, headerBackTitle: 'Volver' }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="registrar" options={{ ...modal, title: '¿Qué quieres registrar?' }} />
         <Stack.Screen name="nuevo" options={{ ...modal, title: 'Nuevo hábito' }} />
         <Stack.Screen name="habito/[id]" options={{ ...modal, title: '' }} />
         <Stack.Screen name="habito/editar" options={{ ...modal, title: 'Editar hábito' }} />

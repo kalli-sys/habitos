@@ -34,18 +34,6 @@ export function WeekDots({ h }: { h: Habit }) {
   );
 }
 
-export function Glass({ value }: { value: number }) {
-  const { c } = useUi();
-  const cup = 'M5 4h60l-5 82a7 7 0 0 1-7 6H17a7 7 0 0 1-7-6z', y = (1 - Math.min(1, value)) * 86;
-  return (
-    <Svg width={76} height={104} viewBox="0 0 70 96">
-      <Defs><ClipPath id="cup"><Path d={cup} /></ClipPath></Defs>
-      <G clipPath="url(#cup)"><Rect width={70} height={96} fill={c.raised} /><Rect x={19} y={8} width={5} height={80} rx={2.5} fill={c.pill} opacity={0.6} /><Path d={`M0 ${8 + y}q17-5 35 0t35 0v96H0z`} fill={c.glow2} /></G>
-      <Path d={cup} fill="none" stroke={c.ink3} strokeWidth={1.5} />
-    </Svg>
-  );
-}
-
 /** Estado de un día. La forma lo distingue, no solo el color. */
 export function DayMark({ status, color, size = 18 }: { status: DayStatus; color: string; size?: number }) {
   const { c } = useUi();

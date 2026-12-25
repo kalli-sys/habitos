@@ -1,26 +1,27 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Activity, BookOpen, Check, ChevronDown, Droplet, Flame, Footprints, Hourglass, Moon, PenLine, Plus, Repeat2, Sparkles, Target, X } from 'lucide-react-native';
+import { Angry, Frown, Laugh, Meh, Smile, Check, ChevronDown, Flame, Plus, X } from 'lucide-react-native';
 import {
-  addDays, formatDay, formatNumber, goalProgress, habitsFor, isBinary, isMet, parseQuick, progressOn, ruleText, scheduleOn, streakOf, targetOn, valueOn, weekStart, widgetHabit,
+  activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, inGlasses, isBinary, isMet, parseQuick, progressOn, ruleText, scheduleOn, stepText, streakOf, targetOn, valueOn, weekStart, widgetHabit,
   type Habit, type QuickItem,
 } from '@habitos/core';
-import { Glass, PctRing, YearMap } from './marks';
+import { PctRing, YearMap } from './marks';
 import { RoutinesCard } from './Routines';
 import { Empty, WIDE } from './screens';
 import { store } from './storage';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
-import { Bar, Big, Card, Mono, Pad, Panel, s, success, tap, Text, useUi } from './ui';
+import { Bar, Big, Card, Small, Pad, Panel, s, success, tap, Text, Tile, Title, useUi } from './ui';
 
 const units: Record<string, string> = { días: 'día', semanas: 'semana', meses: 'mes' };
 export const streakText = (n: number, unit: string) => `${n} ${n === 1 ? units[unit] : unit}`;
 export const MOODS = ['Muy mal', 'Mal', 'Neutral', 'Bien', 'Excelente'];
 export const ENERGY = ['Vacía', 'Baja', 'Estable', 'Alta', 'Plena'];
 
-function useLogging() {
-  const { idx, today, toast } = useUi();
+/** Registra en `day`, que por omisión es hoy. */
+export function useLogging(day?: string) {
+  const { idx, today: now, toast } = useUi(), today = day ?? now;
   const router = useRouter();
   return (h: Habit, amount = h.step) => {
     const before = valueOn(h, idx, today), met = isMet(h, idx, today);
@@ -39,60 +40,70 @@ function useLogging() {
   };
 }
 
-/** Fila de hábito: el círculo registra y el nombre abre el detalle. */
-export function HabitRow({ h, note, side }: { h: Habit; note?: string; /** Sustituye la racha. */ side?: ReactNode }) {
-  const { idx, today, c } = useUi();
+/** Fila de hábito: icono, avance y racha; el botón de la derecha dice cuánto suma y el nombre abre el detalle. */
+export function HabitRow({ h, note, side, day }: { h: Habit; note?: string; /** Sustituye la racha. */ side?: ReactNode; /** Día que se marca. */ day?: string }) {
+  const { idx, today: now, c, area, state } = useUi(), today = day ?? now;
   const router = useRouter();
-  const log = useLogging();
-  const met = isMet(h, idx, today), binary = isBinary(h.kind), ceiling = h.kind === 'limit' || h.kind === 'reduction', st = streakOf(h, idx, today);
-  const detail = note ?? (binary ? ruleText(scheduleOn(h, today).rule) : `${formatNumber(valueOn(h, idx, today) ?? 0)}/${formatNumber(targetOn(h, today))} ${h.unit}`);
+  const log = useLogging(day);
+  const met = isMet(h, idx, today), binary = isBinary(h.kind), ceiling = h.kind === 'limit' || h.kind === 'reduction', st = streakOf(h, idx, now);
+  const detail = note ?? (binary ? ruleText(scheduleOn(h, today).rule) : amountText(h, valueOn(h, idx, today) ?? 0, targetOn(h, today)));
+  const flame = state.settings.theme === 'dark' ? c.pill : '#7A6200', open = () => router.push({ pathname: '/habito/[id]', params: { id: h.id } });
   return (
-    <View style={[s.row, { minHeight: 60, paddingVertical: 4 }]}>
-      {!note && <Pressable onPress={() => log(h)} accessibilityRole={binary ? 'checkbox' : 'button'} accessibilityState={binary ? { checked: met } : undefined}
-        accessibilityLabel={binary ? `${h.name} completado` : ceiling ? `Registrar ${h.name}` : `Sumar ${h.step} ${h.unit} a ${h.name}`} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-        {met ? <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c.glow, alignItems: 'center', justifyContent: 'center' }}><Check size={17} strokeWidth={3} color={c.onAccent} /></View>
-          : <PctRing size={36} value={progressOn(h, idx, today)} track={c.ink3}>{!binary && <Plus size={15} strokeWidth={2.6} color={c.ink2} />}</PctRing>}
-      </Pressable>}
-      <Pressable accessibilityRole="button" accessibilityLabel={`${h.name}, ${detail}. Ver detalle`} onPress={() => router.push({ pathname: '/habito/[id]', params: { id: h.id } })} style={{ flex: 1, minHeight: 52, justifyContent: 'center' }}>
-        <Text bold>{h.name}</Text><Mono>{detail}</Mono></Pressable>
+    <View style={[s.row, { minHeight: 72, gap: 8 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${h.name}, ${detail}. Ver detalle`} onPress={open} style={{ flex: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 13 }}>
+        <Tile h={h} />
+        <View style={{ flex: 1, gap: 3 }}><Text bold dim={met && !note} style={{ fontSize: 17 }}>{h.name}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 }}><Small>{detail}</Small>{!note && !side && st.current > 1 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Flame size={14} color={flame} /><Small style={{ color: flame, fontWeight: '600' }}>{streakText(st.current, st.unit)}</Small></View>}</View>
+          {!note && !binary && !ceiling && !met && <View style={{ marginTop: 3, maxWidth: 260 }}><Bar value={progressOn(h, idx, today)} color={area(h.area)} height={5} /></View>}</View></Pressable>
       {side}
-      {!note && !side && <Mono style={{ width: 30, textAlign: 'right' }}>{st.current > 0 ? `${st.current}${{ días: 'd', semanas: 's', meses: 'm' }[st.unit]}` : ''}</Mono>}
+      {!note && <Pressable onPress={() => (met && !binary ? open() : log(h))} accessibilityRole={binary ? 'checkbox' : 'button'} accessibilityState={binary ? { checked: met } : undefined}
+        accessibilityLabel={binary ? `${h.name} completado` : met ? `${h.name} completado. Cambiar cantidad` : ceiling ? `Registrar ${h.name}` : `Sumar ${formatNumber(h.step)} ${h.unit} a ${h.name}`}
+        style={({ pressed }) => [{ minWidth: binary || met ? 48 : 62, height: 48, borderRadius: 24, paddingHorizontal: binary || met ? 0 : 12, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.93 : 1 }], backgroundColor: met ? c.glow : binary ? 'transparent' : c.raised, borderWidth: binary && !met ? 2 : 0, borderColor: c.ink3 }]}>
+        {met ? <Check size={22} strokeWidth={3} color={c.onAccent} /> : binary ? null : ceiling ? <Plus size={20} strokeWidth={2.6} color={c.ink} /> : <Text bold>{stepText(h)}</Text>}</Pressable>}
     </View>
   );
 }
 
-/** Los pendientes a la vista; lo ya hecho queda guardado hasta que se abra. */
-export function DayList({ due }: { due: Habit[] }) {
-  const { idx, today } = useUi();
-  const wait = due.filter((h) => !isMet(h, idx, today)), done = due.filter((h) => isMet(h, idx, today));
-  return <View>{wait.map((h) => <HabitRow key={h.id} h={h} />)}{!wait.length && <Text dim>{due.length ? 'Completaste todo lo de hoy.' : 'Hoy es día de descanso.'}</Text>}{done.length > 0 && <Fold label="Completados" count={done.length}>{done.map((h) => <HabitRow key={h.id} h={h} />)}</Fold>}</View>;
+/** Primero lo pendiente y después lo hecho, siempre a la vista. */
+export function DayList({ due, day }: { due: Habit[]; day?: string }) {
+  const { idx, today } = useUi(), on = day ?? today;
+  const list = [...due.filter((h) => !isMet(h, idx, on)), ...due.filter((h) => isMet(h, idx, on))];
+  return <View>{list.map((h) => <HabitRow key={h.id} h={h} day={day} />)}{!list.length && <Text dim>Día de descanso.</Text>}</View>;
 }
+/** Los últimos siete días. Elegir uno muestra sus hábitos para revisarlos o marcarlos. */
+export function DayStrip({ day, onPick }: { day: string; onPick: (d: string) => void }) {
+  const { state, idx, today, c } = useUi();
+  return (
+    <View style={{ flexDirection: 'row', width: '100%', maxWidth: 560 }}>{Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => { const { pct } = dayProgress(state.habits, idx, d, today), on = d === day; return (
+      <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${d === today ? 'Hoy, ' : ''}${formatDay(d)}, ${pct} por ciento`} onPress={() => { tap(); onPick(d); }}
+        style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5, borderColor: on ? (state.settings.theme === 'dark' ? c.pill : c.glow) : 'transparent', backgroundColor: on ? c.card : 'transparent' }}>
+        <Small size={13} maxFontSizeMultiplier={1.3} style={on && { color: c.ink, fontWeight: '600' }}>{d === today ? 'Hoy' : capital(formatDay(d, { weekday: 'short' }).replace('.', ''))}</Small>
+        <PctRing size={38} value={pct / 100}><Text bold size={15} maxFontSizeMultiplier={1.2}>{Number(d.slice(8))}</Text></PctRing></Pressable>); })}</View>
+  );
+}
+export const capital = (t: string) => t.charAt(0).toLocaleUpperCase('es') + t.slice(1);
 export function Fold({ label, count, children }: { label: string; count?: number; children: ReactNode }) {
   const { c } = useUi();
   const [open, setOpen] = useState(false);
-  return <View><Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={count === undefined ? label : `${label}, ${count}`} onPress={() => setOpen(!open)} style={[s.row, { minHeight: 48 }]}><Text dim size={15}>{label}</Text>{count !== undefined && <Mono>{count}</Mono>}<View style={{ flex: 1 }} /><ChevronDown size={18} color={c.ink2} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} /></Pressable>{open && children}</View>;
+  return <View><Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={count === undefined ? label : `${label}, ${count}`} onPress={() => setOpen(!open)} style={[s.row, { minHeight: 48 }]}><Text dim size={15}>{label}</Text>{count !== undefined && <Small>{count}</Small>}<View style={{ flex: 1 }} /><ChevronDown size={18} color={c.ink2} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} /></Pressable>{open && children}</View>;
 }
 
-function Hero() {
+function Hero({ day }: { day: string }) {
   const { state, idx, today, c } = useUi();
-  const due = habitsFor(state.habits.filter((h) => !h.archived), idx, today, today), wait = due.find((h) => !isMet(h, idx, today));
-  const pct = due.length ? due.reduce((a, h) => a + progressOn(h, idx, today), 0) / due.length : 0;
-  const hour = new Date().getHours();
-  const hi = hour >= 5 && hour < 12 ? 'Buenos días' : hour >= 12 && hour < 19 ? 'Buenas tardes' : 'Buenas noches';
-  const dark = state.settings.theme === 'dark';
+  const { due, done, pct } = dayProgress(state.habits, idx, day, today), wait = due.find((h) => !isMet(h, idx, day)), run = activeDayStreak(state.habits.filter((h) => !h.archived), idx, today).current;
+  const dark = state.settings.theme === 'dark', near = day === today ? 'hoy' : formatDay(day, { weekday: 'long' });
   return (
-    <Card style={{ backgroundColor: dark ? '#333A63' : '#DDE1FF', borderColor: 'transparent', gap: 18 }}>
-      <View style={[s.row, { justifyContent: 'space-between' }]}>
-        <View><Mono style={{ color: c.ink }}>{formatDay(today, { weekday: 'long' })}</Mono>
-          <Big accessibilityRole="header" size={66} style={{ color: dark ? '#D5DAFF' : '#3B479F' }}><Big size={66} style={{ color: dark ? c.pill : c.ink }}>{formatDay(today, { month: 'short' }).replace('.', '').toLocaleUpperCase('es')}</Big> {Number(today.slice(8))}</Big></View>
-        <PctRing value={pct} color={dark ? c.pill : c.glow} track={dark ? '#555D92' : '#AEB6E8'}><Big size={32}>{Math.round(pct * 100)}%</Big><Mono size={11} style={{ color: c.ink }}>hoy</Mono></PctRing>
-      </View>
-      <Text><Text bold>{hi}{state.settings.name ? `, ${state.settings.name}` : ''}.</Text> {!due.length ? 'Agrega un hábito para empezar.' : wait ? `Sigue: ${wait.name.toLocaleLowerCase('es')}` : 'Completaste todo lo de hoy.'}</Text>
+    <Card style={{ backgroundColor: dark ? '#3D4469' : '#DDE1FF', borderColor: 'transparent', flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+      <PctRing size={104} value={pct / 100} color={dark ? c.pill : c.glow} track={dark ? '#6A7096' : '#AEB6E8'}><Big size={32}>{pct}%</Big></PctRing>
+      <View style={{ flex: 1, gap: 4 }}><Title size={21}>{!due.length ? (state.habits.length ? 'Día de descanso' : 'Tu día empieza aquí') : wait ? `${done} de ${due.length} hábitos ${near}` : day === today ? 'Completaste tu día' : 'Día completo'}</Title>
+        <Text>{wait ? `Sigue: ${wait.name.toLocaleLowerCase('es')}` : state.habits.length ? 'Disfruta lo que sigue.' : 'Agrega tu primer hábito.'}</Text>
+        {run > 1 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}><Flame size={16} color={dark ? c.pill : c.ink} /><Text bold style={{ color: dark ? c.pill : c.ink }}>{run} días seguidos</Text></View>}</View>
     </Card>
   );
 }
 
-function QuickLog() {
+/** Texto libre que se convierte en registros, siempre con confirmación. */
+export function QuickForm({ onSaved }: { onSaved?: () => void }) {
   const { state, today, c, toast } = useUi();
   const [text, setText] = useState(''), [items, setItems] = useState<QuickItem[] | null>(null), [open, setOpen] = useState(false);
   const good = items?.filter((i) => i.type !== 'unknown') ?? [];
@@ -109,17 +120,17 @@ function QuickLog() {
       else if (i.type === 'sleep') store.setSleep(i.day, i.hours);
       else if (i.type === 'mood') store.setCheckin(i.day, { mood: i.mood });
     }
-    success(); setItems(null); setText(''); setOpen(false);
+    success(); setItems(null); setText(''); setOpen(false); onSaved?.();
     toast(`${good.length} ${good.length === 1 ? 'registro guardado' : 'registros guardados'}`, () => store.replace(before));
   }
   return (
-    <Panel title="Cuéntame tu día" icon={Sparkles} meta={open ? 'una idea por línea' : undefined}>
-      {items ? <>{items.map((i, n) => { const [a, b] = show(i); return <View key={n} style={[s.row, { minHeight: 46 }]}><Text bold dim={i.type === 'unknown'} style={{ flex: 1 }}>{a}</Text><Mono style={{ color: c.label }}>{b}</Mono>
+    <View style={{ gap: 12 }}>
+      {items ? <>{items.map((i, n) => { const [a, b] = show(i); return <View key={n} style={[s.row, { minHeight: 46 }]}><Text bold dim={i.type === 'unknown'} style={{ flex: 1 }}>{a}</Text><Small style={{ color: c.label }}>{b}</Small>
         <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ${a}`} hitSlop={10} onPress={() => { const l = items.filter((_, x) => x !== n); setItems(l.length ? l : null); }}><X size={18} color={c.ink2} /></Pressable></View>; })}
         <View style={s.row}><Pad lit label={`Guardar ${good.length || ''}`.trim()} disabled={!good.length} onPress={save} style={{ paddingHorizontal: 20 }} /><Pad label="Corregir" onPress={() => setItems(null)} style={{ paddingHorizontal: 20 }} /></View></>
       : <><Area value={text} onChange={setText} label="Cuéntame tu día" onFocus={() => setOpen(true)} small={!open} placeholder={open ? 'leí 20 páginas\ntomé dos vasos de agua' : 'Escribe lo que hiciste hoy'} />
         {open && <Pad lit label="Ordenar" disabled={!text.trim()} onPress={() => setItems(parseQuick(text, state.habits, today))} style={{ alignSelf: 'flex-end', paddingHorizontal: 20 }} />}</>}
-    </Panel>
+    </View>
   );
 }
 
@@ -129,16 +140,18 @@ function Area({ value, onChange, label, placeholder, small, onFocus }: { small?:
     style={{ height: small ? 50 : undefined, minHeight: small ? 50 : 78, textAlignVertical: 'top', borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised, color: c.ink, padding: 14, fontSize: 16 }} />;
 }
 
+/** Cada vaso se toca para llenarlo; tocar el último lleno lo vacía. */
 export function Water({ h }: { h: Habit }) {
   const { idx, today, c } = useUi();
   const log = useLogging();
-  const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today), glasses = h.unit === 'ml' && h.step === 250, n = Math.max(1, Math.round(t / h.step));
+  const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today), glasses = inGlasses(h), n = Math.max(1, Math.round(t / h.step)), full = Math.floor(v / h.step + 0.001), left = Math.max(0, n - full);
+  const fill = (i: number) => { tap(); store.setDay(h.id, today, full === i + 1 ? (i ? i * h.step : null) : (i + 1) * h.step); };
   return (
-    <Panel title="Agua" icon={Droplet} meta={glasses ? `${formatNumber(v / 1000)} de ${formatNumber(t / 1000)} L` : undefined}>
-      <View style={[s.row, { gap: 18 }]}><Glass value={v / t} /><View style={{ gap: 9, flex: 1 }}>
-        <Big>{glasses ? formatNumber(v / 250) : formatNumber(v)}<Big size={22} style={{ color: c.ink2 }}> /{glasses ? n : `${formatNumber(t)} ${h.unit}`}</Big></Big>
-        {n <= 14 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{Array.from({ length: n }, (_, i) => <View key={i} style={{ width: 9, height: 12, borderRadius: 5, backgroundColor: v >= (i + 1) * h.step ? c.glow : c.track }} />)}</View>}
-        <View style={s.row}><Pad label="−" name={`Restar ${h.step} ${h.unit}`} disabled={!v} onPress={() => log(h, -h.step)} /><Pad lit label="+" name={`Sumar ${h.step} ${h.unit}`} onPress={() => log(h)} /></View></View></View>
+    <Panel title="Agua">
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}><Big>{glasses ? formatNumber(v / 250) : formatNumber(v)}</Big><Text dim style={{ flex: 1 }}>de {glasses ? `${n} vasos` : `${formatNumber(t)} ${h.unit}`}</Text><Text bold>{!left ? 'Listo por hoy' : glasses ? (left === 1 ? 'Te falta 1' : `Te faltan ${left}`) : ''}</Text></View>
+      {n <= 12 ? <View style={{ flexDirection: 'row', gap: 6 }}>{Array.from({ length: n }, (_, i) => <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: i < full }} accessibilityLabel={glasses ? `Vaso ${i + 1}` : `${formatNumber((i + 1) * h.step)} ${h.unit}`} onPress={() => fill(i)}
+        style={{ flex: 1, height: 54, borderTopLeftRadius: 8, borderTopRightRadius: 8, borderBottomLeftRadius: 14, borderBottomRightRadius: 14, backgroundColor: i < full ? c.glow : c.track }} />)}</View>
+        : <><Bar value={v / t} /><View style={s.row}><Pad label="−" name={`Restar ${h.step} ${h.unit}`} disabled={!v} onPress={() => log(h, -h.step)} /><Pad lit label="+" name={`Sumar ${h.step} ${h.unit}`} onPress={() => log(h)} /></View></>}
     </Panel>
   );
 }
@@ -149,12 +162,12 @@ export function Sleep() {
   const known = days.flatMap((d) => by.get(d) ?? []), avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0, v = by.get(today), max = Math.max(9, ...known);
   const set = (n: number) => { tap(); store.setSleep(today, n); };
   return (
-    <Panel title="Sueño" icon={Moon} meta={avg ? `promedio ${formatNumber(avg)} h` : 'última noche'}>
+    <Panel title="Sueño" meta={avg ? `promedio ${formatNumber(avg)} h` : 'última noche'}>
       <View style={[s.row, { justifyContent: 'space-between' }]}><Big>{v === undefined ? '–' : formatNumber(v)}<Big size={22} style={{ color: c.ink2 }}> h</Big></Big>
         <View style={s.row}><Pad label="−" name="Media hora menos" disabled={!v} onPress={() => set((v ?? 0) - 0.5)} /><Pad lit label="+" name="Media hora más" onPress={() => set(v === undefined ? Math.round((avg || 7.5) * 2) / 2 : v + 0.5)} /></View></View>
       <View style={{ flexDirection: 'row', gap: 9 }}>{days.map((d) => <View key={d} accessible accessibilityLabel={`${formatDay(d, { weekday: 'long' })}: ${by.has(d) ? `${formatNumber(by.get(d)!)} horas` : 'sin registro'}`} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
         <View style={{ height: 80, width: '100%', maxWidth: 40, justifyContent: 'flex-end' }}><View style={{ height: Math.max(3, ((by.get(d) ?? 0) / max) * 80), borderRadius: 7, backgroundColor: d === today ? c.glow2 : `${c.pill}78` }} /></View>
-        <Mono size={11}>{formatDay(d, { weekday: 'narrow' })}</Mono></View>)}</View>
+        <Small size={11}>{formatDay(d, { weekday: 'narrow' })}</Small></View>)}</View>
     </Panel>
   );
 }
@@ -164,8 +177,8 @@ export function Move({ h }: { h: Habit }) {
   const log = useLogging();
   const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today), a = h.step, b = h.step * 2;
   return (
-    <Panel title={h.name} icon={Footprints} meta={`meta ${formatNumber(t)} ${h.unit}`}>
-      <View style={[s.row, { gap: 16 }]}><PctRing value={v / t}><Big size={34}>{formatNumber(v)}</Big><Mono size={11}>{h.unit}</Mono></PctRing>
+    <Panel title={h.name} meta={`meta ${formatNumber(t)} ${h.unit}`}>
+      <View style={[s.row, { gap: 16 }]}><PctRing value={v / t}><Big size={34}>{formatNumber(v)}</Big><Small size={11}>{h.unit}</Small></PctRing>
         <View style={{ flex: 1, gap: 8 }}><Pad lit label={`+${formatNumber(b)}`} onPress={() => log(h, b)} /><Pad label={`+${formatNumber(a)}`} onPress={() => log(h, a)} />
           <View style={{ flexDirection: 'row', gap: 8 }}><Pad style={{ flex: 1 }} label={`−${formatNumber(b)}`} disabled={!v} onPress={() => log(h, -b)} /><Pad style={{ flex: 1 }} label={`−${formatNumber(a)}`} disabled={!v} onPress={() => log(h, -a)} /></View></View></View>
     </Panel>
@@ -178,25 +191,29 @@ function Reading({ h }: { h: Habit }) {
   const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today);
   let week = 0; for (let d = weekStart(today); d <= today; d = addDays(d, 1)) week += valueOn(h, idx, d) ?? 0;
   return (
-    <Panel title={h.name} icon={BookOpen} meta="hoy">
+    <Panel title={h.name} meta="hoy">
       <Big>{formatNumber(v)}<Big size={22} style={{ color: c.ink2 }}> / {formatNumber(t)} {h.unit}</Big></Big><Bar value={v / t} />
-      <Mono>{v >= t ? 'objetivo cumplido' : `faltan ${formatNumber(t - v)}`} · {formatNumber(week)} esta semana</Mono>
+      <Small>{v >= t ? 'objetivo cumplido' : `faltan ${formatNumber(t - v)}`} · {formatNumber(week)} esta semana</Small>
       <View style={{ flexDirection: 'row', gap: 6 }}>{[...new Set([-h.step, -1, 1, h.step])].map((n) => <Pad key={n} style={{ flex: 1 }} lit={n > 0} label={`${n > 0 ? '+' : '−'}${formatNumber(Math.abs(n))}`} disabled={n < 0 && !v} onPress={() => log(h, n)} />)}</View>
     </Panel>
   );
 }
 
-export function CheckIn() {
+const faces = [Angry, Frown, Meh, Smile, Laugh];
+export function MoodPicker() {
   const { state, today, c } = useUi();
-  const now = state.checkins.find((x) => x.day === today);
-  const scale = (k: 'mood' | 'energy', title: string, names: string[]) => (
-    <View style={{ gap: 7 }}><Mono>{title}</Mono><View style={{ flexDirection: 'row', gap: 6 }}>{names.map((n, i) => { const on = now?.[k] === i + 1; return (
-      <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${title}: ${n}`} accessibilityState={{ selected: on }} onPress={() => { tap(); store.setCheckin(today, { [k]: on ? undefined : i + 1 }); }}
-        style={{ flex: 1, minHeight: 58, borderRadius: 13, borderWidth: 1, borderColor: on ? c.glow : c.line, backgroundColor: on ? c.glow : c.raised, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-        <View style={{ flexDirection: 'row', gap: 2, height: 15, alignItems: 'flex-end' }}>{[0, 1, 2, 3, 4].map((j) => <View key={j} style={{ width: 3.5, height: j <= i ? 3 + j * 2.8 : 2.4, borderRadius: 1.5, backgroundColor: on ? c.onAccent : c.ink3 }} />)}</View>
-        <Text size={11} numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? c.onAccent : c.ink2 }}>{n}</Text></Pressable>); })}</View></View>
-  );
-  return <Panel title="Cómo estás" icon={Activity}>{scale('mood', 'Ánimo', MOODS)}{scale('energy', 'Energía', ENERGY)}</Panel>;
+  const mood = state.checkins.find((x) => x.day === today)?.mood;
+  return <View style={{ flexDirection: 'row', gap: 4 }}>{MOODS.map((n, i) => { const I = faces[i]!, on = mood === i + 1; return (
+    <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Ánimo: ${n}`} accessibilityState={{ selected: on }} onPress={() => { tap(); store.setCheckin(today, { mood: on ? undefined : i + 1 }); }} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.pill : c.raised }}><I size={26} strokeWidth={1.8} color={on ? c.onPill : c.ink2} /></View>
+      <Small size={12.5} numberOfLines={1} adjustsFontSizeToFit style={on && { color: c.ink, fontWeight: '600' }}>{n}</Small></Pressable>); })}</View>;
+}
+export function CheckIn({ energy = true }: { energy?: boolean }) {
+  const { state, today, c } = useUi();
+  const e = state.checkins.find((x) => x.day === today)?.energy;
+  return <Panel title="¿Cómo te sientes?"><MoodPicker />{energy && <View style={{ gap: 8, marginTop: 8 }}><Small>Energía</Small><View style={{ flexDirection: 'row', gap: 6 }}>{ENERGY.map((n, i) => { const on = e === i + 1; return (
+    <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Energía: ${n}`} accessibilityState={{ selected: on }} onPress={() => { tap(); store.setCheckin(today, { energy: on ? undefined : i + 1 }); }} style={{ flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.glow : c.raised }}>
+      <Text size={13} numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? c.onAccent : c.ink2 }}>{n}</Text></Pressable>); })}</View></View>}</Panel>;
 }
 
 const MARKS = [3, 7, 14, 21, 30, 60, 100, 180, 365, 730, 1095];
@@ -204,62 +221,64 @@ function Streaks({ habits }: { habits: Habit[] }) {
   const { idx, today } = useUi();
   const list = habits.map((h) => ({ h, st: streakOf(h, idx, today) })).filter((x) => x.st.best > 0).sort((a, b) => b.st.current - a.st.current).slice(0, 4);
   return (
-    <Panel title="Rachas" icon={Flame} meta="seguidos">{list.length ? list.map(({ h, st }) => { const next = MARKS.find((m) => m > st.current) ?? st.current + 365; return (
-      <View key={h.id} style={[s.row, { gap: 14 }]}><View style={{ width: 54, alignItems: 'center' }}><Big size={34}>{st.current}</Big><Mono size={10.5}>{streakText(st.current, st.unit).split(' ')[1]}</Mono></View>
-        <View style={{ flex: 1, gap: 5 }}><Text bold>{h.name}</Text><Mono>{next - st.current} para llegar a {next} · mejor {st.best}</Mono><Bar value={st.current / next} /></View></View>); }) : <Text dim>Tu primera racha empieza con el siguiente registro.</Text>}</Panel>
+    <Panel title="Rachas" meta="seguidos">{list.length ? list.map(({ h, st }) => { const next = MARKS.find((m) => m > st.current) ?? st.current + 365; return (
+      <View key={h.id} style={[s.row, { gap: 14 }]}><View style={{ width: 54, alignItems: 'center' }}><Big size={34}>{st.current}</Big><Small size={10.5}>{streakText(st.current, st.unit).split(' ')[1]}</Small></View>
+        <View style={{ flex: 1, gap: 5 }}><Text bold>{h.name}</Text><Small>{next - st.current} para llegar a {next} · mejor {st.best}</Small><Bar value={st.current / next} /></View></View>); }) : <Text dim>Tu primera racha empieza con el siguiente registro.</Text>}</Panel>
   );
 }
 
 export function OneLine() {
   const { state, today, c } = useUi();
   const text = state.entries.find((l) => l.line && l.day === today)?.text ?? '', past = state.entries.filter((l) => l.line && l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
-  return <Panel title="Una línea al día" icon={PenLine} meta={text ? 'guardada' : undefined}><Area value={text} onChange={(t) => store.setLine(today, t)} label="¿Qué vale la pena recordar de hoy?" placeholder="¿Qué vale la pena recordar de hoy?" />
-    {past.map((l) => <Text key={l.id} dim size={15}><Mono style={{ color: c.label }}>{formatDay(l.day, { weekday: 'short', day: 'numeric' })}</Mono> {l.text}</Text>)}</Panel>;
+  return <Panel title="Una línea al día" meta={text ? 'guardada' : undefined}><Area value={text} onChange={(t) => store.setLine(today, t)} label="¿Qué vale la pena recordar de hoy?" placeholder="¿Qué vale la pena recordar de hoy?" />
+    {past.map((l) => <Text key={l.id} dim size={15}><Small style={{ color: c.label }}>{formatDay(l.day, { weekday: 'short', day: 'numeric' })}</Small> {l.text}</Text>)}</Panel>;
 }
 
 const ranked = ({ state, idx, today }: ReturnType<typeof useUi>) => state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) }));
 
 function GoalsCard() {
   const list = ranked(useUi()).sort((a, b) => Number(a.p.done) - Number(b.p.done) || b.p.pct - a.p.pct).slice(0, 3);
-  return <Panel title="Metas" icon={Target}>{list.map(({ g, p }) => <View key={g.id} style={{ gap: 6 }}><View style={[s.row, { justifyContent: 'space-between' }]}><Text bold size={15} style={{ flex: 1 }}>{g.name}</Text><Mono>{p.pct}%</Mono></View><Bar value={p.pct / 100} /></View>)}{!list.length && <Text dim>Elige hacia dónde vas en la pestaña Metas. Tus hábitos harán avanzar la meta.</Text>}</Panel>;
+  return <Panel title="Metas">{list.map(({ g, p }) => <View key={g.id} style={{ gap: 6 }}><View style={[s.row, { justifyContent: 'space-between' }]}><Text bold size={15} style={{ flex: 1 }}>{g.name}</Text><Small>{p.pct}%</Small></View><Bar value={p.pct / 100} /></View>)}{!list.length && <Text dim>Elige hacia dónde vas en la pestaña Metas. Tus hábitos harán avanzar la meta.</Text>}</Panel>;
 }
 function Countdown() {
   const { c, ...ui } = useUi();
   const next = ranked({ c, ...ui }).filter((x) => !x.p.done && (x.p.daysLeft ?? -1) >= 0).sort((a, b) => a.p.daysLeft! - b.p.daysLeft!)[0];
-  return <Panel title="Cuenta regresiva" icon={Hourglass}>{next ? <><Big>{next.p.daysLeft}<Big size={22} style={{ color: c.ink2 }}> {next.p.daysLeft === 1 ? 'día' : 'días'}</Big></Big><Text bold>{next.g.name}</Text><Mono>{next.p.pct}% · {formatDay(next.g.due!, { day: 'numeric', month: 'long', year: 'numeric' })}</Mono></> : <Text dim>Aquí verás los días que faltan para tu próxima meta con fecha.</Text>}</Panel>;
+  return <Panel title="Cuenta regresiva">{next ? <><Big>{next.p.daysLeft}<Big size={22} style={{ color: c.ink2 }}> {next.p.daysLeft === 1 ? 'día' : 'días'}</Big></Big><Text bold>{next.g.name}</Text><Small>{next.p.pct}% · {formatDay(next.g.due!, { day: 'numeric', month: 'long', year: 'numeric' })}</Small></> : <Text dim>Aquí verás los días que faltan para tu próxima meta con fecha.</Text>}</Panel>;
 }
 
 export function Home() {
   const { state, idx, today } = useUi();
   const wide = useWindowDimensions().width >= WIDE + 180;
-  const active = state.habits.filter((h) => !h.archived), due = habitsFor(active, idx, today, today);
+  const active = state.habits.filter((h) => !h.archived), [day, setDay] = useState(today), { due, done } = dayProgress(active, idx, day, today);
   const fed = (id: string, W: (p: { h: Habit }) => ReactNode) => { const h = widgetHabit(id, state.habits); return h ? <W h={h} /> : null; };
   const part = (id: string): ReactNode => {
     switch (id) {
-      case 'hero': return <Hero />;
-      case 'quick': return <QuickLog />;
+      case 'hero': return <Hero day={day} />;
+      case 'quick': return <Panel title="Cuéntame tu día"><QuickForm /></Panel>;
       case 'goals': return <GoalsCard />;
       case 'routines': return <RoutinesCard />;
       case 'vision': return <VisionCard />;
       case 'countdown': return <Countdown />;
-      case 'habits': return active.length ? <Panel title="Hábitos" icon={Repeat2} meta={`${due.filter((h) => isMet(h, idx, today)).length}/${due.length} hoy`}><DayList due={due} /></Panel> : <Empty />;
+      case 'habits': return active.length ? <Panel title={day === today ? 'Hábitos de hoy' : capital(formatDay(day))} meta={`${done} de ${due.length}`}><DayList due={due} day={day} /></Panel> : <Empty />;
       case 'streaks': return <Streaks habits={active} />;
       case 'water': return fed(id, Water);
       case 'move': case 'calm': return fed(id, Move);
       case 'reading': return fed(id, Reading);
       case 'sleep': return <Sleep />;
       case 'checkin': return <CheckIn />;
+      case 'mood': return <CheckIn energy={false} />;
       case 'line': return <OneLine />;
       case 'journal': return <JournalCard />;
-      case 'map': return active.length ? <Panel title="Mapa de constancia" icon={Activity} meta="12 meses"><YearMap habits={active} /></Panel> : null;
+      case 'map': return active.length ? <Panel title="Mapa de constancia" meta="12 meses"><YearMap habits={active} /></Panel> : null;
       default: return null;
     }
   };
   const col = (ids: string[]) => ids.map((id) => { const x = part(id); return x && <View key={id}>{x}</View>; });
+  const strip = active.length > 0 && <DayStrip day={day} onPick={setDay} />;
   if (state.widgets) {
     const basis = { s: '30%', m: '48%', l: '100%' } as const;
-    return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{state.widgets.map((w) => { const x = part(w.id); return x && <View key={w.id} style={{ flexGrow: 1, flexShrink: 1, flexBasis: wide ? basis[w.size] : '100%' }}>{x}</View>; })}{!state.widgets.length && <Text dim>Tu inicio está vacío. Elige qué mostrar en Widgets.</Text>}</View>;
+    return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{strip}{state.widgets.map((w) => { const x = part(w.id); return x && <View key={w.id} style={{ flexGrow: 1, flexShrink: 1, flexBasis: wide ? basis[w.size] : '100%' }}>{x}</View>; })}{!state.widgets.length && <Text dim>Tu inicio está vacío. Elige qué mostrar en Widgets.</Text>}</View>;
   }
-  const left = ['hero', 'habits'], right = ['quick', 'water', 'goals'];
-  return wide ? <View style={{ flexDirection: 'row', gap: 16 }}><View style={{ flex: 1.15, gap: 16 }}>{col(left)}</View><View style={{ flex: 1, gap: 16 }}>{col(right)}</View></View> : <View style={{ gap: 16 }}>{col([...left, ...right])}</View>;
+  const left = ['hero', 'habits'], right = ['water', 'mood', 'goals'];
+  return <>{strip}{wide ? <View style={{ flexDirection: 'row', gap: 16 }}><View style={{ flex: 1.15, gap: 16 }}>{col(left)}</View><View style={{ flex: 1, gap: 16 }}>{col(right)}</View></View> : <View style={{ gap: 16 }}>{col([...left, ...right])}</View>}</>;
 }

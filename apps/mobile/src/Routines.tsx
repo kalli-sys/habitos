@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowDown, ArrowUp, Pencil, Plus, Repeat2, Timer as TimerIcon, X, type LucideIcon } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Pencil, Plus, Timer as TimerIcon, X, type LucideIcon } from 'lucide-react-native';
 import { areaNames, canTime, clockText, DEFAULT_WIDGETS, logTimer, moveItem, routineToday, sizeNames, timeText, undoDay, widgetHabit, WIDGETS, type Routine, type WidgetSize } from '@habitos/core';
 import { PctRing } from './marks';
 import { Fold, HabitRow } from './panels';
 import { Empty } from './screens';
 import { store } from './storage';
-import { Bar, Big, Card, Mono, Pad, Panel, s, success, tap, Text, useUi } from './ui';
+import { Bar, Big, Card, Small, Pad, Panel, s, success, tap, Text, useUi, Title } from './ui';
 
 export const ordered = (list: Routine[]) => [...list].sort((a, b) => (a.at ?? '99').localeCompare(b.at ?? '99'));
 
@@ -21,12 +21,12 @@ export function Routines() {
   const router = useRouter();
   const create = () => router.push('/rutina');
   if (!state.habits.some((h) => !h.archived)) return <Empty />;
-  if (!state.routines.length) return <Card style={{ alignItems: 'center', paddingVertical: 40 }}><Big size={30}>JUNTA TUS HÁBITOS</Big><Text dim style={{ textAlign: 'center' }}>Pon varios en orden, con su horario, y síguelos uno por uno. Lo que marques aquí cuenta también en cada hábito.</Text><Pad lit label="Crear una rutina" onPress={create} style={{ paddingHorizontal: 22 }} /></Card>;
+  if (!state.routines.length) return <Card style={{ alignItems: 'center', paddingVertical: 40 }}><Title>Junta tus hábitos</Title><Text dim style={{ textAlign: 'center' }}>Pon varios en orden, con su horario, y síguelos uno por uno. Lo que marques aquí cuenta también en cada hábito.</Text><Pad lit label="Crear una rutina" onPress={create} style={{ paddingHorizontal: 22 }} /></Card>;
   return (
     <>
       {ordered(state.routines).map((r) => { const t = routineToday(r, state.habits, idx, today); return (
         <Card key={r.id}><View style={[s.row, { gap: 14 }]}><PctRing size={72} value={(t.pct ?? 0) / 100}><Big size={22}>{t.pct === null ? '–' : `${t.pct}%`}</Big></PctRing>
-          <View style={{ flex: 1, gap: 3 }}><Big size={26}>{r.name.toLocaleUpperCase('es')}</Big><Mono>{[r.at && timeText(r.at), t.due.length ? `${t.done} de ${t.due.length} hoy` : 'hoy descansa'].filter(Boolean).join(' · ')}</Mono></View>
+          <View style={{ flex: 1, gap: 3 }}><Title size={19}>{r.name}</Title><Small>{[r.at && timeText(r.at), t.due.length ? `${t.done} de ${t.due.length} hoy` : 'hoy descansa'].filter(Boolean).join(' · ')}</Small></View>
           <IconButton icon={Pencil} label={`Editar ${r.name}`} onPress={() => router.push({ pathname: '/rutina', params: { id: r.id } })} /></View>
           {t.due.length > 0 && <Fold label="Ver hábitos">{t.due.map((h) => { const m = r.items.find((i) => i.habitId === h.id)?.minutes; return <HabitRow key={h.id} h={h} side={m && canTime(h) ? <Pressable accessibilityRole="button" accessibilityLabel={`Iniciar temporizador de ${m} minutos para ${h.name}`} onPress={() => { tap(); startTimer(h.id, m); }} style={[s.row, { minHeight: 44, paddingHorizontal: 13, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised, gap: 6 }]}><TimerIcon size={15} color={c.ink} /><Text size={14}>{m} min</Text></Pressable> : undefined} />; })}</Fold>}
         </Card>); })}
@@ -37,7 +37,7 @@ export function Routines() {
 
 export function RoutinesCard() {
   const { state, idx, today } = useUi();
-  return <Panel title="Rutinas" icon={Repeat2}>{ordered(state.routines).map((r) => { const t = routineToday(r, state.habits, idx, today); return <View key={r.id} style={{ gap: 6 }}><View style={[s.row, { justifyContent: 'space-between' }]}><Text bold size={15}>{r.name}</Text><Mono>{t.due.length ? `${t.done}/${t.due.length}` : 'descanso'}</Mono></View><Bar value={(t.pct ?? 0) / 100} /></View>; })}{!state.routines.length && <Text dim>Crea tu primera rutina en Hábitos, dentro de Rutinas.</Text>}</Panel>;
+  return <Panel title="Rutinas">{ordered(state.routines).map((r) => { const t = routineToday(r, state.habits, idx, today); return <View key={r.id} style={{ gap: 6 }}><View style={[s.row, { justifyContent: 'space-between' }]}><Text bold size={15}>{r.name}</Text><Small>{t.due.length ? `${t.done}/${t.due.length}` : 'descanso'}</Small></View><Bar value={(t.pct ?? 0) / 100} /></View>; })}{!state.routines.length && <Text dim>Crea tu primera rutina en Hábitos, dentro de Rutinas.</Text>}</Panel>;
 }
 
 /** Guarda la hora de término, así que no se atrasa si el teléfono se bloquea: al volver, registra lo que terminó. */
@@ -54,7 +54,7 @@ export function TimerBar() {
     stopTimer();
   });
   if (!timer || !h) return null;
-  return <View accessibilityRole="timer" accessibilityLabel={`Temporizador de ${h.name}`} style={[s.row, { width: '100%', maxWidth: 420, padding: 8, paddingLeft: 12, borderRadius: 34, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised }]}><PctRing size={44} value={Math.max(0, left) / (timer.minutes * 60_000)}><TimerIcon size={16} color={c.glow} /></PctRing><View style={{ flex: 1 }}><Text bold size={15}>{h.name}</Text><Mono size={11}>se registra al terminar</Mono></View><Big size={28}>{clockText(left)}</Big><IconButton icon={X} label="Cancelar temporizador" onPress={stopTimer} /></View>;
+  return <View accessibilityRole="timer" accessibilityLabel={`Temporizador de ${h.name}`} style={[s.row, { width: '100%', maxWidth: 420, padding: 8, paddingLeft: 12, borderRadius: 34, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised }]}><PctRing size={44} value={Math.max(0, left) / (timer.minutes * 60_000)}><TimerIcon size={16} color={c.glow} /></PctRing><View style={{ flex: 1 }}><Text bold size={15}>{h.name}</Text><Small size={11}>se registra al terminar</Small></View><Big size={28}>{clockText(left)}</Big><IconButton icon={X} label="Cancelar temporizador" onPress={stopTimer} /></View>;
 }
 
 export function Widgets() {

@@ -10,15 +10,15 @@ import { BoardView } from './BoardView';
 import { importPhotos } from './photos';
 import { IconButton } from './Routines';
 import { randomUUID, store } from './storage';
-import { Big, Button, Card, Chip, Field, Group, Mono, Pad, Panel, s, success, tap, Text, useUi } from './ui';
+import { Button, Card, Chip, Field, Group, Small, Pad, Panel, s, success, tap, Text, useUi, Title } from './ui';
 
 export function Vision() {
   const { state, c } = useUi();
   const router = useRouter();
   const wide = useWindowDimensions().width >= 720, create = () => router.push('/tablero-nuevo');
-  if (!state.boards.length) return <Card style={{ alignItems: 'center', paddingVertical: 40 }}><Big size={30} style={{ textAlign: 'center' }}>PON TU FUTURO A LA VISTA</Big><Text dim style={{ textAlign: 'center' }}>Reúne fotos, frases y dibujos de lo que quieres vivir, y vincúlalos con tus metas.</Text><Pad lit label="Crear un tablero" onPress={create} style={{ paddingHorizontal: 22 }} /></Card>;
+  if (!state.boards.length) return <Card style={{ alignItems: 'center', paddingVertical: 40 }}><Title style={{ textAlign: 'center' }}>Pon tu futuro a la vista</Title><Text dim style={{ textAlign: 'center' }}>Reúne fotos, frases y dibujos de lo que quieres vivir, y vincúlalos con tus metas.</Text><Pad lit label="Crear un tablero" onPress={create} style={{ paddingHorizontal: 22 }} /></Card>;
   return (
-    <>{byYear(state.boards).map((y) => <View key={y.year} style={{ gap: 12 }}><Mono accessibilityRole="header" style={{ color: c.label }}>{y.year}</Mono><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{y.boards.map((b) => { const done = b.items.filter((i) => i.doneOn).length; return (
+    <>{byYear(state.boards).map((y) => <View key={y.year} style={{ gap: 12 }}><Small accessibilityRole="header" style={{ color: c.label }}>{y.year}</Small><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{y.boards.map((b) => { const done = b.items.filter((i) => i.doneOn).length; return (
       <Pressable key={b.id} accessibilityRole="button" accessibilityLabel={`Abrir ${b.name}`} onPress={() => router.push({ pathname: '/tablero', params: { id: b.id } })} style={{ width: wide ? '31%' : '47%', gap: 4 }}><View pointerEvents="none"><BoardView board={b} /></View><Text bold style={{ marginTop: 6 }}>{b.name}</Text><Text dim size={13.5}>{b.items.length} {b.items.length === 1 ? 'elemento' : 'elementos'}{done > 0 && ` · ${done} ${done === 1 ? 'cumplida' : 'cumplidas'}`}</Text></Pressable>); })}</View></View>)}
       <Pad label="Nuevo tablero" onPress={create} /></>
   );
