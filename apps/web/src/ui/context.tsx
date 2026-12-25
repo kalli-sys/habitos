@@ -12,6 +12,8 @@ export interface Host {
   /** Entrega un archivo creado por la app. Falta donde no se permiten descargas. */
   save?: (name: string, data: Blob) => Promise<void>;
   account: ReactNode;
+  /** Con cuenta: cierra la sesión y quita los datos de este dispositivo, sin borrarlos de la nube. */
+  leave?: () => Promise<void>;
   notice?: ReactNode;
 }
 export interface Ui {

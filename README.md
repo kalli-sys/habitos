@@ -36,5 +36,16 @@ Sin probar o pendiente:
 - La app móvil se comprobó con `tsc`, su compilación y su versión de navegador, no en un iPhone o Android.
 - El diario todavía no tiene bloqueo con PIN o biometría, ni admite videos o documentos.
 - El horario de una rutina ordena la lista; todavía no envía recordatorios.
-- Sin proyecto de Supabase elegido, el acceso con cuenta (correo, Apple, Google y dos pasos) está escrito en la web, pero no se ha probado contra un servidor real. Se activa con las variables de `apps/web/.env.example`.
-- Falta la sincronización entre dispositivos y las secciones marcadas con `phase` en `packages/core/src/nav.ts`.
+- Las cuentas y la nube están escritas en web y móvil, pero apagadas: el proyecto de Supabase todavía no existe. Se probaron con un servidor simulado sobre PostgreSQL, no con Supabase real. En móvil faltan Apple y Google; solo hay correo.
+- Faltan las secciones marcadas con `phase` en `packages/core/src/nav.ts`.
+
+## Cuentas, nube y app de familia
+
+Habitos compartirá el proyecto de Supabase y la cuenta con la app de familia. Para encenderlo:
+
+1. Aplicar `supabase/migrations`. Todo queda en el esquema `habitos` y en el espacio de archivos `habitos`; no toca lo de la otra app.
+2. En la API del proyecto, agregar `habitos` a los esquemas expuestos.
+3. Llenar `.env.local` en `apps/web` y `apps/mobile` a partir de sus `.env.example`. Solo la clave publicable, nunca la secreta.
+4. Cuando existan las tablas de la app de familia, adaptar `supabase/familia/viajes.sql` y convertirlo en migración.
+
+`habitos.records` guarda un registro por hábito, entrada, meta, etcétera, tal como lo valida la app. Sustituye las tablas separadas del plan original, que no seguían el modelo actual. La lógica está en `packages/core/src/cloud.ts`: guarda primero en el dispositivo, sube y baja cambios, y si dos dispositivos cambian la misma entrada conserva las dos versiones. Un viaje terminado crea una sola entrada en el Diario; eliminarla no la trae de vuelta.

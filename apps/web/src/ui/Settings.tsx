@@ -9,7 +9,7 @@ export function Settings() {
   const { state, store, host, today, toast } = useUi();
   const s = state.settings;
   const file = useRef<HTMLInputElement>(null);
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState(false), [leaving, setLeaving] = useState(false);
   const [error, setError] = useState('');
 
   async function download() {
@@ -42,10 +42,11 @@ export function Settings() {
       {host.account}
       <section><h2 className="inset-title">Tus datos</h2><div className="inset">
         {host.files && <><button onClick={() => void download()}><b>Descargar una copia</b></button><button onClick={() => file.current?.click()}><b>Restaurar una copia</b></button></>}
-        {sure ? <><button className="bad" onClick={() => { const before = state; store.replace({ ...emptyState(), settings: s }); setSure(false); toast('Datos borrados', () => store.replace(before)); }}><b>Sí, borrar todos los hábitos y registros</b></button><button onClick={() => setSure(false)}><b>Cancelar</b></button></>
+        {host.leave ? <button className="bad" disabled={leaving} onClick={() => { setError(''); setLeaving(true); void host.leave!().catch((x: Error) => { setError(x.message); setLeaving(false); }); }}><b>{leaving ? 'Guardando en tu cuenta…' : 'Cerrar sesión y quitar mis datos de aquí'}</b></button>
+          : sure ? <><button className="bad" onClick={() => { const before = state; store.replace({ ...emptyState(), settings: s }); setSure(false); toast('Datos borrados', () => store.replace(before)); }}><b>Sí, borrar todos los hábitos y registros</b></button><button onClick={() => setSure(false)}><b>Cancelar</b></button></>
           : <button className="bad" onClick={() => setSure(true)}><b>Borrar datos de este dispositivo</b></button>}</div>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); e.target.value = ''; }} />
-        <p className="inset-note">Tus registros se guardan solo en este dispositivo.{host.files && ' La copia incluye las fotos, los audios y los archivos.'}</p>
+        <p className="inset-note">{host.leave ? 'Tus registros se guardan en este dispositivo y en tu cuenta.' : 'Tus registros se guardan solo en este dispositivo.'}{host.files && ' La copia incluye las fotos, los audios y los archivos.'}</p>
         {error && <p className="error" role="alert">{error}</p>}</section>
     </div>
   );

@@ -24,10 +24,12 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
     t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => bad(t.error);
   });
 }
+/** Avisa cuando llega un archivo, por ejemplo desde la nube. */
+const arrived = new Set<(id: string) => void>();
 export async function putPhoto(url: string, id: string = crypto.randomUUID(), cache = true): Promise<string> {
   const v = { url, at: Date.now() };
   if (cache || !(await open())) memory.set(id, v);
-  try { await run('readwrite', (s) => s.put(v, id)); } catch { memory.delete(id); throw new Error('No hay espacio para guardar el archivo en este dispositivo.'); }
+  try { await run('readwrite', (s) => s.put(v, id)); arrived.forEach((f) => f(id)); } catch { memory.delete(id); throw new Error('No hay espacio para guardar el archivo en este dispositivo.'); }
   return id;
 }
 export async function getPhoto(id: string): Promise<string | undefined> {
@@ -38,17 +40,23 @@ export async function getPhoto(id: string): Promise<string | undefined> {
   if (v && !/^data:(application|video|text)\//.test(v.url)) memory.set(id, v);
   return v?.url;
 }
+export const hasPhoto = async (id: string): Promise<boolean> => memory.has(id) || Boolean(await run<number>('readonly', (s) => s.count(id)).catch(() => 0));
 /** Borra los archivos que nada usa. Espera un día para que «Deshacer» siempre las encuentre. */
-export async function cleanPhotos(used: Set<string>): Promise<void> {
+export async function cleanPhotos(used: Set<string>, now = false): Promise<void> {
   const d = await open();
   if (!d) return;
-  const limit = Date.now() - 86_400_000, s = d.transaction('fotos', 'readwrite').objectStore('fotos'), r = s.openCursor();
+  if (now) memory.clear();
+  const limit = now ? Infinity : Date.now() - 86_400_000, s = d.transaction('fotos', 'readwrite').objectStore('fotos'), r = s.openCursor();
   r.onsuccess = () => { const c = r.result; if (!c) return; if (!used.has(String(c.key)) && (c.value as Saved).at < limit) c.delete(); c.continue(); };
 }
 /** null mientras carga; cadena vacía si la foto no está en este dispositivo. */
 export function usePhoto(id?: string): string | null {
   const [got, setGot] = useState<{ id: string; url: string } | null>(null);
-  useEffect(() => { let on = true; if (id) void getPhoto(id).then((url) => { if (on) setGot({ id, url: url ?? '' }); }); return () => { on = false; }; }, [id]);
+  useEffect(() => {
+    if (!id) return;
+    let on = true; const load = () => void getPhoto(id).then((url) => { if (on) setGot({ id, url: url ?? '' }); }), late = (x: string) => { if (x === id) load(); };
+    load(); arrived.add(late); return () => { on = false; arrived.delete(late); };
+  }, [id]);
   return id ? memory.get(id)?.url ?? (got?.id === id ? got.url : null) : null;
 }
 export const loadImage = (url: string) => new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('No se pudo abrir esa imagen. Prueba con una JPG o PNG.')); i.src = url; });

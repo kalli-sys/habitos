@@ -1,7 +1,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { randomUUID } from 'expo-crypto';
 import { shareAsync } from 'expo-sharing';
-import { MAX_FILE, type Taken } from '@habitos/core';
+import { useSyncExternalStore } from 'react';
+import { MAX_FILE, type Media, type Taken } from '@habitos/core';
 import { pick, pickDocs, shoot, shrink, shrinkFile } from './pick';
 
 /** Copias privadas dentro de la app: siguen aquí aunque la foto se borre de la fototeca. */
@@ -50,8 +51,8 @@ export async function openDoc(d: Doc): Promise<boolean> {
 }
 
 /** Borra los archivos que nada usa. Espera un día para que «Deshacer» siempre los encuentre. */
-export function cleanPhotos(used: Set<string>): void {
-  const limit = Date.now() - 86_400_000;
+export function cleanPhotos(used: Set<string>, now = false): void {
+  const limit = now ? Infinity : Date.now() - 86_400_000;
   for (const f of folder().list()) if (f instanceof File && !used.has(f.name.replace(/\.[^.]*$/, '')) && (f.modificationTime ?? Date.now()) < limit) f.delete();
 }
 
@@ -72,3 +73,14 @@ export async function takeMedia(name: string, size: number, read: () => Promise<
     await temp.copy(paper(own)); return { id: own, kind: 'file', name: name.replace(/ \([\da-f]{8}\)(?=\.[^.]+$|$)/, ''), type: temp.type ?? '', size };
   } finally { if (temp.exists) temp.delete(); }
 }
+
+// Nube -----------------------------------------------------------------------------
+const arrived = new Set<() => void>(); let arrivals = 0;
+/** Vuelve a dibujar cuando llega un archivo desde la nube. */
+export const useArrivals = () => useSyncExternalStore((f) => { arrived.add(f); return () => { arrived.delete(f); }; }, () => arrivals);
+const paperInk = (id: string) => new File(folder(), `${id}.hoja`), spot = { ...place, ink: paperInk }, types = { photo: 'image/jpeg', audio: 'audio/mp4', file: 'application/octet-stream', ink: 'application/json' };
+export const media: Media = {
+  has: async (id, kind) => spot[kind](id).exists,
+  async read(id, kind) { const f = spot[kind](id); if (!f.exists) return null; const u = await f.bytes(); return { body: u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength), type: types[kind] }; },
+  async write(id, kind, d) { await spot[kind](id).write(new Uint8Array(d.body)); arrivals++; arrived.forEach((f) => f()); },
+};

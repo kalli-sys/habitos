@@ -1,63 +1,65 @@
 -- Cada bloque falla con una excepción si la protección no funciona.
 \set ON_ERROR_STOP on
-insert into auth.users values ('aaaaaaaa-0000-4000-8000-000000000001', '{"name":"Ana"}'), ('bbbbbbbb-0000-4000-8000-000000000002', '{}');
+\set ana 'aaaaaaaa-0000-4000-8000-000000000001'
+\set beto 'bbbbbbbb-0000-4000-8000-000000000002'
+insert into auth.users values (:'ana'), (:'beto');
+insert into public.family_members values ('x', :'ana'), ('x', :'beto'), ('otra', gen_random_uuid());
+insert into public.trips values ('c0000000-0000-4000-8000-000000000001', 'x', 'Oaxaca', '2026-12-12', '2026-12-15', 'Oaxaca'), ('c0000000-0000-4000-8000-000000000002', 'otra', 'Ajeno', '2026-12-12', null, null);
+insert into public.trip_photos (trip_id, bucket, path) values ('c0000000-0000-4000-8000-000000000001', 'familia', 'x/1.jpg');
 
 do $$ begin
-  assert (select count(*) from public.profiles) = 2, 'el perfil no se crea con la cuenta';
-  assert not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity), 'hay tablas sin RLS';
-  assert not exists (select 1 from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'), 'una visita sin sesión tiene permisos';
-  assert not exists (select 1 from pg_class c where relnamespace = 'public'::regnamespace and relkind = 'r' and not exists (select 1 from pg_policy where polrelid = c.oid)), 'hay tablas sin políticas';
+  assert not exists (select 1 from pg_class where relnamespace = 'habitos'::regnamespace and relkind = 'r' and not relrowsecurity), 'hay tablas sin RLS';
+  assert not has_schema_privilege('anon', 'habitos', 'usage'), 'una visita sin sesión puede entrar';
+  assert not exists (select 1 from public.antes b join pg_class c on c.oid = b.tabla::regclass where b.permisos is distinct from c.relacl::text
+    or columnas <> (select count(*) from pg_attribute a where a.attrelid = c.oid and attnum > 0) or politicas <> (select count(*) from pg_policy p where p.polrelid = c.oid)
+    or disparadores <> (select count(*) from pg_trigger g where g.tgrelid = c.oid and not exists (select 1 from pg_constraint k where k.oid = g.tgconstraint and k.connamespace = 'habitos'::regnamespace))), 'la migración cambió tablas de la otra app';
 end $$;
 
 set role authenticated;
-select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001', false) \g /dev/null
-insert into public.habits (id, user_id, name, start_on) values ('a1000000-0000-4000-8000-000000000001', auth.uid(), 'Leer', '2026-12-01');
-insert into public.habit_logs (id, user_id, habit_id, day, value) values ('a2000000-0000-4000-8000-000000000001', auth.uid(), 'a1000000-0000-4000-8000-000000000001', '2026-12-24', 20);
--- Reintento del mismo registro: no debe duplicar.
-insert into public.habit_logs (id, user_id, habit_id, day, value) values ('a2000000-0000-4000-8000-000000000001', auth.uid(), 'a1000000-0000-4000-8000-000000000001', '2026-12-24', 20) on conflict (id) do update set value = excluded.value;
-insert into public.journals (id, user_id, name) values ('a3000000-0000-4000-8000-000000000001', auth.uid(), 'Personal');
-insert into public.journal_entries (id, user_id, journal_id, day) values ('a4000000-0000-4000-8000-000000000001', auth.uid(), 'a3000000-0000-4000-8000-000000000001', '2026-12-24');
-insert into storage.objects (bucket_id, name) values ('media', auth.uid() || '/foto.jpg');
-do $$ begin
-  assert (select count(*) from public.habit_logs) = 1, 'el reintento duplicó el registro';
-  update public.journal_entries set title = 'uno', revision = 1;
-  begin
-    update public.journal_entries set title = 'dos', revision = 1;
-    raise exception 'FALLO: se sobrescribió una versión más nueva';
-  exception when serialization_failure then null; end;
-  assert (select title from public.journal_entries) = 'uno', 'se perdió el primer cambio';
+select set_config('request.jwt.claim.sub', :'ana', false) \g /dev/null
+do $$
+declare a bigint; b bigint; n int;
+begin
+  select seq into a from habitos.push('[{"kind":"entry","id":"e1","data":{"text":"uno"},"base":0}]');
+  assert a is not null, 'no se guardó';
+  assert not exists (select 1 from habitos.push('[{"kind":"entry","id":"e1","data":{"text":"uno"},"base":0}]')), 'el reintento se tomó como nuevo';
+  select seq into b from habitos.push(jsonb_build_array(jsonb_build_object('kind', 'entry', 'id', 'e1', 'data', '{"text":"dos"}'::jsonb, 'base', a)));
+  assert b > a, 'el cambio no avanzó';
+  assert not exists (select 1 from habitos.push(jsonb_build_array(jsonb_build_object('kind', 'entry', 'id', 'e1', 'data', '{"text":"viejo"}'::jsonb, 'base', a)))), 'se sobrescribió una versión más nueva';
+  assert (select data ->> 'text' from habitos.records where id = 'e1') = 'dos', 'se perdió el cambio';
+  perform habitos.push('[{"kind":"goal","id":"g1","data":{},"base":0},{"kind":"goal","id":"g2","data":null,"base":0}]');
+  assert (select count(*) from habitos.records) = 3 and (select data is null from habitos.records where id = 'g2'), 'falló guardar varios';
+  begin perform habitos.push('[{"kind":"otro","id":"x","data":{},"base":0}]'); raise exception 'FALLO: tipo desconocido aceptado'; exception when check_violation then null; end;
+  begin perform habitos.push(jsonb_build_array(jsonb_build_object('kind', 'entry', 'id', 'x', 'data', jsonb_build_object('t', repeat('a', 4000001)), 'base', 0))); raise exception 'FALLO: registro enorme aceptado'; exception when check_violation then null; end;
+  insert into storage.objects (bucket_id, name) values ('habitos', auth.uid() || '/foto');
+  select count(*) into n from habitos.trips; assert n = 1, 'se ven viajes de otra familia';
+  assert (select photos -> 0 ->> 'path' from habitos.trips) = 'x/1.jpg', 'faltan las fotos del viaje';
 end $$;
 
-select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-000000000002', false) \g /dev/null
+select set_config('request.jwt.claim.sub', :'beto', false) \g /dev/null
 do $$
-declare t record; n bigint;
+declare n bigint;
 begin
-  for t in select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname <> 'achievements' loop
-    execute format('select count(*) from public.%I where user_id is distinct from auth.uid()', t.relname) into n;
-    assert n = 0, 'se ven datos ajenos en ' || t.relname;
-  end loop;
+  assert (select count(*) from habitos.records) = 0, 'se ve el diario de otra persona de la familia';
   assert (select count(*) from storage.objects) = 0, 'se ven archivos ajenos';
-  update public.habits set name = 'robado'; get diagnostics n = row_count; assert n = 0, 'se modificó un hábito ajeno';
-  delete from public.habits; get diagnostics n = row_count; assert n = 0, 'se borró un hábito ajeno';
-  begin
-    insert into public.habits (id, user_id, name, start_on) values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', 'x', '2026-12-01');
-    raise exception 'FALLO: se creó un hábito a nombre de otra persona';
-  exception when insufficient_privilege then null; end;
-  begin
-    insert into public.habit_logs (id, user_id, habit_id, day, value) values (gen_random_uuid(), auth.uid(), 'a1000000-0000-4000-8000-000000000001', '2026-12-24', 1);
-    raise exception 'FALLO: un registro apunta a un hábito ajeno';
-  exception when foreign_key_violation then null; end;
-  begin
-    insert into storage.objects (bucket_id, name) values ('media', 'aaaaaaaa-0000-4000-8000-000000000001/x.jpg');
-    raise exception 'FALLO: se subió un archivo a la carpeta de otra persona';
-  exception when insufficient_privilege then null; end;
-  begin
-    insert into public.achievements values ('x','x','x','x','x','{}',0);
-    raise exception 'FALLO: se modificó el catálogo de logros';
-  exception when insufficient_privilege then null; end;
+  assert (select count(*) from habitos.trips) = 1, 'no llega el viaje compartido';
+  update habitos.records set data = '{}'; get diagnostics n = row_count; assert n = 0, 'se modificó algo ajeno';
+  delete from habitos.records; get diagnostics n = row_count; assert n = 0, 'se borró algo ajeno';
+  begin insert into habitos.records (user_id, kind, id, data) values ('aaaaaaaa-0000-4000-8000-000000000001', 'entry', 'z', '{}'); raise exception 'FALLO: se creó algo a nombre de otra persona'; exception when insufficient_privilege then null; end;
+  begin insert into storage.objects (bucket_id, name) values ('habitos', 'aaaaaaaa-0000-4000-8000-000000000001/x'); raise exception 'FALLO: se subió un archivo a la carpeta de otra persona'; exception when insufficient_privilege then null; end;
+  begin insert into storage.objects (bucket_id, name) values ('familia', 'x/2.jpg'); raise exception 'FALLO: Habitos abrió permisos en el espacio de la otra app'; exception when insufficient_privilege then null; end;
+end $$;
+
+-- Con dos pasos activados, una sesión que solo escribió la contraseña no ve nada.
+reset role; insert into auth.mfa_factors (user_id, status) values (:'ana', 'verified'); set role authenticated;
+select set_config('request.jwt.claim.sub', :'ana', false) \g /dev/null
+do $$ begin
+  assert (select count(*) from habitos.records) = 0 and (select count(*) from storage.objects) = 0, 'se lee sin el segundo paso';
+  perform set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+  assert (select count(*) from habitos.records) = 3, 'no se lee con el segundo paso';
 end $$;
 reset role;
 
-delete from auth.users where id = 'aaaaaaaa-0000-4000-8000-000000000001';
-do $$ begin assert (select count(*) from public.habits) = 0 and (select count(*) from public.journal_entries) = 0, 'al borrar la cuenta quedan datos'; end $$;
-select 'Base de datos: ' || count(*) || ' tablas, todas las comprobaciones pasaron' from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r';
+delete from auth.users where id = :'ana';
+do $$ begin assert (select count(*) from habitos.records) = 0, 'al borrar la cuenta quedan datos'; end $$;
+select 'Base de datos: todas las comprobaciones pasaron';

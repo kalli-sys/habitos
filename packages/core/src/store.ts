@@ -12,7 +12,7 @@ export interface KeyValue { get(key: string): string | null; set(key: string, va
 
 export const emptyState = (): AppState => ({
   version: 1, settings: { name: '', theme: 'dark', motion: 'system' }, habits: [], logs: [],
-  sleep: [], checkins: [], lines: [], entries: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [],
+  sleep: [], checkins: [], lines: [], entries: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [], trips: [],
 });
 
 const KEY = 'habitos.state';

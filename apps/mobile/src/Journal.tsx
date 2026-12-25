@@ -6,7 +6,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { ChevronLeft, ChevronRight, FileText, Heart, LayoutGrid, List, Mic, Paperclip, Pause, PenLine, Play, RefreshCw, Search, X } from 'lucide-react-native';
 import { addDays, byMonth, clock, entryName, findEntries, formatDay, MAX_AUDIO_SECONDS, monthEnd, monthStart, plainText, promptFor, tagsOf, weekday, type Entry } from '@habitos/core';
 import { capital, MOODS } from './panels';
-import { audioUri, photoUri, saveAudio } from './photos';
+import { audioUri, photoUri, saveAudio, useArrivals } from './photos';
 import { IconButton } from './Routines';
 import { prefs } from './storage';
 import { Card, Chip, Field, Group, Small, Pad, Panel, s, Text, useUi, Title } from './ui';
@@ -47,7 +47,7 @@ export function Mosaic({ photos, ratio, render }: { photos: string[]; ratio: num
 export const More = ({ n }: { n: number }) => (n > 0 ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: '#00000073' }}><Text bold size={20} style={{ color: '#fff' }}>+{n}</Text></View> : null);
 export const cover = { width: '100%', height: '100%' } as const;
 const Month = ({ day }: { day: string }) => <Small accessibilityRole="header">{capital(formatDay(day, { month: 'long', year: 'numeric' }))}</Small>;
-export const Photo = ({ id, style, label }: { id: string; style: object; label?: string }) => { const { c } = useUi(), uri = photoUri(id); return uri ? <Image source={{ uri }} style={style} resizeMode="cover" accessibilityLabel={label} /> : <View style={[style, { backgroundColor: c.raised, justifyContent: 'center', padding: 6 }]}><Text dim size={12}>No está en este dispositivo</Text></View>; };
+export const Photo = ({ id, style, label }: { id: string; style: object; label?: string }) => { const { c } = useUi(); useArrivals(); const uri = photoUri(id); return uri ? <Image source={{ uri }} style={style} resizeMode="cover" accessibilityLabel={label} /> : <View style={[style, { backgroundColor: c.raised, justifyContent: 'center', padding: 6 }]}><Text dim size={12}>No está en este dispositivo</Text></View>; };
 
 function Listing({ entries, compact }: { entries: Entry[]; compact?: boolean }) {
   const { c } = useUi();

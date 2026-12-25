@@ -1,10 +1,11 @@
 'use client';
 import { usePathname, useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createStore, type Store } from '@habitos/core';
-import { accountsEnabled } from '@/lib/supabase';
+import { accountsEnabled, browserClient } from '@/lib/supabase';
 import { App } from './App';
 import { AccountPanel } from './Account';
+import { clearDevice, watchCloud } from './cloud';
 import type { Host } from './context';
 
 let shared: Store | null = null;
@@ -27,7 +28,9 @@ export function NextApp() {
     href: (t, s) => `/${s ? `${t}/${s}` : t}`,
     go: (t, s) => router.push(`/${s ? `${t}/${s}` : t}`),
     files: true, save,
-    account: accountsEnabled ? <AccountPanel /> : null,
+    account: accountsEnabled ? <AccountPanel store={browserStore()} /> : null,
+    leave: accountsEnabled ? async () => { await clearDevice(browserStore(), true); await browserClient().auth.signOut({ scope: 'local' }); location.assign('/acceso'); } : undefined,
   }), [getStore, router]);
+  useEffect(() => (accountsEnabled ? watchCloud(browserStore()) : undefined), []);
   return <App host={host} route={[tab, sub]} />;
 }

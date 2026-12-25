@@ -1,3 +1,4 @@
+import type { Media } from '@habitos/core';
 import { pick, pickDocs, shoot, shrink, shrinkFile } from './pick';
 
 // En el navegador esta app solo se usa para pruebas: las fotos duran mientras la página siga abierta.
@@ -20,4 +21,10 @@ export async function importDocs(): Promise<{ photos: string[]; files: Doc[]; bi
   return out;
 }
 export async function openDoc(d: Doc): Promise<boolean> { return memory.has(d.id); }
-export const cleanPhotos = (_used: Set<string>): void => {};
+export const cleanPhotos = (_used: Set<string>, _now = false): void => {};
+export const useArrivals = () => 0;
+export const media: Media = {
+  has: async (id) => memory.has(id),
+  async read(id) { const u = memory.get(id); if (!u) return null; const r = await fetch(u); return { body: await r.arrayBuffer(), type: r.headers.get('content-type') ?? 'image/jpeg' }; },
+  async write(id, _, d) { memory.set(id, URL.createObjectURL(new Blob([d.body], { type: d.type }))); },
+};

@@ -71,6 +71,8 @@ export const entrySchema = z.object({
   logId: z.uuid().optional(),
   versions: z.array(z.object({ at: stamp, title: z.string(), text: z.string() })).max(10), at: stamp, updatedAt: stamp,
 });
+/** Viaje de la app de familia que ya llegó al diario. `updatedAt` es la fecha con que se creó su entrada. */
+export const tripMarkSchema = z.object({ id: z.string().min(1).max(80), print: z.string().max(60), updatedAt: stamp });
 export const wheelAreaSchema = z.object({ id: z.string().max(40), name: z.string().trim().min(1, 'Escribe un nombre para cada área').max(24) });
 export const wheelSchema = z.object({ day, scores: z.record(z.string(), z.number().int().min(1).max(10)), updatedAt: stamp });
 export const goalSchema = z.object({
@@ -134,6 +136,7 @@ export const stateSchema = z.object({
   map: z.array(mapNodeSchema).default([]),
   routines: z.array(routineSchema).default([]),
   boards: z.array(boardSchema).default([]),
+  trips: z.array(tripMarkSchema).default([]),
   /** Distribución elegida del inicio. Sin ella se usa la inicial. */
   widgets: z.array(widgetSchema).optional(),
 });
