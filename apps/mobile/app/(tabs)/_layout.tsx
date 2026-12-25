@@ -29,7 +29,7 @@ export default function Layout() {
                 style={wide ? { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 46, paddingHorizontal: 12, borderRadius: 12, backgroundColor: on ? c.raised : 'transparent' }
                   : { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, height: 58 }}>
                 <I size={22} strokeWidth={on && !wide ? 2.1 : 1.6} color={on ? c.ink : wide ? c.ink2 : c.ink3} />
-                <Text size={wide ? 16 : 11} bold style={{ color: on ? c.ink : wide ? c.ink2 : c.ink3 }} numberOfLines={1} maxFontSizeMultiplier={wide ? undefined : 1.3}>{t.label}</Text>
+                <Text size={wide ? 16 : 11} bold style={{ color: on ? c.ink : wide ? c.ink2 : c.ink3 }} numberOfLines={1} adjustsFontSizeToFit={!wide} maxFontSizeMultiplier={wide ? undefined : 1.3}>{t.label}</Text>
               </Pressable>
             );
           })}

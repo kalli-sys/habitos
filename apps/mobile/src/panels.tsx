@@ -184,7 +184,7 @@ export function Move({ h }: { h: Habit }) {
     <Panel title={h.name}>
       <View style={[s.row, { gap: 20 }]}><PctRing size={92} width={3} value={v / t} color={color}><I size={24} strokeWidth={1.5} color={color} /></PctRing>
         <View style={{ flex: 1, gap: 10 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}><Big size={42}>{formatNumber(v)}</Big><Text dim>de {formatNumber(t)} {h.unit}</Text></View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>{[-h.step, h.step, h.step * 2].map((n) => <Pad key={n} style={{ flex: 1 }} label={`${n > 0 ? '+' : '−'}${formatNumber(Math.abs(n))}`} name={`${n > 0 ? 'Sumar' : 'Restar'} ${formatNumber(Math.abs(n))} ${h.unit}`} disabled={n < 0 && !v} onPress={() => log(h, n)} />)}</View></View></View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>{[-h.step, h.step, h.step * 2].map((n) => <Pad key={n} style={{ flex: 1, minWidth: 38, paddingHorizontal: 4 }} label={`${n > 0 ? '+' : '−'}${formatNumber(Math.abs(n))}`} name={`${n > 0 ? 'Sumar' : 'Restar'} ${formatNumber(Math.abs(n))} ${h.unit}`} disabled={n < 0 && !v} onPress={() => log(h, n)} />)}</View></View></View>
     </Panel>
   );
 }

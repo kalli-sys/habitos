@@ -3,6 +3,10 @@ import { HankenGrotesk_300Light } from '@expo-google-fonts/hanken-grotesk/300Lig
 import { HankenGrotesk_400Regular } from '@expo-google-fonts/hanken-grotesk/400Regular';
 import { HankenGrotesk_500Medium } from '@expo-google-fonts/hanken-grotesk/500Medium';
 import { HankenGrotesk_600SemiBold } from '@expo-google-fonts/hanken-grotesk/600SemiBold';
+import { Newsreader_400Regular } from '@expo-google-fonts/newsreader/400Regular';
+import { Newsreader_400Regular_Italic } from '@expo-google-fonts/newsreader/400Regular_Italic';
+import { Newsreader_600SemiBold } from '@expo-google-fonts/newsreader/600SemiBold';
+import { Newsreader_600SemiBold_Italic } from '@expo-google-fonts/newsreader/600SemiBold_Italic';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, View } from 'react-native';
@@ -15,7 +19,7 @@ import { TimerBar } from '../src/Routines';
 import { Text, UiProvider, useUi } from '../src/ui';
 
 export default function Layout() {
-  const [ready, failed] = useFonts({ HankenGrotesk_300Light, HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold });
+  const [ready, failed] = useFonts({ HankenGrotesk_300Light, HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, Newsreader_400Regular, Newsreader_400Regular_Italic, Newsreader_600SemiBold, Newsreader_600SemiBold_Italic });
   // Si algo no se pudo leer, no se borra ningún archivo: podría pertenecer a lo que falta.
   useEffect(() => { try { if (!store.saveError()) cleanPhotos(usedFiles(store.getState())); } catch { /* se intenta de nuevo en el próximo inicio */ } }, []);
   // Si una fuente no carga, la app abre igual con la del sistema.
