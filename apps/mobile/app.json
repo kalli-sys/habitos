@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Habitos",
+    "slug": "habitos",
+    "scheme": "habitos",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#090B12",
+    "icon": "./assets/icon.png",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "app.habitos.mobile" },
+    "android": { "package": "app.habitos.mobile", "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#090B12" } },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router", "expo-sqlite", ["expo-splash-screen", { "backgroundColor": "#090B12", "image": "./assets/icon.png", "imageWidth": 160 }]]
+  }
+}

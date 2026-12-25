@@ -1,13 +1,17 @@
 'use client';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Plus, Settings as Gear } from 'lucide-react';
-import { formatDay, resolveRoute, TABS, type Habit, type Store } from '@habitos/core';
-import { areaVar } from './charts';
+import { resolveRoute, TABS, type Goal, type Habit, type Store } from '@habitos/core';
 import { Link, logIndex, UiContext, useStoreState, useToday, type Host, type Ui } from './context';
 import { HabitForm, HabitSheet } from './HabitDialogs';
 import { tabIcons } from './icons';
-import { Activity, All, Home, Planned, Stats, Today } from './screens';
+import { GoalMap } from './GoalMap';
+import { Goals, GoalSheet } from './Goals';
+import { Home } from './panels';
+import { Activity, All, Planned, Stats, Today } from './screens';
 import { Settings } from './Settings';
+import { Emotions, Entries, Health } from './Wellness';
+import { Wheel } from './Wheel';
 
 const noop = () => () => {};
 
@@ -17,22 +21,17 @@ export function App(props: { host: Host; route: [string?, string?] }) {
   return ready ? <Ready {...props} /> : <div className="boot" role="status">Cargando…</div>;
 }
 
-const greeting = (name: string) => {
-  const h = new Date().getHours();
-  const g = h < 5 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
-  return name ? `${g}, ${name}` : g;
-};
-
 function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const store: Store = host.getStore();
   const state = useStoreState(store);
   const today = useToday();
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ h: Habit | null } | null>(null);
+  const [goal, setGoal] = useState<{ g: Goal | null; seed?: string } | null>(null);
   const [msg, setMsg] = useState<{ text: string; undo?: () => void; n: number } | null>(null);
   const settings = route[0] === 'ajustes';
   const { tab, sub } = resolveRoute(route[0], route[1]);
-  const { theme, motion, name } = state.settings;
+  const { theme, motion } = state.settings;
 
   useEffect(() => {
     const el = document.documentElement;
@@ -48,7 +47,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
 
   const ui = useMemo<Ui>(() => ({
     host, store, state, idx: logIndex(state), today,
-    openHabit: setOpen, editHabit: (h) => setEdit({ h }),
+    openHabit: setOpen, editHabit: (h) => setEdit({ h }), editGoal: (g, seed) => setGoal({ g, seed }),
     toast: (text, undo) => setMsg({ text, undo, n: Date.now() }),
   }), [host, store, state, today]);
 
@@ -56,54 +55,52 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const screens: Record<string, React.ReactNode> = {
     'inicio/resumen': <Home />, 'inicio/actividad': <Activity />,
     'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/estadisticas': <Stats />,
+    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />,
+    'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,
+    'diario/entradas': <Entries />,
   };
   const error = store.saveError();
   return (
     <UiContext.Provider value={ui}>
       <div className="shell">
         <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Ir al contenido</a>
-        <nav className="side" aria-label="Principal">
-          <Link tab="inicio" className="brand"><Mark />Habitos</Link>
-          {TABS.map((t) => { const I = tabIcons[t.id]; const on = !settings && t.id === tab.id; return (
-            <div key={t.id} style={{ '--c': areaVar(t.area) } as React.CSSProperties}>
-              <Link tab={t.id} className="side-tab" aria-current={on ? 'page' : undefined}><I size={19} strokeWidth={1.9} aria-hidden />{t.label}</Link>
-              {on && <ul>{t.subs.map((s) => <li key={s.id}><Link tab={t.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link></li>)}</ul>}
-            </div>); })}
-          <Link tab="ajustes" className="side-tab end" aria-current={settings ? 'page' : undefined}><Gear size={19} strokeWidth={1.9} aria-hidden />Ajustes</Link>
-        </nav>
-        <main id="main" tabIndex={-1} style={{ '--c': areaVar(tab.area) } as React.CSSProperties}>
+        <header className="bar-top">
+          <Link tab="inicio" className="brand"><Mark /><span>Habitos</span></Link>
+          <nav className="pills" aria-label="Principal">{TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={17} strokeWidth={2} aria-hidden />{t.label}</Link>; })}</nav>
+          <div className="row end"><Clock />{(tab.id === 'habitos' || tab.id === 'inicio') && !settings && <button className="round lit" aria-label="Nuevo hábito" onClick={() => setEdit({ h: null })}><Plus size={19} /></button>}
+            {tab.id === 'metas' && !settings && <button className="round lit" aria-label="Nueva meta" onClick={() => setGoal({ g: null })}><Plus size={19} /></button>}
+            <Link tab="ajustes" className="round" aria-label="Ajustes" aria-current={settings ? 'page' : undefined}><Gear size={18} /></Link></div>
+        </header>
+        <main id="main" tabIndex={-1}>
           {host.notice}
           {error && <p className="banner" role="alert">{error}</p>}
-          <header className="top">
-            <div><h1>{settings ? 'Ajustes' : key === 'inicio/resumen' ? greeting(name) : tab.label}</h1>
-              {!settings && tab.id === 'inicio' && <p className="muted cap">{formatDay(today)}</p>}</div>
-            <div className="row">
-              {!settings && (tab.id === 'habitos' || tab.id === 'inicio') && <button className="btn new" onClick={() => setEdit({ h: null })}><Plus size={18} /><span>Nuevo hábito</span></button>}
-              <Link tab="ajustes" className="icon-btn only-phone" aria-label="Ajustes"><Gear size={20} /></Link>
-            </div>
-          </header>
-          {!settings && <div className="subs only-phone" role="navigation" aria-label={`Secciones de ${tab.label}`}>{tab.subs.map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</div>}
-          {!settings && tab.id !== 'inicio' && <h2 className="subtitle">{sub.label}</h2>}
-          {settings ? <Settings /> : screens[key] ?? <Planned sub={sub} color={areaVar(tab.area)} />}
+          <div className="top">{key !== 'inicio/resumen' || settings ? <h1>{settings ? 'Ajustes' : sub.label}</h1> : null}
+            {!settings && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{tab.subs.map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>
+          {settings ? <Settings /> : screens[key] ?? <Planned sub={sub} />}
         </main>
         <nav className="dock" aria-label="Principal">
-          {TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} style={{ '--c': areaVar(t.area) } as React.CSSProperties} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={22} strokeWidth={1.9} aria-hidden /><span>{t.label}</span></Link>; })}
+          {TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={22} strokeWidth={1.9} aria-hidden /><span>{t.label}</span></Link>; })}
         </nav>
         <div className="toast-area" role="status">{msg && <div className="toast" key={msg.n}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Deshacer</button>}</div>}</div>
         {open && !edit && <HabitSheet key={open} id={open} onClose={() => setOpen(null)} />}
+        {goal && <GoalSheet key={goal.g?.id ?? 'nueva'} goal={goal.g} seed={goal.seed} onClose={() => setGoal(null)} />}
         {edit && <HabitForm habit={edit.h} onClose={() => { setEdit(null); }} />}
       </div>
     </UiContext.Provider>
   );
 }
 
-export function Mark({ size = 28 }: { size?: number }) {
-  const c = 2 * Math.PI * 19;
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t); }, []);
+  return <time className="mono clock">{now.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}</time>;
+}
+
+/** Cinco arcos, uno por pestaña. */
+export function Mark({ size = 34 }: { size?: number }) {
+  const c = 2 * Math.PI * 12;
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <g fill="none" strokeWidth="8" strokeLinecap="round" transform="rotate(-90 32 32)">
-        {TABS.map((t, i) => <circle key={t.id} cx="32" cy="32" r="22" stroke={areaVar(t.area)} strokeDasharray={`${c * 0.12} 999`} strokeDashoffset={-i * ((2 * Math.PI * 22) / 5)} />)}
-      </g>
-    </svg>
+    <svg className="logo" width={size} height={size} viewBox="0 0 40 40" aria-hidden><rect width="40" height="40" rx="11" fill="var(--glow)" />
+      <g fill="none" stroke="var(--pill)" strokeWidth="4.6" strokeLinecap="round" transform="rotate(-90 20 20)">{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx="20" cy="20" r="11" strokeDasharray={`${c * 0.085} 999`} strokeDashoffset={-i * ((2 * Math.PI * 11) / 5)} />)}</g></svg>
   );
 }

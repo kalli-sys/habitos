@@ -14,9 +14,9 @@ const js = await build({
 const css = await readFile(join(here, '../src/app/globals.css'), 'utf8');
 const html = `<!DOCTYPE html>
 <html lang="es-MX" data-mode="dark"><head><meta charset="utf-8"><title>Habitos</title>
-<meta name="claude:search" content="Vista previa interactiva de Habitos, una app de hábitos y crecimiento personal. Se marcan hábitos del día, se suman cantidades, se crean hábitos y se consultan rachas y un mapa de constancia. Fondo negro azulado con colores neón, cinco pestañas y datos ficticios. También: habit tracker, seguimiento de hábitos.">
+<meta name="claude:search" content="Vista previa interactiva de Habitos, una app de hábitos y crecimiento personal. Se registran hábitos, agua, sueño, ánimo y una línea al día; hay metas, un mapa de objetivos con burbujas y una rueda de la vida. Panel oscuro con luz azul y amarillo claro, cinco pestañas y datos ficticios. También: habit tracker, seguimiento de hábitos.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:wght@600..900&family=Inter:wght@400..700&family=JetBrains+Mono:wght@400..700&display=swap">
 <style>:root{${cssVars('dark')}}:root[data-mode=light]{${cssVars('light')}}
 ${css}</style></head><body><div id="root"><div class="boot">Cargando…</div></div>
 <script>${js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;

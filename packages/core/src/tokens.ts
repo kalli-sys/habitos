@@ -22,7 +22,7 @@ export const areaColors: Record<ThemeName, Record<AreaId, string>> = {
   },
   // Mismos tonos oscurecidos: el neón original no se distingue sobre fondo claro.
   light: {
-    habits: '#4C8000', water: '#007FA3', wellness: '#7C43D9', goals: '#B05B00',
+    habits: '#4A7D00', water: '#007FA3', wellness: '#7C43D9', goals: '#AD5A00',
     growth: '#00825B', journal: '#C62F7B', learning: '#8A6D00', health: '#CF2347',
   },
 };
@@ -30,16 +30,24 @@ export const areaColors: Record<ThemeName, Record<AreaId, string>> = {
 export interface Surface {
   bg: string; card: string; raised: string; line: string; track: string;
   ink: string; ink2: string; ink3: string; onAccent: string;
+  /** Color principal de la interfaz: datos, botones y luz ambiental. */
+  glow: string; glow2: string;
+  /** Pestaña activa y cifras destacadas. */
+  pill: string; onPill: string;
+  /** Rótulos de las tarjetas. */
+  label: string;
 }
 
 export const surfaces: Record<ThemeName, Surface> = {
   dark: {
-    bg: '#090B12', card: '#151923', raised: '#1E2431', line: '#262D3C', track: '#232A38',
-    ink: '#F3F5FA', ink2: '#AEB6C8', ink3: '#8690A6', onAccent: '#0B0E14',
+    bg: '#090B12', card: '#171922', raised: '#232633', line: '#3A3E50', track: '#34384A',
+    ink: '#FBF7E8', ink2: '#B8B7C0', ink3: '#9092A3', onAccent: '#0B0E14',
+    glow: '#93A1FF', glow2: '#DDE2FF', pill: '#FFF2A1', onPill: '#2A2608', label: '#F3E3A6',
   },
   light: {
-    bg: '#EEF0F5', card: '#FFFFFF', raised: '#F4F6FA', line: '#D9DEE8', track: '#E3E7EF',
-    ink: '#10141E', ink2: '#444D60', ink3: '#5F687C', onAccent: '#FFFFFF',
+    bg: '#E8EAF5', card: '#FFFFFF', raised: '#F1F2FA', line: '#CDD1E4', track: '#DADDEC',
+    ink: '#12141F', ink2: '#474B60', ink3: '#5C6075', onAccent: '#FFFFFF',
+    glow: '#4653D1', glow2: '#8E9AF5', pill: '#FFE66B', onPill: '#2A2608', label: '#4A4663',
   },
 };
 

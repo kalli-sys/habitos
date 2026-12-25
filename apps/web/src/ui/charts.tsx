@@ -1,35 +1,33 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import {
-  addDays, dayIntensity, formatDay, progressOn, statusNames, statusOn, weekStart, weekday,
+  addDays, dayIntensity, formatDay, statusNames, statusOn, weekStart, weekday,
   type AreaId, type DayStatus, type Habit, type LogIndex,
 } from '@habitos/core';
 
 export const areaVar = (a: AreaId) => `var(--a-${a})`;
 
-/** Anillo del día: un segmento por hábito, con el color de su categoría. */
-export function DayRing({ habits, idx, day, size = 240, children }: { habits: Habit[]; idx: LogIndex; day: string; size?: number; children?: React.ReactNode }) {
-  const r = 86, c = 2 * Math.PI * r, n = Math.max(habits.length, 1);
-  const gap = n === 1 ? 0 : 22, len = c / n - gap;
+/** Anillo de avance con la cifra al centro. */
+export function PctRing({ value, size = 104, width = 9, children }: { value: number; size?: number; width?: number; children?: React.ReactNode }) {
+  const r = 50 - width / 2 - 1;
   return (
-    <div className="ring" style={{ width: size }}>
-      <svg viewBox="0 0 200 200" aria-hidden>
-        <g fill="none" strokeWidth="13" strokeLinecap="round" transform="rotate(-90 100 100)">
-          {habits.length === 0 && <circle cx="100" cy="100" r={r} stroke="var(--track)" />}
-          {habits.map((h, i) => {
-            const p = progressOn(h, idx, day);
-            const at = { strokeDashoffset: -(i * (c / n) + gap / 2) };
-            return (
-              <g key={h.id}>
-                <circle cx="100" cy="100" r={r} stroke="var(--track)" strokeDasharray={`${len} ${c}`} style={at} />
-                <circle className="seg" cx="100" cy="100" r={r} stroke={areaVar(h.area)} style={{ ...at, strokeDasharray: `${len * p} ${c}`, opacity: p ? 1 : 0, color: areaVar(h.area) }} />
-              </g>
-            );
-          })}
-        </g>
+    <div className="ring" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" aria-hidden>
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--track)" strokeWidth={width} />
+        <circle className="arc" cx="50" cy="50" r={r} fill="none" stroke="var(--glow)" strokeWidth={width} strokeLinecap="round" pathLength={100}
+          strokeDasharray={`${Math.min(1, value) * 100} 100`} opacity={value > 0 ? 1 : 0} transform="rotate(-90 50 50)" />
       </svg>
       <div className="ring-text">{children}</div>
     </div>
+  );
+}
+
+/** Semana en curso, de lunes a domingo; hoy va dentro de un aro. */
+export function WeekDots({ h, idx, today }: { h: Habit; idx: LogIndex; today: string }) {
+  const first = weekStart(today);
+  return (
+    <span className="dots" aria-hidden>{Array.from({ length: 7 }, (_, i) => addDays(first, i)).map((d) =>
+      <i key={d} data-s={statusOn(h, idx, d, today)} data-today={d === today} />)}</span>
   );
 }
 
@@ -53,7 +51,7 @@ export function StatusKey({ only }: { only: DayStatus[] }) {
 
 const WEEKS = 53;
 /** Últimos doce meses. Tocar un día muestra su detalle; con el teclado se avanza día por día. */
-export function YearMap({ habits, idx, today, area = 'habits', onPick }: { habits: Habit[]; idx: LogIndex; today: string; area?: AreaId; onPick?: (day: string) => void }) {
+export function YearMap({ habits, idx, today, area, onPick }: { habits: Habit[]; idx: LogIndex; today: string; area?: AreaId; onPick?: (day: string) => void }) {
   const [sel, setSel] = useState(today);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (box.current) box.current.scrollLeft = box.current.scrollWidth; }, []);
@@ -82,14 +80,14 @@ export function YearMap({ habits, idx, today, area = 'habits', onPick }: { habit
   const text = v === null ? 'nada programado' : `${done} ${done === 1 ? 'hábito completado' : 'hábitos completados'} (${Math.round(v * 100)}%)`;
   const move = (n: number) => setSel((s) => { const d = addDays(s, n); return d > today || d < first ? s : d; });
   return (
-    <div className="yearmap" style={{ '--map': areaVar(area) } as React.CSSProperties}>
+    <div className="yearmap" style={{ '--map': area ? areaVar(area) : 'var(--glow)' } as React.CSSProperties}>
       <div className="scroll" ref={box} tabIndex={0} role="slider" aria-label="Mapa de constancia, últimos doce meses" aria-valuemin={0} aria-valuemax={100}
         aria-valuenow={Math.round((v ?? 0) * 100)} aria-valuetext={`${formatDay(sel)}: ${text}`}
         onKeyDown={(e) => {
           const n = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
           if (n) { e.preventDefault(); move(n); } else if (e.key === 'Enter') onPick?.(sel);
         }}>
-        <svg width={WEEKS * cell} height={18 + 7 * cell} onClick={(e) => { const d = (e.target as SVGElement).dataset?.day; if (d) { setSel(d); onPick?.(d); } }}
+        <svg viewBox={`-2 0 ${WEEKS * cell + 1} ${20 + 7 * cell}`} onClick={(e) => { const d = (e.target as SVGElement).dataset?.day; if (d) { setSel(d); onPick?.(d); } }}
           onPointerMove={(e) => { const d = (e.target as SVGElement).dataset?.day; if (d && e.pointerType === 'mouse') setSel(d); }}>
           {months}{cells}
         </svg>

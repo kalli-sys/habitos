@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { dayOf, logIndex, type AppState, type Habit, type LogIndex, type Store } from '@habitos/core';
+import { dayOf, logIndex, type AppState, type Goal, type Habit, type LogIndex, type Store } from '@habitos/core';
 
 /** Lo que cambia según dónde corre la interfaz: Next.js o la vista previa en un solo archivo. */
 export interface Host {
@@ -15,6 +15,8 @@ export interface Host {
 export interface Ui {
   host: Host; store: Store; state: AppState; idx: LogIndex; today: string;
   openHabit: (id: string) => void; editHabit: (h: Habit | null) => void;
+  /** Abre una meta, o el formulario de una nueva con un nombre sugerido. */
+  editGoal: (g: Goal | null, seed?: string) => void;
   toast: (text: string, undo?: () => void) => void;
 }
 export const UiContext = createContext<Ui | null>(null);

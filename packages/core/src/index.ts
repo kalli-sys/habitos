@@ -4,4 +4,6 @@ export * from './dates';
 export * from './habits';
 export * from './schema';
 export * from './store';
+export * from './goals';
+export * from './quick';
 export * from './sample';

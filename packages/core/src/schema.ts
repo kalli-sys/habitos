@@ -43,12 +43,50 @@ export const settingsSchema = z.object({
   theme: z.enum(['dark', 'light']),
   motion: z.enum(['system', 'reduced']),
 });
+const stamp = z.string();
+export const sleepSchema = z.object({ day, hours: z.number().min(0).max(24), updatedAt: stamp });
+export const checkinSchema = z.object({ day, mood: z.number().int().min(1).max(5).optional(), energy: z.number().int().min(1).max(5).optional(), updatedAt: stamp });
+export const lineSchema = z.object({ day, text: z.string().max(2000), updatedAt: stamp });
+export const wheelAreaSchema = z.object({ id: z.string().max(40), name: z.string().trim().min(1, 'Escribe un nombre para cada área').max(24) });
+export const wheelSchema = z.object({ day, scores: z.record(z.string(), z.number().int().min(1).max(10)), updatedAt: stamp });
+export const goalSchema = z.object({
+  id: z.uuid(), name: z.string().trim().min(1, 'Escribe un nombre').max(120), area: z.enum(AREA_IDS as [AreaId, ...AreaId[]]),
+  unit: z.string().max(20), target: z.number().positive('El objetivo debe ser mayor que cero').max(1_000_000),
+  /** Avance anotado a mano. Se suma a lo que aporta el hábito vinculado. */
+  manual: z.number().min(0).max(1_000_000),
+  habitId: z.uuid().optional(), start: day, due: day.optional(),
+  steps: z.array(z.object({ id: z.uuid(), name: z.string().min(1).max(120), done: z.boolean() })),
+  archived: z.boolean(), updatedAt: stamp,
+}).refine((g) => !g.due || g.due >= g.start, { message: 'La fecha límite es anterior al inicio', path: ['due'] });
+export const mapNodeSchema = z.object({
+  id: z.uuid(), parent: z.uuid().optional(), label: z.string().trim().min(1, 'Escribe un nombre').max(60),
+  /** Posición elegida a mano. Sin ella se acomoda sola. */
+  x: z.number().optional(), y: z.number().optional(), closed: z.boolean().optional(), goalId: z.uuid().optional(), updatedAt: stamp,
+});
+
+export const DEFAULT_AREAS = [
+  ['salud', 'Salud'], ['crecimiento', 'Crecimiento'], ['carrera', 'Carrera'], ['familia', 'Familia'],
+  ['relaciones', 'Relaciones'], ['aprendizaje', 'Aprendizaje'], ['ocio', 'Ocio'], ['bienestar', 'Bienestar'],
+].map(([id, name]) => ({ id: id!, name: name! }));
+
+// Los módulos nuevos llevan valor inicial: así se abre sin pérdidas lo guardado por versiones anteriores.
 export const stateSchema = z.object({
   version: z.literal(1),
   settings: settingsSchema,
   habits: z.array(habitSchema),
   logs: z.array(logSchema),
+  sleep: z.array(sleepSchema).default([]),
+  checkins: z.array(checkinSchema).default([]),
+  lines: z.array(lineSchema).default([]),
+  areas: z.array(wheelAreaSchema).min(3, 'La rueda necesita al menos 3 áreas').max(12).default(DEFAULT_AREAS),
+  wheels: z.array(wheelSchema).default([]),
+  goals: z.array(goalSchema).default([]),
+  map: z.array(mapNodeSchema).default([]),
 });
+export type Goal = z.infer<typeof goalSchema>;
+export type MapNode = z.infer<typeof mapNodeSchema>;
+export type Wheel = z.infer<typeof wheelSchema>;
+export type Checkin = z.infer<typeof checkinSchema>;
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const credentialsSchema = z.object({

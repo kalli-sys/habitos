@@ -10,7 +10,10 @@ const kv: KeyValue = {
   get(k) { try { return localStorage.getItem(k); } catch { return memory.get(k) ?? null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { memory.set(k, v); } },
 };
-const store = createStore(kv, { uuid: () => crypto.randomUUID(), key: 'habitos.vista', initial: () => sampleState(dayOf(new Date())) });
+// La primera vista previa usó otra clave: se conserva lo que la persona haya creado, no el ejemplo antiguo.
+const old = kv.get('habitos.vista');
+if (old && !old.includes('00000000-0000-4000-8000-') && !kv.get('habitos.vista2')) kv.set('habitos.vista2', old);
+const store = createStore(kv, { uuid: () => crypto.randomUUID(), key: 'habitos.vista2', initial: () => sampleState(dayOf(new Date())) });
 const isSample = () => store.getState().habits.some((h) => h.id.startsWith('00000000-0000-4000'));
 const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;
 const read = (): [string?, string?] => location.hash.slice(1).split('-') as [string?, string?];

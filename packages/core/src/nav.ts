@@ -25,17 +25,17 @@ export const TABS: Tab[] = [
     { id: 'logros', label: 'Logros', phase: 16, about: 'Aquí se reunirán tus insignias y la fecha en que obtuviste cada una.' },
   ] },
   { id: 'metas', label: 'Metas', area: 'goals', subs: [
-    { id: 'objetivos', label: 'Objetivos', phase: 5, about: 'Definirás metas medibles con etapas, fecha límite y hábitos que las hacen avanzar solas.' },
-    { id: 'mapa', label: 'Mapa de objetivos', phase: 6, about: 'Un mapa de nodos que podrás mover, conectar y ampliar para ver cómo se relacionan tus objetivos.' },
+    { id: 'objetivos', label: 'Objetivos' },
+    { id: 'mapa', label: 'Mapa de objetivos' },
     { id: 'vision', label: 'Vision Board', phase: 9, about: 'Tableros con tus fotografías, frases y dibujos, vinculados con tus metas.' },
   ] },
   { id: 'bienestar', label: 'Bienestar', area: 'wellness', subs: [
-    { id: 'salud', label: 'Salud', phase: 7, about: 'Hidratación, sueño, ejercicio, meditación, energía y respiración en un mismo lugar.' },
-    { id: 'emociones', label: 'Emociones', phase: 7, about: 'Registrarás cómo te sientes varias veces al día, con intensidad, motivos y notas.' },
-    { id: 'rueda', label: 'Rueda de la vida', phase: 8, about: 'Calificarás tus áreas del 1 al 10 y compararás tus evaluaciones a lo largo del tiempo.' },
+    { id: 'salud', label: 'Salud' },
+    { id: 'emociones', label: 'Emociones' },
+    { id: 'rueda', label: 'Rueda de la vida' },
   ] },
   { id: 'diario', label: 'Diario', area: 'journal', subs: [
-    { id: 'entradas', label: 'Entradas', phase: 10, about: 'Tus entradas con texto, fotografías, audio y, en el iPad, escritura con Apple Pencil.' },
+    { id: 'entradas', label: 'Entradas' },
     { id: 'fotografias', label: 'Fotografías', phase: 13, about: 'Todas las fotografías de tu diario, ordenadas por fecha.' },
     { id: 'lugares', label: 'Lugares', phase: 13, about: 'Un mapa con los lugares que decidas asociar a tus entradas.' },
     { id: 'recuerdos', label: 'Recuerdos', phase: 13, about: 'Un día como hoy, resúmenes de cada mes y recopilaciones de tus viajes.' },

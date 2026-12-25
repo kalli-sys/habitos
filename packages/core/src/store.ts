@@ -1,14 +1,16 @@
 import type { DayKey } from './dates';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
-import { firstError, habitSchema, logSchema, stateSchema, type Settings } from './schema';
+import { z } from 'zod';
+import { DEFAULT_AREAS, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, stateSchema, type Checkin, type Goal, type MapNode, type Settings } from './schema';
 
-export interface AppState { version: 1; settings: Settings; habits: Habit[]; logs: Log[] }
+export type AppState = Omit<z.infer<typeof stateSchema>, 'habits' | 'logs'> & { habits: Habit[]; logs: Log[] };
 
 /** Almacenamiento local. En web es localStorage; en móvil, SQLite. */
 export interface KeyValue { get(key: string): string | null; set(key: string, value: string): void }
 
 export const emptyState = (): AppState => ({
   version: 1, settings: { name: '', theme: 'dark', motion: 'system' }, habits: [], logs: [],
+  sleep: [], checkins: [], lines: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [],
 });
 
 const KEY = 'habitos.state';
@@ -24,6 +26,17 @@ export interface Store {
   toggle(h: Habit, day: DayKey, done: boolean): void;
   removeLog(id: string): void;
   restoreLog(id: string): void;
+  /** Horas dormidas la noche que termina en `day`; null quita el registro. */
+  setSleep(day: DayKey, hours: number | null): void;
+  setCheckin(day: DayKey, patch: Pick<Checkin, 'mood' | 'energy'>): void;
+  setLine(day: DayKey, text: string): void;
+  setScore(day: DayKey, area: string, score: number): void;
+  setAreas(areas: AppState['areas']): void;
+  saveGoal(g: Goal): void;
+  removeGoal(id: string): void;
+  saveNode(n: MapNode): void;
+  /** Quita una burbuja y todas sus ramas. */
+  removeNode(id: string): void;
   setSettings(patch: Partial<Settings>): void;
   replace(next: AppState): void;
   /** Vuelve a leer lo guardado, por ejemplo cuando otra ventana lo cambió. */
@@ -70,7 +83,53 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
     return log;
   }
 
+  /** Reemplaza el elemento con la misma clave o lo agrega. */
+  function put<T>(list: T[], item: T, same: (x: T) => boolean): T[] {
+    return list.some(same) ? list.map((x) => (same(x) ? item : x)) : [...list, item];
+  }
+  function check(schema: z.ZodType, value: unknown) {
+    const bad = firstError(schema.safeParse(value));
+    if (bad) throw new Error(bad);
+  }
+
   const store: Store = {
+    setSleep(day, hours) {
+      const rest = state.sleep.filter((x) => x.day !== day);
+      commit({ ...state, sleep: hours === null ? rest : [...rest, { day, hours: Math.min(24, Math.max(0, hours)), updatedAt: stamp() }] });
+    },
+    setCheckin(day, patch) {
+      const old = state.checkins.find((x) => x.day === day);
+      commit({ ...state, checkins: put(state.checkins, { ...old, ...patch, day, updatedAt: stamp() }, (x) => x.day === day) });
+    },
+    setLine(day, text) {
+      const rest = state.lines.filter((x) => x.day !== day);
+      commit({ ...state, lines: text.trim() ? [...rest, { day, text: text.slice(0, 2000), updatedAt: stamp() }] : rest });
+    },
+    setScore(day, area, score) {
+      // La primera calificación del día parte de la evaluación anterior.
+      const last = latestWheel(state, day);
+      const scores = { ...last?.scores, [area]: Math.min(10, Math.max(1, Math.round(score))) };
+      commit({ ...state, wheels: put(state.wheels, { day, scores, updatedAt: stamp() }, (x) => x.day === day) });
+    },
+    setAreas(areas) { check(stateSchema.shape.areas, areas); commit({ ...state, areas: areas.map((a) => ({ ...a, name: a.name.trim() })) }); },
+    saveGoal(g) {
+      const next = { ...g, name: g.name.trim(), updatedAt: stamp() };
+      check(goalSchema, next);
+      commit({ ...state, goals: put(state.goals, next, (x) => x.id === g.id) });
+    },
+    removeGoal(id) {
+      commit({ ...state, goals: state.goals.filter((g) => g.id !== id), map: state.map.map((n) => (n.goalId === id ? { ...n, goalId: undefined, updatedAt: stamp() } : n)) });
+    },
+    saveNode(n) {
+      const next = { ...n, label: n.label.trim(), updatedAt: stamp() };
+      check(mapNodeSchema, next);
+      commit({ ...state, map: put(state.map, next, (x) => x.id === n.id) });
+    },
+    removeNode(id) {
+      const gone = new Set([id]);
+      for (let size = 0; size !== gone.size;) { size = gone.size; for (const n of state.map) if (n.parent && gone.has(n.parent)) gone.add(n.id); }
+      commit({ ...state, map: state.map.filter((n) => !gone.has(n.id)) });
+    },
     getState: () => state,
     subscribe(fn) { subs.add(fn); return () => { subs.delete(fn); }; },
     saveError: () => error,
@@ -104,6 +163,11 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
     reload() { state = read(); subs.forEach((f) => f()); },
   };
   return store;
+}
+
+/** Evaluación más reciente de la rueda hasta `day`. */
+export function latestWheel(state: Pick<AppState, 'wheels'>, day: DayKey) {
+  return state.wheels.filter((w) => w.day <= day).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
 }
 
 const cache = new WeakMap<Log[], LogIndex>();

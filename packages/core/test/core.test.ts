@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
-  type Habit, type KeyValue, type Log, type Rule,
+  goalProgress, parseQuick, latestWheel, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
 const today = '2026-12-24'; // jueves
@@ -129,6 +129,7 @@ describe('identidad y navegación', () => {
     for (const t of ['dark', 'light'] as const) {
       const s = surfaces[t];
       for (const ink of [s.ink, s.ink2, s.ink3]) for (const bg of [s.bg, s.card, s.raised]) expect(contrast(ink, bg)).toBeGreaterThanOrEqual(4.5);
+      for (const [a, b] of [[s.label, s.card], [s.onPill, s.pill], [s.onAccent, s.glow], [s.glow, s.card]] as const) expect(contrast(a, b)).toBeGreaterThanOrEqual(4.5);
       for (const a of AREA_IDS) { expect(contrast(areaColors[t][a], s.card)).toBeGreaterThanOrEqual(3); expect(contrast(s.onAccent, areaColors[t][a])).toBeGreaterThanOrEqual(4.5); }
     }
   });
@@ -141,4 +142,44 @@ describe('identidad y navegación', () => {
 it('10 años de historial se calculan con fluidez', () => {
   const h = habit({ start: '2016-12-24' }); const idx = logs(h, range('2016-12-24', today));
   const t = performance.now(); expect(streakOf(h, idx, today).best).toBe(3653); expect(performance.now() - t).toBeLessThan(150);
+});
+
+describe('registro rápido', () => {
+  const list = sampleState(today).habits;
+  const read = (t: string) => parseQuick(t, list, today).map((x) => (x.type === 'habit' ? [x.habit.name, x.value, x.day] : x.type === 'sleep' ? ['sueño', x.hours, x.day] : x.type === 'mood' ? ['ánimo', x.mood, x.day] : ['?', x.text]));
+  it('reconoce varias actividades en una frase', () => expect(read('Hoy leí 35 páginas, tomé dos vasos de agua y medité durante 15 minutos')).toEqual([['Leer', 35, today], ['Beber agua', 500, today], ['Meditar', 15, today]]));
+  it('entiende horas, sueño, ánimo y ayer', () => {
+    expect(read('Dormí 7 horas y media\nme siento feliz')).toEqual([['sueño', 7.5, today], ['ánimo', 4, today]]);
+    expect(read('ayer caminé media hora, bebí 1,500 ml de agua')).toEqual([['Moverme', 30, '2026-12-23'], ['Beber agua', 1500, '2026-12-23']]);
+    expect(read('estudié francés una hora')).toEqual([['Aprender francés', 60, today]]);
+    expect(read('entrené')).toEqual([['Entrenamiento', 1, today]]);
+  });
+  it('no adivina lo que no conoce ni lo que se niega', () => expect(read('compré flores, no leí')).toEqual([['?', 'compré flores'], ['?', 'no leí']]));
+});
+
+describe('metas, rueda y mapa', () => {
+  const mem = () => createStore({ get: () => null, set: () => {} }, { uuid });
+  const goal = (p: Partial<Goal>): Goal => ({ id: uuid(), name: 'M', area: 'goals', unit: '', target: 10, manual: 0, start: '2026-12-01', steps: [], archived: false, updatedAt: '', ...p });
+  it('avanza con el hábito vinculado y se recalcula al borrar', () => {
+    const h = habit({ kind: 'quantity', target: 20 }); const g = goal({ habitId: h.id, target: 100, manual: 5 });
+    expect(goalProgress(g, [h], logs(h, ['2026-11-30', '2026-12-02', '2026-12-03'], 20), today)).toMatchObject({ value: 45, pct: 45, done: false });
+    expect(goalProgress(g, [h], logs(h, []), today).value).toBe(5);
+  });
+  it('un hábito de marcar aporta días, y las etapas miden sin cantidad', () => {
+    const h = habit(); expect(goalProgress(goal({ habitId: h.id }), [h], logs(h, ['2026-12-02', '2026-12-03']), today).value).toBe(2);
+    expect(goalProgress(goal({ steps: [{ id: uuid(), name: 'a', done: true }, { id: uuid(), name: 'b', done: false }] }), [], new Map(), today).pct).toBe(50);
+  });
+  it('la rueda parte de la evaluación anterior y conserva el historial', () => {
+    const s = mem(); s.setScore('2026-12-01', 'salud', 6); s.setScore(today, 'ocio', 12);
+    expect(latestWheel(s.getState(), today)?.scores).toEqual({ salud: 6, ocio: 10 }); expect(s.getState().wheels).toHaveLength(2);
+  });
+  it('quitar una burbuja quita sus ramas', () => {
+    const s = mem(); const [a, b, c] = [uuid(), uuid(), uuid()];
+    s.saveNode({ id: a, label: 'a', updatedAt: '' }); s.saveNode({ id: b, parent: a, label: 'b', updatedAt: '' }); s.saveNode({ id: c, parent: b, label: 'c', updatedAt: '' });
+    s.removeNode(b); expect(s.getState().map.map((n) => n.id)).toEqual([a]);
+  });
+  it('abre lo guardado por la versión anterior', () => {
+    const { version, settings, habits, logs: l } = sampleState(today);
+    const r = stateSchema.safeParse({ version, settings, habits, logs: l }); expect(r.success && r.data.areas).toHaveLength(8);
+  });
 });
