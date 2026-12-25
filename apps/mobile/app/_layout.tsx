@@ -43,7 +43,7 @@ function Screens() {
         <Stack.Screen name="habito/editar" options={{ ...modal, title: 'Editar hábito' }} />
         <Stack.Screen name="meta" options={{ ...modal, title: 'Meta' }} />
         <Stack.Screen name="entrada" />
-        <Stack.Screen name="escribir" />
+        <Stack.Screen name="escribir" options={({ route }) => ((route.params as { field?: string } | undefined)?.field ? { animation: 'fade', animationDuration: 120 } : {})} />
         <Stack.Screen name="tablero" options={{ gestureEnabled: false }} />
         <Stack.Screen name="tablero-nuevo" options={{ ...modal, title: 'Tablero' }} />
         <Stack.Screen name="elemento" options={{ ...modal, title: 'Elemento' }} />
