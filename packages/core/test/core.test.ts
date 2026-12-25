@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
-  strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
+  strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
 const today = '2026-12-24'; // jueves
@@ -153,6 +153,20 @@ describe('registro rápido', () => {
     expect(read('ayer caminé media hora, bebí 1,500 ml de agua')).toEqual([['Moverme', 30, '2026-12-23'], ['Beber agua', 1500, '2026-12-23']]);
     expect(read('estudié francés una hora')).toEqual([['Aprender francés', 60, today]]);
     expect(read('entrené')).toEqual([['Entrenamiento', 1, today]]);
+  });
+  it('lee la hora de dormir y la de despertar', () => {
+    const night = (t: string) => parseQuick(t, list, today).map((x) => (x.type === 'sleep' ? [x.from, x.to, x.hours] : x.type === 'habit' ? x.habit.name : x.text));
+    expect(night('me dormí a las 11 y desperté a las 7')).toEqual([['23:00', '07:00', 8]]);
+    expect(night('Dormí de 12:20 am a 6 y media, leí 20 páginas')).toEqual([['00:20', '06:30', 6.17], 'Leer']);
+    expect(night('leí 20 páginas y me dormí a las 1 y me levanté a las 9')).toEqual([['01:00', '09:00', 8], 'Leer']);
+    expect(night('me dormí a las 11')).toEqual(['me dormí a las 11']);
+  });
+  it('calcula la noche aunque cruce la medianoche', () => {
+    expect([sleptHours('23:15', '06:45'), sleptHours('00:30', '08:00'), sleptHours('07:00', '07:00')]).toEqual([7.5, 7.5, 0]);
+    expect([hoursText(7.5), hoursText(8), hoursText(0.75), hoursText(0), hoursText(6.17)]).toEqual(['7 h 30 min', '8 h', '45 min', '0 h', '6 h 10 min']);
+    const st = createStore({ get: () => null, set: () => {} }, { uuid }); st.setSleepTimes(today, '23:15', '06:45');
+    expect(st.getState().sleep).toMatchObject([{ day: today, hours: 7.5, from: '23:15', to: '06:45' }]);
+    st.setSleep(today, 6); expect(st.getState().sleep[0]!.from).toBeUndefined(); expect(() => st.setSleepTimes(today, '25:00', '07:00')).toThrow();
   });
   it('no adivina lo que no conoce ni lo que se niega', () => expect(read('compré flores, no leí')).toEqual([['?', 'compré flores'], ['?', 'no leí']]));
 });

@@ -1,10 +1,11 @@
 import { addDays, type DayKey } from './dates';
+import { sleptHours } from './day';
 import { isBinary, targetOn, type Habit } from './habits';
 
 /** Lo reconocido en una frase, pendiente de que la persona lo confirme. */
 export type QuickItem =
   | { type: 'habit'; text: string; habit: Habit; value: number; day: DayKey }
-  | { type: 'sleep'; text: string; hours: number; day: DayKey }
+  | { type: 'sleep'; text: string; hours: number; from?: string; to?: string; day: DayKey }
   | { type: 'mood'; text: string; mood: number; day: DayKey }
   | { type: 'unknown'; text: string };
 
@@ -50,11 +51,30 @@ function convert(t: string, n: number, h: Habit): number {
   return n;
 }
 
+const TIME = '(\\d{1,2})(?::(\\d{2})| y (media))?\\s*(am|pm|a\\.m\\.?|p\\.m\\.?)?';
+const NIGHT = new RegExp(`dorm\\w*\\s+(?:de|desde|a)\\s+(?:las? )?${TIME}\\s*,?\\s+(?:(?:hasta|a)\\s+(?:las? )?|y (?:me )?(?:despert|levant)\\w* a las? )${TIME}`);
+/** Hora escrita o dicha. Sin a. m. ni p. m. se toma la usual: dormir de noche y despertar de mañana. */
+function clockOf(h: string, m: string | undefined, half: string | undefined, half12: string | undefined, bed: boolean): string | null {
+  let n = Number(h); if (n > 23 || Number(m ?? 0) > 59) return null;
+  if (half12) n = (n % 12) + (half12.startsWith('p') ? 12 : 0); else if (bed && n >= 6 && n < 12) n += 12; else if (bed && n === 12) n = 0;
+  return `${String(n).padStart(2, '0')}:${half ? '30' : m ?? '00'}`;
+}
+
 /**
  * Entiende frases como «leí 20 páginas, tomé dos vasos de agua y medité 15 minutos».
  * Funciona en el dispositivo, sin enviar el texto a ningún servicio.
  */
 export function parseQuick(text: string, habits: Habit[], today: DayKey): QuickItem[] {
+  // «Me dormí a las 11 y desperté a las 7» son dos horas de una misma noche: se lee antes de separar por «y».
+  const night = plain(text).match(NIGHT);
+  if (night) {
+    const from = clockOf(night[1]!, night[2], night[3], night[4], true), to = clockOf(night[5]!, night[6], night[7], night[8], false);
+    if (from && to) {
+      const at = night.index!, end = at + night[0].length, clean = (x: string) => x.replace(/(^|[\s,.])me\s*$/i, '$1').replace(/^[\s,.;]+|[\s,;]+$/g, '').replace(/^y\s+|\s+y$/g, '');
+      const rest = [text.slice(0, at), text.slice(end)].map(clean).filter(Boolean).join(', ');
+      return [{ type: 'sleep', text: text.slice(at, end), hours: sleptHours(from, to), from, to, day: today }, ...(rest ? parseQuick(rest, habits, today) : [])];
+    }
+  }
   const parts = text.split(/[\n;]|,(?!\d)|\.(?!\d)|\s+y\s+(?!media)/).map((p) => p.trim()).filter(Boolean);
   const active = habits.filter((h) => !h.archived);
   let day = today;
@@ -65,6 +85,7 @@ export function parseQuick(text: string, habits: Habit[], today: DayKey): QuickI
     else if (/\bayer\b|\banoche\b/.test(t)) day = /anoche/.test(t) && /dorm/.test(t) ? today : addDays(today, -1);
     else if (/\bhoy\b/.test(t)) day = today;
     const n = amount(t);
+    if (/\bdorm\w* (a las?|desde)\b/.test(t)) return { type: 'unknown', text: part };
     if (/\bdorm/.test(t) && n !== undefined && n <= 24) return { type: 'sleep', text: part, hours: n, day };
     if (/\bme (siento|senti|encuentro)|\bestoy\b|animo/.test(t)) {
       const mood = MOODS.find(([r]) => r.test(t));

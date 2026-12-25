@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/hanken-grotesk';
+import '@fontsource-variable/newsreader';
+import '@fontsource-variable/newsreader/standard-italic.css';
 import './globals.css';
 import { cssVars, surfaces } from '@habitos/core';
 

@@ -2,7 +2,8 @@ import { dayOf, type DayKey } from './dates';
 import { isBlank, newEntry } from './journal';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
 import { z } from 'zod';
-import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type MapNode, type Routine, type Settings, type WidgetPlace } from './schema';
+import { sleptHours } from './day';
+import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, sleepSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type MapNode, type Routine, type Settings, type WidgetPlace } from './schema';
 
 export type AppState = Omit<z.infer<typeof stateSchema>, 'habits' | 'logs'> & { habits: Habit[]; logs: Log[] };
 
@@ -29,6 +30,8 @@ export interface Store {
   restoreLog(id: string): void;
   /** Horas dormidas la noche que termina en `day`; null quita el registro. */
   setSleep(day: DayKey, hours: number | null): void;
+  /** Con la hora de dormir y la de despertar; las horas se calculan aunque la noche cruce la medianoche. */
+  setSleepTimes(day: DayKey, from: string, to: string): void;
   setCheckin(day: DayKey, patch: Pick<Checkin, 'mood' | 'energy'>): void;
   setLine(day: DayKey, text: string): void;
   /** Guarda la entrada; en blanco, la quita. Una entrada nueva marca el hábito de escritura vinculado. */
@@ -125,6 +128,11 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
     setSleep(day, hours) {
       const rest = state.sleep.filter((x) => x.day !== day);
       commit({ ...state, sleep: hours === null ? rest : [...rest, { day, hours: Math.min(24, Math.max(0, hours)), updatedAt: stamp() }] });
+    },
+    setSleepTimes(day, from, to) {
+      const next = { day, hours: sleptHours(from, to), from, to, updatedAt: stamp() };
+      check(sleepSchema, next);
+      commit({ ...state, sleep: [...state.sleep.filter((x) => x.day !== day), next] });
     },
     setCheckin(day, patch) {
       const old = state.checkins.find((x) => x.day === day);

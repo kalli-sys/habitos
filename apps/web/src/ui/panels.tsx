@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { Activity, Angry, BookOpen, Check, ChevronDown, Droplet, Flame, Frown, Hourglass, Laugh, Meh, Minus, Moon, PenLine, Plus, Repeat2, Smile, SlidersHorizontal, Sparkles, Target, Footprints, type LucideIcon } from 'lucide-react';
 import {
-  activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, inGlasses, isBinary, isMet, logIndex, progressOn, ruleText, scheduleOn, stepText, streakOf,
+  activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, logIndex, progressOn, ruleText, scheduleOn, stepText, streakOf,
   targetOn, valueOn, weekStart, widgetHabit, type Habit,
 } from '@habitos/core';
 import { areaVar, Dial, PctRing, YearMap } from './charts';
@@ -128,22 +128,26 @@ export function Water({ h }: { h: Habit }) {
 
 export function Sleep() {
   const { state, store, today } = useUi();
-  const by = new Map(state.sleep.map((s) => [s.day, s.hours]));
+  const [day, setDay] = useState(today), [half, setHalf] = useState<{ from?: string; to?: string }>({});
+  const by = new Map(state.sleep.map((s) => [s.day, s])), night = by.get(day);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-  const known = days.flatMap((d) => by.get(d) ?? []);
-  const avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0;
-  const v = by.get(today), max = Math.max(9, ...known);
-  const set = (n: number) => store.setSleep(today, n);
+  const known = days.flatMap((d) => by.get(d)?.hours ?? []);
+  const avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0, max = Math.max(9, ...known);
+  const at = { from: night?.from ?? half.from ?? '', to: night?.to ?? half.to ?? '' };
+  // Se guarda cuando están las dos horas; mientras falta una, la otra espera aquí.
+  const set = (p: { from?: string; to?: string }) => { const n = { ...at, ...p }; if (n.from && n.to) { store.setSleepTimes(day, n.from, n.to); setHalf({}); } else setHalf(n); };
+  const text = (d: string) => (by.has(d) ? hoursText(by.get(d)!.hours) : 'sin registro');
   return (
-    <Panel title="Sueño" icon={Moon} className="sleep" meta={avg ? `promedio ${formatNumber(avg)} h` : 'última noche'}>
-      <div className="between"><p className="num">{v === undefined ? '–' : formatNumber(v)}<span>h</span></p>
-        <PlusMinus canLess={(v ?? 0) > 0} less="Media hora menos" more="Media hora más" onLess={() => set((v ?? 0) - 0.5)} onMore={() => set(v === undefined ? Math.round((avg || 7.5) * 2) / 2 : v + 0.5)} /></div>
-      <div className="bars" role="img" aria-label={`Horas dormidas: ${days.map((d) => `${formatDay(d, { weekday: 'long' })} ${by.get(d) ?? 'sin registro'}`).join(', ')}`}>
-        {avg > 0 && <i className="avg" style={{ bottom: `calc(20px + ${(avg / max) * 100}% - ${(avg / max) * 20}px)` }} />}
-        {days.map((d) => <span key={d} data-today={d === today} title={`${formatDay(d)}: ${by.has(d) ? `${formatNumber(by.get(d)!)} h` : 'sin registro'}`}><b style={{ height: `${((by.get(d) ?? 0) / max) * 100}%` }} /><small>{formatDay(d, { weekday: 'narrow' })}</small></span>)}
-      </div>
+    <Panel title="Sueño" icon={Moon} className="sleep" meta={avg ? `promedio ${hoursText(avg)}` : undefined}>
+      <p className="slept"><Hours value={night?.hours} /><span className="muted">{day === today ? 'anoche' : `noche del ${formatDay(addDays(day, -1), { weekday: 'long' })}`}</span></p>
+      <div className="bedtimes"><label><span>Me dormí</span><input type="time" value={at.from} onChange={(e) => set({ from: e.target.value })} /></label><label><span>Desperté</span><input type="time" value={at.to} onChange={(e) => set({ to: e.target.value })} /></label></div>
+      <div className="bars" role="group" aria-label="Elegir otra noche">{days.map((d) => <button key={d} data-today={d === day} aria-pressed={d === day} aria-label={`${formatDay(d)}: ${text(d)}`} onClick={() => { setDay(d); setHalf({}); }}><b style={{ height: `${((by.get(d)?.hours ?? 0) / max) * 100}%` }} /><small>{formatDay(d, { weekday: 'narrow' })}</small></button>)}</div>
     </Panel>
   );
+}
+/** «7 h 30 min» con las cifras grandes. */
+function Hours({ value }: { value?: number }) {
+  return <strong className="num">{value === undefined ? '–' : hoursText(value).split(' ').map((x, i) => (i % 2 ? <span key={i}>{x}</span> : x))}</strong>;
 }
 
 export function Move({ h }: { h: Habit }) {

@@ -46,7 +46,9 @@ export const settingsSchema = z.object({
   writingHabit: z.uuid().optional(),
 });
 const stamp = z.string();
-export const sleepSchema = z.object({ day, hours: z.number().min(0).max(24), updatedAt: stamp });
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+/** `day` es la mañana en que se despierta. Las horas pueden venir sin horario, como en «dormí 7 horas». */
+export const sleepSchema = z.object({ day, hours: z.number().min(0).max(24), from: clock.optional(), to: clock.optional(), updatedAt: stamp });
 export const checkinSchema = z.object({ day, mood: z.number().int().min(1).max(5).optional(), energy: z.number().int().min(1).max(5).optional(), updatedAt: stamp });
 export const lineSchema = z.object({ day, text: z.string().max(2000), updatedAt: stamp });
 const file = z.string().min(1).max(80);

@@ -3,9 +3,10 @@ import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Angry, Frown, Laugh, Meh, Smile, Check, ChevronDown, Flame, Plus, X } from 'lucide-react-native';
 import {
-  activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, inGlasses, isBinary, isMet, parseQuick, progressOn, ruleText, scheduleOn, stepText, streakOf, targetOn, valueOn, weekStart, widgetHabit,
+  activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, parseQuick, progressOn, ruleText, scheduleOn, stepText, streakOf, targetOn, timeText, valueOn, weekStart, widgetHabit,
   type Habit, type QuickItem,
 } from '@habitos/core';
+import { TimeField } from './TimeField';
 import { Dial, PctRing, YearMap } from './marks';
 import { RoutinesCard } from './Routines';
 import { Empty, WIDE } from './screens';
@@ -110,14 +111,14 @@ export function QuickForm({ onSaved }: { onSaved?: () => void }) {
   const show = (i: QuickItem): [string, string] => {
     const when = i.type === 'unknown' || i.day === today ? '' : ` · ${formatDay(i.day, { weekday: 'long', day: 'numeric' })}`;
     if (i.type === 'habit') return [i.habit.name, `${isBinary(i.habit.kind) ? 'completado' : `+${formatNumber(i.value)} ${i.habit.unit}`}${when}`];
-    if (i.type === 'sleep') return ['Sueño', `${formatNumber(i.hours)} h${when}`];
+    if (i.type === 'sleep') return ['Sueño', `${hoursText(i.hours)}${i.from ? `, de ${timeText(i.from)} a ${timeText(i.to!)}` : ''}${when}`];
     return i.type === 'mood' ? ['Ánimo', `${MOODS[i.mood - 1]}${when}`] : [i.text, 'no lo reconocí'];
   };
   function save() {
     const before = store.getState();
     for (const i of good) {
       if (i.type === 'habit') { if (isBinary(i.habit.kind)) store.toggle(i.habit, i.day, true); else store.addLog(i.habit.id, i.day, i.value); }
-      else if (i.type === 'sleep') store.setSleep(i.day, i.hours);
+      else if (i.type === 'sleep') { if (i.from && i.to) store.setSleepTimes(i.day, i.from, i.to); else store.setSleep(i.day, i.hours); }
       else if (i.type === 'mood') store.setCheckin(i.day, { mood: i.mood });
     }
     success(); setItems(null); setText(''); setOpen(false); onSaved?.();
@@ -158,16 +159,19 @@ export function Water({ h }: { h: Habit }) {
 
 export function Sleep() {
   const { state, today, c, area } = useUi();
-  const by = new Map(state.sleep.map((x) => [x.day, x.hours])), days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-  const known = days.flatMap((d) => by.get(d) ?? []), avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0, v = by.get(today), max = Math.max(9, ...known);
-  const set = (n: number) => { tap(); store.setSleep(today, n); };
+  const [day, setDay] = useState(today), [half, setHalf] = useState<{ from?: string; to?: string }>({});
+  const by = new Map(state.sleep.map((x) => [x.day, x])), night = by.get(day), days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const known = days.flatMap((d) => by.get(d)?.hours ?? []), avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0, max = Math.max(9, ...known);
+  const at = { from: night?.from ?? half.from, to: night?.to ?? half.to };
+  // Se guarda cuando están las dos horas; mientras falta una, la otra espera aquí.
+  const set = (p: { from?: string; to?: string }) => { const n = { ...at, ...p }; if (n.from && n.to) { store.setSleepTimes(day, n.from, n.to); setHalf({}); } else setHalf(n); };
   return (
-    <Panel title="Sueño" meta={avg ? `promedio ${formatNumber(avg)} h` : 'última noche'}>
-      <View style={[s.row, { justifyContent: 'space-between' }]}><Big>{v === undefined ? '–' : formatNumber(v)}<Big size={18} style={{ color: c.ink3, letterSpacing: 0 }}> h</Big></Big>
-        <View style={s.row}><Pad label="−" name="Media hora menos" disabled={!v} onPress={() => set((v ?? 0) - 0.5)} /><Pad lit label="+" name="Media hora más" onPress={() => set(v === undefined ? Math.round((avg || 7.5) * 2) / 2 : v + 0.5)} /></View></View>
-      <View style={{ flexDirection: 'row', gap: 9 }}>{days.map((d) => <View key={d} accessible accessibilityLabel={`${formatDay(d, { weekday: 'long' })}: ${by.has(d) ? `${formatNumber(by.get(d)!)} horas` : 'sin registro'}`} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-        <View style={{ height: 80, width: '100%', maxWidth: 40, justifyContent: 'flex-end' }}><View style={{ height: Math.max(3, ((by.get(d) ?? 0) / max) * 80), borderRadius: 7, backgroundColor: d === today ? area('wellness') : `${area('wellness')}58` }} /></View>
-        <Small size={11}>{formatDay(d, { weekday: 'narrow' })}</Small></View>)}</View>
+    <Panel title="Sueño" meta={avg ? `promedio ${hoursText(avg)}` : undefined}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 12 }}><Big>{night ? hoursText(night.hours).split(' ').map((x, i) => (i % 2 ? <Big key={i} size={18} style={{ color: c.ink3, letterSpacing: 0 }}> {x} </Big> : x)) : '–'}</Big><Text dim>{day === today ? 'anoche' : `noche del ${formatDay(addDays(day, -1), { weekday: 'long' })}`}</Text></View>
+      <View style={{ flexDirection: 'row', gap: 10 }}><TimeField label="Me dormí" value={at.from} usual="23:00" onChange={(from) => set({ from })} /><TimeField label="Desperté" value={at.to} usual="07:00" onChange={(to) => set({ to })} /></View>
+      <View style={{ flexDirection: 'row', gap: 9 }}>{days.map((d) => { const on = d === day, x = by.get(d)?.hours; return <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${formatDay(d)}: ${x === undefined ? 'sin registro' : hoursText(x)}`} onPress={() => { tap(); setDay(d); setHalf({}); }} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+        <View style={{ height: 80, width: '100%', maxWidth: 40, justifyContent: 'flex-end' }}><View style={{ height: Math.max(3, ((x ?? 0) / max) * 80), borderRadius: 7, backgroundColor: on ? area('wellness') : `${area('wellness')}58` }} /></View>
+        <Small size={11.5} style={on && { color: c.ink }}>{formatDay(d, { weekday: 'narrow' })}</Small></Pressable>; })}</View>
     </Panel>
   );
 }

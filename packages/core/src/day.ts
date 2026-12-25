@@ -30,3 +30,12 @@ export function amountText(h: Habit, value: number, target: number): string {
 }
 /** Lo que suma un toque: «+5», «+1 vaso». */
 export const stepText = (h: Habit): string => (inGlasses(h) ? '+1' : `+${formatNumber(h.step)}`);
+
+const minutes = (at: string) => Number(at.slice(0, 2)) * 60 + Number(at.slice(3));
+/** Horas entre dormir y despertar. Si despertar es antes en el reloj, la noche cruzó la medianoche. */
+export const sleptHours = (from: string, to: string) => Math.round((((minutes(to) - minutes(from) + 1440) % 1440) / 60) * 100) / 100;
+/** «7 h 30 min»; sin los minutos cuando son cero. */
+export function hoursText(hours: number): string {
+  const m = Math.round(hours * 60), h = Math.floor(m / 60);
+  return [(h > 0 || m === 0) && `${h} h`, m % 60 > 0 && `${m % 60} min`].filter(Boolean).join(' ');
+}

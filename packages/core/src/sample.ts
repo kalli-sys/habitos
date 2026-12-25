@@ -47,7 +47,7 @@ export function sampleState(today: DayKey): AppState {
   push(habits[6]!, today, 10);
   const year = Number(today.slice(0, 4)) + (today.slice(5) > '09' ? 1 : 0);
   const rest = [7.5, 8, 6.5, 7.8, 8.2, 7.2, 7.7];
-  const sleep = rest.map((hours, i) => ({ day: addDays(today, -i), hours, updatedAt: stamp }));
+  const sleep = rest.map((hours, i) => ({ day: addDays(today, -i), hours, ...(i === 0 && { from: '23:15', to: '06:45' }), updatedAt: stamp }));
   const checkins = [4, 3, 4, 5, 4, 2, 4, 4, 3, 5, 4, 4, 3, 4].map((mood, i) => ({ day: addDays(today, -i - 1), mood, energy: Math.min(5, Math.max(1, mood - (i % 3) + 1)), updatedAt: stamp }));
   const entries = [
     newEntry(id(301), addDays(today, -1), { title: 'Un paseo largo', text: 'Caminé por el parque al atardecer. _Me hizo falta_ y lo disfruté.\n\n> ¿Qué momento te gustaría conservar?\nLa luz entre los árboles y **no haber mirado el teléfono**.', mood: 4, place: 'Ciudad de México', tags: ['Paseos'], favorite: true }),

@@ -31,6 +31,7 @@ export function Settings() {
   const Choice = <K extends 'theme' | 'motion'>({ k, label, options }: { k: K; label: string; options: [typeof s[K], string][] }) => (
     <fieldset><legend>{label}</legend><div className="chips">{options.map(([v, l]) => <button key={v} className="chip" aria-pressed={s[k] === v} onClick={() => store.setSettings({ [k]: v })}>{l}</button>)}</div></fieldset>
   );
+  const writing = state.habits.filter((h) => !h.archived && h.kind !== 'limit' && h.kind !== 'reduction' && h.kind !== 'abstain');
   return (
     <div className="stack narrow">
       <section className="card form"><h2>Perfil</h2>
@@ -38,6 +39,7 @@ export function Settings() {
       <section className="card form"><h2>Apariencia</h2>
         {Choice({ k: 'theme', label: 'Modo', options: [['dark', 'Oscuro'], ['light', 'Claro']] })}
         {Choice({ k: 'motion', label: 'Animaciones', options: [['system', 'Según el dispositivo'], ['reduced', 'Reducidas']] })}</section>
+      {writing.length > 0 && <section className="card form"><h2>Diario</h2><label className="field">Hábito que se marca al escribir<select id="j-habit" value={writing.some((h) => h.id === s.writingHabit) ? s.writingHabit : ''} onChange={(e) => store.setSettings({ writingHabit: e.target.value || undefined })}><option value="">Ninguno</option>{writing.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label></section>}
       {host.account}
       <section className="card form"><h2>Tus datos</h2>
         <p className="muted">Tus registros se guardan solo en este dispositivo. Descarga una copia para no perderlos; incluye las fotos y los audios.</p>

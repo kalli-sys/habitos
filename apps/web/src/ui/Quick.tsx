@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { ArrowRight, BookHeart, Droplet, Repeat2, Target, X } from 'lucide-react';
-import { formatDay, formatNumber, inGlasses, isBinary, parseQuick, widgetHabit, type QuickItem } from '@habitos/core';
+import { formatDay, formatNumber, hoursText, inGlasses, isBinary, parseQuick, timeText, widgetHabit, type QuickItem } from '@habitos/core';
 import { useUi } from './context';
 import { Sheet } from './HabitDialogs';
 import { MoodPicker, MOODS, useLogging } from './panels';
@@ -9,7 +9,7 @@ import { MoodPicker, MOODS, useLogging } from './panels';
 const describe = (i: QuickItem, today: string) => {
   const when = i.type === 'unknown' || i.day === today ? '' : ` · ${formatDay(i.day, { weekday: 'long', day: 'numeric' })}`;
   if (i.type === 'habit') return [i.habit.name, `${isBinary(i.habit.kind) ? 'completado' : `+${formatNumber(i.value)} ${i.habit.unit}`}${when}`];
-  if (i.type === 'sleep') return ['Sueño', `${formatNumber(i.hours)} h${when}`];
+  if (i.type === 'sleep') return ['Sueño', `${hoursText(i.hours)}${i.from ? `, de ${timeText(i.from)} a ${timeText(i.to!)}` : ''}${when}`];
   if (i.type === 'mood') return ['Ánimo', `${MOODS[i.mood - 1]}${when}`];
   return [i.text, 'no lo reconocí'];
 };
@@ -26,7 +26,7 @@ export function QuickForm({ onSaved }: { onSaved?: () => void }) {
     const before = store.getState();
     for (const i of good) {
       if (i.type === 'habit') { if (isBinary(i.habit.kind)) store.toggle(i.habit, i.day, true); else store.addLog(i.habit.id, i.day, i.value); }
-      else if (i.type === 'sleep') store.setSleep(i.day, i.hours);
+      else if (i.type === 'sleep') { if (i.from && i.to) store.setSleepTimes(i.day, i.from, i.to); else store.setSleep(i.day, i.hours); }
       else if (i.type === 'mood') store.setCheckin(i.day, { mood: i.mood });
     }
     const n = good.length;
