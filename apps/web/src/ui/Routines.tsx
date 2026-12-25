@@ -1,34 +1,33 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Pencil, Plus, Repeat2, Timer as TimerIcon, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Repeat2, Timer as TimerIcon, X } from 'lucide-react';
 import { canTime, clockText, logTimer, moveItem, routineToday, timeText, undoDay, type Routine } from '@habitos/core';
 import { PctRing } from './charts';
 import { Link, useUi } from './context';
 import { Sheet } from './HabitDialogs';
-import { Fold, HabitRow, Panel, Starter } from './panels';
+import { HabitRow, Panel } from './panels';
 
 const ordered = (list: Routine[]) => [...list].sort((a, b) => (a.at ?? '99').localeCompare(b.at ?? '99'));
 
+/** Cada rutina es una fila; al tocarla se abren sus hábitos en orden. */
 export function Routines() {
   const { state, idx, today, startTimer } = useUi();
-  const [edit, setEdit] = useState<{ r: Routine | null } | null>(null);
-  const sheet = edit && <RoutineSheet routine={edit.r} onClose={() => setEdit(null)} />;
-  if (!state.habits.some((h) => !h.archived)) return <Starter />;
-  if (!state.routines.length) return <><Panel title="Rutinas" icon={Repeat2}><div className="starter"><h3>Junta tus hábitos</h3><p className="muted">Pon varios en orden, con su horario, y síguelos uno por uno. Lo que marques aquí cuenta también en cada hábito.</p><button className="btn accent" onClick={() => setEdit({ r: null })}><Plus size={17} />Crear una rutina</button></div></Panel>{sheet}</>;
+  const [edit, setEdit] = useState<{ r: Routine | null } | null>(null), [open, setOpen] = useState<string | null>(null);
   return (
-    <div className="stack">
-      <div className="routine-grid">{ordered(state.routines).map((r) => {
-        const t = routineToday(r, state.habits, idx, today);
+    <Panel title="Rutinas" className="routines" meta={<button className="icon-btn" aria-label="Nueva rutina" onClick={() => setEdit({ r: null })}><Plus size={20} strokeWidth={1.7} /></button>}>
+      {!state.routines.length && <p className="muted">Pon varios hábitos en orden y síguelos uno por uno.</p>}
+      {ordered(state.routines).map((r) => {
+        const t = routineToday(r, state.habits, idx, today), on = open === r.id;
         return (
-          <section key={r.id} className="card routine"><header><PctRing value={(t.pct ?? 0) / 100} size={76}><strong className="small-num">{t.pct === null ? '–' : `${t.pct}%`}</strong></PctRing>
-            <div><h3>{r.name}</h3><p className="mono">{[r.at && timeText(r.at), t.due.length ? `${t.done} de ${t.due.length} hoy` : 'hoy descansa'].filter(Boolean).join(' · ')}</p></div>
-            <button className="icon-btn" aria-label={`Editar ${r.name}`} onClick={() => setEdit({ r })}><Pencil size={17} /></button></header>
-            {t.due.length > 0 && <Fold label="Ver hábitos"><ul className="rows">{t.due.map((h) => { const m = r.items.find((i) => i.habitId === h.id)?.minutes; return <HabitRow key={h.id} h={h} side={m && canTime(h) ? <button className="chip" aria-label={`Iniciar temporizador de ${m} minutos para ${h.name}`} onClick={() => startTimer(h.id, m)}><TimerIcon size={15} />{m} min</button> : undefined} />; })}</ul></Fold>}
-          </section>
+          <div key={r.id} className="routine-row"><button className="routine-name" aria-expanded={on} onClick={() => setOpen(on ? null : r.id)}><PctRing value={(t.pct ?? 0) / 100} size={46}><span>{t.due.length ? `${t.done}/${t.due.length}` : '–'}</span></PctRing>
+            <span className="habit-text"><b>{r.name}</b><small>{[r.at && timeText(r.at), !t.due.length && 'hoy descansa'].filter(Boolean).join(' · ')}</small></span><ChevronDown size={18} strokeWidth={1.7} aria-hidden /></button>
+            {on && <><ul className="rows">{t.due.map((h) => { const m = r.items.find((i) => i.habitId === h.id)?.minutes; return <HabitRow key={h.id} h={h} side={m && canTime(h) ? <button className="chip" aria-label={`Iniciar temporizador de ${m} minutos para ${h.name}`} onClick={() => startTimer(h.id, m)}><TimerIcon size={15} />{m} min</button> : undefined} />; })}</ul>
+              <button className="linkish" aria-label={`Editar ${r.name}`} onClick={() => setEdit({ r })}>Editar rutina</button></>}
+          </div>
         );
-      })}</div>
-      <button className="btn wide" onClick={() => setEdit({ r: null })}><Plus size={17} />Nueva rutina</button>{sheet}
-    </div>
+      })}
+      {edit && <RoutineSheet routine={edit.r} onClose={() => setEdit(null)} />}
+    </Panel>
   );
 }
 
@@ -67,9 +66,9 @@ function RoutineSheet({ routine, onClose }: { routine: Routine | null; onClose: 
 export function RoutinesCard() {
   const { state, idx, today } = useUi();
   return (
-    <Panel title="Rutinas" icon={Repeat2} className="goals" meta={<Link tab="habitos" sub="rutinas">abrir</Link>}>
+    <Panel title="Rutinas" icon={Repeat2} className="goals" meta={<Link tab="habitos" sub="hoy">abrir</Link>}>
       {state.routines.length ? <ul>{ordered(state.routines).map((r) => { const t = routineToday(r, state.habits, idx, today); return <li key={r.id}><b>{r.name}</b><span className="mono">{t.due.length ? `${t.done}/${t.due.length}` : 'descanso'}</span><span className="bar"><i style={{ width: `${t.pct ?? 0}%` }} /></span></li>; })}</ul>
-        : <><p className="muted">Agrupa varios hábitos y síguelos en orden.</p><Link tab="habitos" sub="rutinas" className="btn">Crear una rutina</Link></>}
+        : <><p className="muted">Agrupa varios hábitos y síguelos en orden.</p><Link tab="habitos" sub="hoy" className="btn">Crear una rutina</Link></>}
     </Panel>
   );
 }

@@ -18,9 +18,7 @@ export const TABS: Tab[] = [
     { id: 'resumen', label: 'Resumen' },
   ] },
   { id: 'habitos', label: 'Hábitos', area: 'habits', subs: [
-    { id: 'hoy', label: 'Hoy', hint: 'Toca el botón para marcar un hábito.' },
-    { id: 'todos', label: 'Todos', hint: 'Toca un hábito para ver su historial.' },
-    { id: 'rutinas', label: 'Rutinas', hint: 'Los hábitos que haces seguidos, en orden.' },
+    { id: 'hoy', label: 'Mis hábitos', hint: 'Toca el botón para marcar un hábito.' },
     { id: 'estadisticas', label: 'Estadísticas', hint: 'Toca un cuadro para marcar ese día.' },
     { id: 'logros', label: 'Logros', phase: 16, about: 'Aquí se reunirán tus insignias y la fecha en que obtuviste cada una.' },
   ] },

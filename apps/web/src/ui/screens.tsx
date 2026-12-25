@@ -10,17 +10,19 @@ import { useUi } from './context';
 import { streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
 import { DayList, DayStrip, Fold, Panel, Starter } from './panels';
+import { Routines } from './Routines';
 
-export function Today() {
+/** Los hábitos del día, las rutinas y la lista completa, en una sola pantalla. */
+export function MyHabits() {
   const { state, idx, today } = useUi();
   const [day, setDay] = useState(today);
   const active = state.habits.filter((h) => !h.archived);
-  if (!active.length) return <Starter />;
-  const { due, done } = dayProgress(active, idx, day, today), rest = active.filter((h) => !due.includes(h));
+  if (!state.habits.length) return <Starter />;
+  const { due, done } = dayProgress(active, idx, day, today);
   return (
-    <div className="stack narrow"><DayStrip day={day} onPick={setDay} />
-      <Panel title={day === today ? 'Hoy' : <span className="cap">{formatDay(day)}</span>} meta={`${done} de ${due.length}`}><DayList due={due} day={day} />
-        {rest.length > 0 && <Fold label="No tocan este día" count={rest.length}><ul className="habits">{rest.map((h) => <Listed key={h.id} h={h} note={{ paused: 'En pausa', rest: 'Descanso o meta del periodo cumplida' }[statusOn(h, idx, day, today) as 'paused' | 'rest'] ?? 'Fuera de sus fechas'} />)}</ul></Fold>}</Panel>
+    <div className="home mine"><DayStrip day={day} onPick={setDay} />
+      <div className="col"><Panel title={day === today ? 'Hoy' : <span className="cap">{formatDay(day)}</span>} meta={`${done} de ${due.length}`}>{due.length ? <DayList due={due} day={day} /> : <p className="muted">Este día no toca ningún hábito.</p>}</Panel></div>
+      <div className="col">{active.length > 0 && <Routines />}<Fold label="Todos mis hábitos" count={active.length}><All /></Fold></div>
     </div>
   );
 }
@@ -30,21 +32,17 @@ function Listed({ h, note }: { h: Habit; note: string }) {
   return <li className="habit" style={{ '--c': areaVar(h.area) } as React.CSSProperties}><button className="habit-main" onClick={() => openHabit(h.id)}><span className="tile"><HabitIcon name={h.icon} /></span><span className="habit-text"><b>{h.name}</b><small>{note}</small></span></button></li>;
 }
 
-export function All() {
-  const { state, today } = useUi();
+function All() {
+  const { state, idx, today } = useUi();
   const [q, setQ] = useState('');
-  if (!state.habits.length) return <Starter />;
   const found = state.habits.filter((h) => h.name.toLocaleLowerCase('es').includes(q.trim().toLocaleLowerCase('es')));
-  const note = (h: Habit) => [ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ');
-  const live = found.filter((h) => !h.archived);
-  const old = found.filter((h) => h.archived);
+  const note = (h: Habit) => [!h.archived && statusOn(h, idx, today, today) === 'paused' && 'En pausa', ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ');
+  const live = found.filter((h) => !h.archived), old = found.filter((h) => h.archived);
   return (
-    <div className="stack narrow">
-      {state.habits.length > 8 && <input id="q" className="search" type="search" placeholder="Buscar un hábito" aria-label="Buscar un hábito" value={q} onChange={(e) => setQ(e.target.value)} />}
-      <Panel title="Todos" meta={String(live.length)}>{live.length > 0 && <ul className="habits">{live.map((h) => <Listed key={h.id} h={h} note={note(h)} />)}</ul>}
-        {old.length > 0 && <Fold label="Archivados" count={old.length}><ul className="habits">{old.map((h) => <Listed key={h.id} h={h} note={note(h)} />)}</ul></Fold>}</Panel>
-      {!found.length && <p className="muted">Ningún hábito coincide con «{q}».</p>}
-    </div>
+    <>{state.habits.length > 8 && <input id="q" className="search" type="search" placeholder="Buscar un hábito" aria-label="Buscar un hábito" value={q} onChange={(e) => setQ(e.target.value)} />}
+      <ul className="habits">{live.map((h) => <Listed key={h.id} h={h} note={note(h)} />)}</ul>
+      {old.length > 0 && <Fold label="Archivados" count={old.length}><ul className="habits">{old.map((h) => <Listed key={h.id} h={h} note={note(h)} />)}</ul></Fold>}
+      {!found.length && <p className="muted">Ningún hábito coincide con «{q}».</p>}</>
   );
 }
 

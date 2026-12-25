@@ -9,8 +9,8 @@ import { GoalMap } from './GoalMap';
 import { Goals, GoalSheet } from './Goals';
 import { Home } from './panels';
 import { QuickSheet } from './Quick';
-import { All, Planned, Stats, Today } from './screens';
-import { Routines, TimerBar, type Timing } from './Routines';
+import { Planned, MyHabits, Stats } from './screens';
+import { TimerBar, type Timing } from './Routines';
 import { Settings } from './Settings';
 import { Journal } from './Journal';
 import { Emotions, Health } from './Wellness';
@@ -66,7 +66,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const key = `${tab.id}/${sub.id}`;
   const screens: Record<string, React.ReactNode> = {
     'inicio/resumen': <Home />,
-    'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
+    'habitos/hoy': <MyHabits />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />,
     'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,
     'diario/entradas': <Journal key={`e${composed}`} mode="entries" compose={compose} />, 'diario/fotografias': <Journal key="p" mode="photos" />, 'diario/favoritos': <Journal key="f" mode="favorites" />,

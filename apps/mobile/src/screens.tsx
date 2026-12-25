@@ -25,7 +25,7 @@ export function TabScreen({ id }: { id: TabId }) {
   const home = id === 'inicio' && sub === 'resumen';
   const cur = subs.find((x) => x.id === sub)!;
   const views: Record<string, ReactNode> = {
-    'inicio/resumen': <Home />, 'habitos/hoy': <Today />, 'habitos/todos': <All />, 'habitos/rutinas': <Routines />, 'habitos/estadisticas': <Stats />,
+    'inicio/resumen': <Home />, 'habitos/hoy': <MyHabits />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/favoritos': <Favorites />,
   };
   const error = store.saveError();
@@ -57,25 +57,20 @@ export function Empty() {
     </Card>
   );
 }
-const useActive = () => useUi().state.habits.filter((h) => !h.archived);
-
-function Today() {
-  const { idx, today } = useUi();
-  const active = useActive(), [day, setDay] = useState(today);
-  if (!active.length) return <Empty />;
-  const { due, done } = dayProgress(active, idx, day, today), rest = active.filter((h) => !due.includes(h));
-  const why = (h: Habit) => { const x = statusOn(h, idx, day, today); return x === 'paused' ? 'En pausa' : x === 'rest' ? 'Descanso o meta del periodo cumplida' : 'Fuera de sus fechas'; };
+/** Los hábitos del día, las rutinas y la lista completa, en una sola pantalla. */
+function MyHabits() {
+  const { state, idx, today } = useUi();
+  const wide = useWindowDimensions().width >= 960;
+  const active = state.habits.filter((h) => !h.archived), old = state.habits.filter((h) => h.archived), [day, setDay] = useState(today);
+  if (!state.habits.length) return <Empty />;
+  const { due, done } = dayProgress(active, idx, day, today);
+  const listed = (h: Habit) => <HabitRow key={h.id} h={h} note={[!h.archived && statusOn(h, idx, today, today) === 'paused' && 'En pausa', ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ')} />;
   return (
     <><DayStrip day={day} onPick={setDay} />
-      <Panel title={day === today ? 'Hoy' : capital(formatDay(day))} meta={`${done} de ${due.length}`}><View><DayList due={due} day={day} />
-        {rest.length > 0 && <Fold label="No tocan este día" count={rest.length}>{rest.map((h) => <HabitRow key={h.id} h={h} note={why(h)} />)}</Fold>}</View></Panel></>
+      <View style={{ flexDirection: wide ? 'row' : 'column', gap: 18 }}>
+        <View style={wide && { flex: 1.15 }}><Panel title={day === today ? 'Hoy' : capital(formatDay(day))} meta={`${done} de ${due.length}`}>{due.length ? <DayList due={due} day={day} /> : <Text dim>Este día no toca ningún hábito.</Text>}</Panel></View>
+        <View style={[{ gap: 12 }, wide && { flex: 1 }]}>{active.length > 0 && <Routines />}
+          <View style={{ paddingHorizontal: 4 }}><Fold label="Todos mis hábitos" count={active.length}>{active.map(listed)}{old.length > 0 && <Fold label="Archivados" count={old.length}>{old.map(listed)}</Fold>}</Fold></View></View>
+      </View></>
   );
-}
-
-function All() {
-  const { state, today } = useUi();
-  if (!state.habits.length) return <Empty />;
-  const rows = (archived: boolean) => state.habits.filter((h) => h.archived === archived).map((h) => <HabitRow key={h.id} h={h} note={[ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ')} />);
-  const live = rows(false), old = rows(true);
-  return <Panel title="Todos" meta={String(live.length)}><View>{live}{old.length > 0 && <Fold label="Archivados" count={old.length}>{old}</Fold>}</View></Panel>;
 }
