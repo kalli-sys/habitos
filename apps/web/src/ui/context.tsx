@@ -9,6 +9,8 @@ export interface Host {
   go: (tab: string, sub?: string) => void;
   /** Permite descargar y abrir archivos. */
   files: boolean;
+  /** Entrega un archivo creado por la app. Falta donde no se permiten descargas. */
+  save?: (name: string, data: Blob) => Promise<void>;
   account: ReactNode;
   notice?: ReactNode;
 }

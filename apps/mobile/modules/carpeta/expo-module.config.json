@@ -1,0 +1,4 @@
+{
+  "platforms": ["apple"],
+  "apple": { "modules": ["CarpetaModule"], "podspecPath": "ios/Carpeta.podspec" }
+}

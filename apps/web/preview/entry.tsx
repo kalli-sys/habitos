@@ -37,7 +37,13 @@ const isSample = () => store.getState().habits.some((h) => h.id.startsWith('0000
 const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;
 const read = (): [string?, string?] => location.hash.slice(1).split('-') as [string?, string?];
 
+// La página publicada solo puede entregar archivos por medio de quien la muestra.
+interface Downloads { save(f: { filename: string; data: Blob }): Promise<unknown> }
+const claude = (window as unknown as { claude?: { use(n: 'downloads'): Promise<Downloads | null> } }).claude;
+
 function Preview() {
+  const [downloads, setDownloads] = useState<Downloads | null>(null);
+  useEffect(() => { void claude?.use('downloads').then((d) => setDownloads(() => d)).catch(() => {}); }, []);
   const [route, setRoute] = useState(read);
   const [sample, setSample] = useState(isSample);
   useEffect(() => {
@@ -47,10 +53,10 @@ function Preview() {
     return () => { off(); removeEventListener('hashchange', on); };
   }, []);
   const host = useMemo<Host>(() => ({
-    getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, account: null,
+    getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, account: null, save: downloads ? async (filename, data) => { try { await downloads.save({ filename, data }); } catch { throw new Error('No se guardó el archivo.'); } } : undefined,
     notice: sample && <p className="banner"><span>Datos de ejemplo</span>
       <button className="btn small" onClick={() => store.replace({ ...emptyState(), settings: store.getState().settings })}>Empezar en blanco</button></p>,
-  }), [sample]);
+  }), [sample, downloads]);
   return <App host={host} route={route} />;
 }
 createRoot(document.getElementById('root')!).render(<Preview />);

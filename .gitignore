@@ -7,5 +7,6 @@ out
 .env.local
 *.tsbuildinfo
 ios
+!apps/mobile/modules/*/ios
 android
 expo-env.d.ts

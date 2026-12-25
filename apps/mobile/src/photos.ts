@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { randomUUID } from 'expo-crypto';
 import { shareAsync } from 'expo-sharing';
-import { MAX_FILE } from '@habitos/core';
+import { MAX_FILE, type Taken } from '@habitos/core';
 import { pick, pickDocs, shoot, shrink, shrinkFile } from './pick';
 
 /** Copias privadas dentro de la app: siguen aquí aunque la foto se borre de la fototeca. */
@@ -53,4 +53,22 @@ export async function openDoc(d: Doc): Promise<boolean> {
 export function cleanPhotos(used: Set<string>): void {
   const limit = Date.now() - 86_400_000;
   for (const f of folder().list()) if (f instanceof File && !used.has(f.name.replace(/\.[^.]*$/, '')) && (f.modificationTime ?? Date.now()) < limit) f.delete();
+}
+
+// Obsidian -------------------------------------------------------------------------
+const place = { photo: file, audio: sound, file: paper };
+/** El archivo de una entrada, para copiarlo a la carpeta de Obsidian. */
+export async function readMedia(kind: keyof typeof place, id: string): Promise<Uint8Array | null> { const f = place[kind](id); return f.exists ? f.bytes() : null; }
+/** Trae un adjunto de Obsidian. null si pesa demasiado. */
+export async function takeMedia(name: string, size: number, read: () => Promise<Uint8Array>, id?: string): Promise<Taken | null> {
+  const ext = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase() ?? '', photo = /^(jpe?g|png|webp|heic|heif|gif|bmp|avif)$/.test(ext), audio = /^(m4a|mp3|wav|aac|ogg|webm|flac)$/.test(ext);
+  if (id && photo && file(id).exists) return { id, kind: 'photo' };
+  if (id && audio && sound(id).exists) return { id, kind: 'audio', seconds: 0 };
+  if (size > MAX_FILE) return null;
+  const own = id ?? randomUUID(), temp = new File(Paths.cache, `traer-${own}.${ext.replace(/[^a-z0-9]/g, '') || 'bin'}`); await temp.write(await read());
+  try {
+    if (photo) { const r = await shrinkFile(temp.uri).catch(() => null); if (r) { await new File(r.uri).copy(file(own)); return { id: own, kind: 'photo' }; } }
+    if (audio) { await temp.copy(sound(own)); return { id: own, kind: 'audio', seconds: 0 }; }
+    await temp.copy(paper(own)); return { id: own, kind: 'file', name: name.replace(/ \([\da-f]{8}\)(?=\.[^.]+$|$)/, ''), type: temp.type ?? '', size };
+  } finally { if (temp.exists) temp.delete(); }
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, Share, TextInput } from 'react-native';
 import { emptyState } from '@habitos/core';
+import { Obsidian } from '../src/obsidian';
 import { store } from '../src/storage';
 import { Inset, InsetRow, Segment, typeface, useUi } from '../src/ui';
 
@@ -14,6 +15,7 @@ export default function Settings() {
       <Inset><InsetRow label="Tu nombre"><TextInput accessibilityLabel="Tu nombre" value={name} maxLength={60} placeholder="Escríbelo aquí" placeholderTextColor={c.ink3} onChangeText={(t) => store.setSettings({ name: t })} style={{ width: '100%', minHeight: 40, padding: 0, textAlign: 'right', color: c.ink2, ...typeface({ fontSize: 16.5 }) }} /></InsetRow></Inset>
       <Inset title="Apariencia"><InsetRow label="Modo"><Segment label="Modo" value={theme} options={[['dark', 'Oscuro'], ['light', 'Claro']]} onPick={(v) => store.setSettings({ theme: v })} /></InsetRow><InsetRow label="Animaciones"><Segment label="Animaciones" value={motion} options={[['system', 'Normales'], ['reduced', 'Reducidas']]} onPick={(v) => store.setSettings({ motion: v })} /></InsetRow></Inset>
       {writing.length > 0 && <Inset title="Al escribir en tu diario se marca" note="Ese hábito se completa solo cada día que escribas una entrada."><InsetRow label="Ninguno" on={!writing.some((h) => h.id === writingHabit)} onPress={() => store.setSettings({ writingHabit: undefined })} />{writing.map((h) => <InsetRow key={h.id} label={h.name} on={h.id === writingHabit} onPress={() => store.setSettings({ writingHabit: h.id })} />)}</Inset>}
+      <Obsidian />
       <Inset title="Tus datos" note="Tus registros se guardan solo en este dispositivo. La copia no incluye las fotos, los audios ni los archivos.">
         <InsetRow label="Compartir una copia" onPress={() => { void Share.share({ message: JSON.stringify(state) }).catch(() => toast('No se pudo compartir la copia')); }} />
         {sure && <InsetRow bad label="Sí, borrar todos los hábitos y registros" onPress={() => { const before = state; store.replace({ ...emptyState(), settings: state.settings }); setSure(false); toast('Datos borrados', () => store.replace(before)); }} />}

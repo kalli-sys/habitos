@@ -1,13 +1,14 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ALargeSmall, ArrowDown, ArrowUp, Bold, CalendarDays, ChevronLeft, Copy, Ellipsis, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, MapPin, Mic, Minus, Music, Paperclip, Plus, Quote, Signature, Smile, SmilePlus, Sparkles, Square, Tag, Text, Trash2, X, type LucideIcon } from 'lucide-react';
-import { blockNames, clock, dayLabel, entryName, fileInfo, formatDay, INK_READY, isBlank, PAGE_ICONS, parseTags, placedIn, plainText, tagsOf, TEMPLATES, withVersion, type BlockType, type Entry, type TextBlock } from '@habitos/core';
+import { ALargeSmall, ArrowDown, ArrowUp, Bold, CalendarDays, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, MapPin, Mic, Minus, Music, Paperclip, Plus, Quote, Signature, Smile, SmilePlus, Sparkles, Square, Tag, Text, Trash2, X, type LucideIcon } from 'lucide-react';
+import { blockNames, clock, dayLabel, entryName, fileInfo, formatDay, INK_READY, isBlank, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, tagsOf, TEMPLATES, VAULT_DIR, withVersion, type BlockType, type Entry, type TextBlock } from '@habitos/core';
 import { importAudio, useRecorder } from './audio';
 import { BlockEditor, type Active } from './block-editor';
 import { useUi } from './context';
 import { Docs, DocView, takeBlocks, takeIn, useDrop } from './files';
 import { Sheet } from './HabitDialogs';
 import { Ink, Leaf } from './Ink';
+import { vaultLink } from './vault';
 import { Clip, inkFiles, Shot, Viewer } from './journal-parts';
 import { MOODS } from './panels';
 import { getPhoto } from './photos';
@@ -86,6 +87,8 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
     // eslint-disable-next-line react-hooks/exhaustive-deps -- el editor vive lo mismo que la página; los cambios llegan por `on`
   }, []);
   const last = useRef(flush); useEffect(() => { last.current = flush; });
+  // Mientras la página está abierta, Obsidian no cambia lo que se está escribiendo.
+  useEffect(() => { openEntries.add(start.id); return () => { openEntries.delete(start.id); vaultLink(store).later(500); }; }, [start.id, store]);
   useEffect(() => { const save = () => { last.current(); }; addEventListener('pagehide', save); document.addEventListener('visibilitychange', save); return () => { removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', save); save(); }; }, []);
   useLayoutEffect(() => { const a = title.current; if (a) { a.style.height = 'auto'; a.style.height = `${a.scrollHeight}px`; } }, [e.title]);
   useEffect(() => { if (!pop) return; const out = (x: PointerEvent) => { if (!(x.target as HTMLElement).closest('.pop,.block-grip,.page-tools')) setPop(null); }; document.addEventListener('pointerdown', out); return () => document.removeEventListener('pointerdown', out); }, [pop]);
@@ -97,6 +100,7 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
   const inkDone = () => { setInk(null); if (leaf !== undefined && isBlank(now.current)) back(); };
   const done = () => { setPop(null); setFormat(false); (document.activeElement as HTMLElement | null)?.blur(); getSelection()?.removeAllRanges(); setActive(null); };
   function erase() { clearTimeout(timer.current); timer.current = undefined; const old = now.current; store.removeEntry(old.id); now.current = { ...old, title: '', text: '', photos: [], audios: [], files: [], pages: [], place: undefined, song: undefined }; onBack(); toast('Entrada eliminada', () => store.saveEntry(old)); }
+  const link = vaultLink(store), note = sheet === 'more' && !link.status.paused ? link.pathOf(e.id) : undefined, vault = note && { name: link.status.name, path: note };
   const placed = placedIn(e.text), cover = e.photos.filter((p) => !placed.has(p)), loose = e.files.filter((f) => !placed.has(f.id)), typing = Boolean(active) || titled, fresh = isNew && !e.title && !plainText(e.text) && !e.photos.length && !e.audios.length && !e.files.length && !e.pages.length;
   const hold = { onPointerDown: (x: React.PointerEvent) => x.preventDefault() };
   const tool = (label: string, I: LucideIcon, run: () => void, pressed?: boolean) => <button key={label} className="icon-btn" aria-label={label} title={label} aria-pressed={pressed} {...hold} onClick={run}><I size={20} strokeWidth={1.6} /></button>;
@@ -135,6 +139,7 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
       {sheet === 'more' && <Sheet title={entryName(e)} onClose={() => { setSheet(''); setSure(false); }}><div className="inset-stack">
         <div className="inset"><button onClick={() => { setSheet(''); void mic.start(); }}><Mic size={20} strokeWidth={1.6} aria-hidden /><b>Grabar nota de voz</b></button><button onClick={() => { setSheet(''); sound.current?.click(); }}><Music size={20} strokeWidth={1.6} aria-hidden /><b>Agregar un audio guardado</b></button>{INK_READY && <button onClick={() => { setSheet(''); setInk(0); }}><Signature size={20} strokeWidth={1.6} aria-hidden /><b>Escribir a mano</b></button>}</div>
         {cover.length > 0 && <div className="inset"><button onClick={() => { setSheet(''); choose('cover'); }}><ImagePlus size={20} strokeWidth={1.6} aria-hidden /><b>Agregar fotos a la portada</b></button><button onClick={() => { const old = now.current.photos; set({ photos: old.filter((p) => placed.has(p)) }); setSheet(''); toast('Portada quitada', () => set({ photos: old })); }}><X size={20} strokeWidth={1.6} aria-hidden /><b>Quitar la portada</b></button></div>}
+        {vault && <div className="inset"><a href={`obsidian://open?${vault.name === VAULT_DIR ? '' : `vault=${encodeURIComponent(vault.name)}&`}file=${encodeURIComponent(vault.path)}`}><ExternalLink size={20} strokeWidth={1.6} aria-hidden /><b>Abrir en Obsidian</b></a></div>}
         {e.versions.length > 0 && <div className="inset"><button onClick={() => setSheet('versions')}><FileText size={20} strokeWidth={1.6} aria-hidden /><b>Versiones anteriores</b><small>{e.versions.length}</small></button></div>}
         <div className="inset">{sure ? <><button className="bad" onClick={erase}><Trash2 size={20} strokeWidth={1.6} aria-hidden /><b>Sí, eliminar esta entrada</b></button><button onClick={() => setSure(false)}><X size={20} strokeWidth={1.6} aria-hidden /><b>Cancelar</b></button></> : <button className="bad" onClick={() => setSure(true)}><Trash2 size={20} strokeWidth={1.6} aria-hidden /><b>Eliminar entrada</b></button>}</div></div></Sheet>}
       {sheet === 'versions' && <Sheet title="Versiones anteriores" onClose={() => setSheet('')}><ul className="versions">{e.versions.map((v, i) => <li key={v.at + i}><div><b className="mono">{new Date(v.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</b><p className="clip muted">{v.title && `${v.title}. `}{plainText(v.text)}</p></div><button className="btn" onClick={() => { const old = now.current; set(withVersion({ ...old, title: v.title }, old)); editor.current?.set(v.text); setSheet(''); toast('Versión recuperada', () => { set({ title: old.title, versions: old.versions }); editor.current?.set(old.text); }); }}>Recuperar</button></li>)}</ul></Sheet>}

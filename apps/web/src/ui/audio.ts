@@ -7,11 +7,11 @@ export interface Clip { id: string; seconds: number }
 const toUrl = (b: Blob) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error('No se pudo leer el audio.')); r.readAsDataURL(b); });
 
 /** Guarda un audio elegido o grabado junto a las fotos, en este dispositivo. */
-export async function importAudio(b: Blob, seconds?: number): Promise<Clip> {
+export async function importAudio(b: Blob, seconds?: number, id?: string): Promise<Clip> {
   if (!b.type.startsWith('audio/')) throw new Error('Ese archivo no es un audio.');
   if (b.size > 25_000_000) throw new Error('El audio pesa más de 25 MB. Elige uno más corto.');
   const url = await toUrl(b);
-  return { id: await putPhoto(url), seconds: seconds ?? await length(url) };
+  return { id: await putPhoto(url, id), seconds: seconds ?? await length(url) };
 }
 const length = (url: string) => new Promise<number>((ok) => { const a = new Audio(); a.onloadedmetadata = () => ok(Number.isFinite(a.duration) ? a.duration : 0); a.onerror = () => ok(0); a.src = url; });
 

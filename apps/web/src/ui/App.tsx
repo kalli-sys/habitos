@@ -15,6 +15,7 @@ import { Settings } from './Settings';
 import { Journal } from './Journal';
 import { Emotions, Health } from './Wellness';
 import { cleanPhotos } from './photos';
+import { canConnect, resume, vaultLink } from './vault';
 import { Vision } from './Vision';
 import { Wheel } from './Wheel';
 
@@ -53,6 +54,13 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
   }, [store]);
+  // Obsidian se pone al día al abrir y cada vez que se vuelve a la app.
+  useEffect(() => {
+    if (!host.files || !canConnect()) return;
+    const link = vaultLink(store), sync = () => { if (document.visibilityState === 'visible') void resume(link); };
+    sync(); addEventListener('focus', sync); document.addEventListener('visibilitychange', sync);
+    return () => { removeEventListener('focus', sync); document.removeEventListener('visibilitychange', sync); };
+  }, [host.files, store]);
   useEffect(() => { document.getElementById('main')?.scrollTo(0, 0); window.scrollTo(0, 0); }, [tab.id, sub.id, settings]);
 
   const ui = useMemo<Ui>(() => ({

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState as Lifecycle, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, TextInput, View, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowDown, ArrowUp, Bold, CalendarDays, Camera, ChevronLeft, Copy, Ellipsis, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, MapPin, Mic, Minus, Music, Paperclip, Plus, Quote, Smile, SmilePlus, Sparkles, Tag, Trash2, Type, X, type LucideIcon } from 'lucide-react-native';
-import { applyFormat, blockNames, blocksOf, dayLabel, fileInfo, formatDay, isBlank, lineAs, lineOf, PAGE_ICONS, parseTags, placedIn, plainText, recount, sourceAt, tagsOf, TEMPLATES, withVersion, type BlockType, type Entry } from '@habitos/core';
+import { ArrowDown, ArrowUp, Bold, CalendarDays, Camera, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, MapPin, Mic, Minus, Music, Paperclip, Plus, Quote, Smile, SmilePlus, Sparkles, Tag, Trash2, Type, X, type LucideIcon } from 'lucide-react-native';
+import { applyFormat, blockNames, blocksOf, dayLabel, fileInfo, formatDay, isBlank, lineAs, lineOf, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, recount, sourceAt, tagsOf, TEMPLATES, withVersion, type BlockType, type Entry } from '@habitos/core';
 import { book, Calendar, Clip, cover as fill, More, Mosaic, Photo, Recorder, Serif, Viewer } from './Journal';
 import { capital, MOODS } from './panels';
+import { link, openNote } from './obsidian';
 import { importDocs, importPhotos, openDoc, takePhoto } from './photos';
 import { IconButton } from './Routines';
 import { Sheet, SheetRow, useCloseSheet } from './Sheet';
@@ -44,6 +45,9 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
   useEffect(() => { last.current = flush; });
   // También guarda al salir de la pantalla o dejar la app.
   useEffect(() => { const l = Lifecycle.addEventListener('change', (x) => { if (x !== 'active') last.current(); }); return () => { l.remove(); if (!gone.current) last.current(); }; }, []);
+
+  // Mientras la página está abierta, Obsidian no cambia lo que se está escribiendo.
+  useEffect(() => { openEntries.add(start.id); return () => { openEntries.delete(start.id); link.later(500); }; }, [start.id]);
 
   const lines = () => now.current.text.split('\n');
   const focus = (i: number, at: number) => { sel.current = { start: at, end: at }; setSpot({ i, at, key: ++keys.current }); };
@@ -170,6 +174,7 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
       {sheet === 'more' && <Sheet title={e.title.trim() || 'Entrada'} onClose={() => setSheet('')}>
         {e.audios.length < 20 && <Inset><SheetRow icon={Mic} label="Grabar nota de voz" run={() => setRecording(true)} /></Inset>}
         {front.length > 0 && <Inset><SheetRow icon={ImagePlus} label="Agregar fotos a la portada" run={() => setSheet('cover')} /><SheetRow icon={X} label="Quitar la portada" run={() => { const old = now.current.photos; set({ photos: old.filter((p) => placedIn(now.current.text).has(p)) }); toast('Portada quitada', () => set({ photos: old })); }} /></Inset>}
+        {!link.status.paused && link.pathOf(e.id) && <Inset><SheetRow icon={ExternalLink} label="Abrir en Obsidian" run={() => { flush(); void openNote(e.id).then((ok) => { if (!ok) toast('No se pudo abrir Obsidian. ¿Está instalado?'); }); }} /></Inset>}
         {e.versions.length > 0 && <Inset><SheetRow icon={FileText} label="Versiones anteriores" value={String(e.versions.length)} run={() => setSheet('versions')} /></Inset>}
         <Inset><SheetRow bad icon={Trash2} label="Eliminar entrada" run={() => setSheet('sure')} /></Inset></Sheet>}
       {sheet === 'sure' && <Sheet title="¿Eliminar esta entrada?" onClose={() => setSheet('')}><Inset><SheetRow bad icon={Trash2} label="Sí, eliminar esta entrada" run={drop} /><SheetRow label="Cancelar" run={() => {}} /></Inset></Sheet>}

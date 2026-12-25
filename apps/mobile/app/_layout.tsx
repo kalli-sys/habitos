@@ -14,6 +14,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { usedFiles } from '@habitos/core';
 import { useEffect } from 'react';
 import { cleanPhotos } from '../src/photos';
+import { useVaultSync } from '../src/obsidian';
 import { store } from '../src/storage';
 import { TimerBar } from '../src/Routines';
 import { Text, typeface, UiProvider, useUi } from '../src/ui';
@@ -22,6 +23,7 @@ export default function Layout() {
   const [ready, failed] = useFonts({ HankenGrotesk_300Light, HankenGrotesk_400Regular, HankenGrotesk_500Medium, HankenGrotesk_600SemiBold, Newsreader_400Regular, Newsreader_400Regular_Italic, Newsreader_600SemiBold, Newsreader_600SemiBold_Italic });
   // Si algo no se pudo leer, no se borra ningún archivo: podría pertenecer a lo que falta.
   useEffect(() => { try { if (!store.saveError()) cleanPhotos(usedFiles(store.getState())); } catch { /* se intenta de nuevo en el próximo inicio */ } }, []);
+  useVaultSync();
   // Si una fuente no carga, la app abre igual con la del sistema.
   if (!ready && !failed) return null;
   return <SafeAreaProvider><UiProvider><Screens /></UiProvider></SafeAreaProvider>;

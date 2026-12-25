@@ -13,6 +13,11 @@ const browserStore = () => (shared ??= createStore(
   { uuid: () => crypto.randomUUID() },
 ));
 
+async function save(name: string, data: Blob) {
+  const url = URL.createObjectURL(data);
+  Object.assign(document.createElement('a'), { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export function NextApp() {
   const router = useRouter();
   const [, tab, sub] = usePathname().split('/');
@@ -21,7 +26,7 @@ export function NextApp() {
     getStore,
     href: (t, s) => `/${s ? `${t}/${s}` : t}`,
     go: (t, s) => router.push(`/${s ? `${t}/${s}` : t}`),
-    files: true,
+    files: true, save,
     account: accountsEnabled ? <AccountPanel /> : null,
   }), [getStore, router]);
   return <App host={host} route={[tab, sub]} />;
