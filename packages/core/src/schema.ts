@@ -41,6 +41,8 @@ export const logSchema = z.object({
 export const settingsSchema = z.object({
   name: z.string().max(60),
   theme: z.enum(['dark', 'light']),
+  /** Sin elegir, la de fábrica. */
+  palette: z.enum(['verde', 'negro']).optional(),
   motion: z.enum(['system', 'reduced']),
   /** Hábito que se marca solo al escribir en el diario. */
   writingHabit: z.uuid().optional(),

@@ -48,7 +48,7 @@ export function Ticks({ h, count = 7 }: { h: Habit; count?: number }) {
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 26 }}>{Array.from({ length: count }, (_, i) => addDays(today, i - count + 1)).map((d) => {
       const st = statusOn(h, idx, d, today), now = d === today, quiet = st === 'rest' || st === 'paused' || st === 'none';
-      return <View key={d} style={now ? { padding: 1.5, borderRadius: 4, borderWidth: 1, borderColor: c.ink3 } : undefined}><View style={{ width: 4, height: quiet ? 6 : 20, borderRadius: 2, justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: st === 'completed' ? (now ? c.lime : c.glow) : c.track }}>{st === 'partial' && <View style={{ height: '50%', backgroundColor: c.glow }} />}</View></View>;
+      return <View key={d} style={now ? { padding: 1.5, borderRadius: 4, borderWidth: 1, borderColor: c.ink3 } : undefined}><View style={{ width: 4, height: quiet ? 6 : 20, borderRadius: 2, justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: st === 'completed' ? (now ? c.ok : c.glow) : c.track }}>{st === 'partial' && <View style={{ height: '50%', backgroundColor: c.glow }} />}</View></View>;
     })}</View>
   );
 }
@@ -58,7 +58,7 @@ export function Gauge({ value, children }: { value: number; children?: ReactNode
   const { c } = useUi();
   return (
     <View style={{ width: '100%', maxWidth: 320, alignSelf: 'center', aspectRatio: 200 / 108, justifyContent: 'flex-end', alignItems: 'center' }}>
-      <Svg width="100%" height="100%" viewBox="0 0 200 108" style={{ position: 'absolute' }}>{Array.from({ length: 49 }, (_, i) => { const t = Math.PI + (i / 48) * Math.PI, a = i % 4 ? 80 : 75, x = Math.cos(t), y = Math.sin(t); return <Line key={i} x1={100 + x * 92} y1={100 + y * 92} x2={100 + x * a} y2={100 + y * a} stroke={value > 0 && i / 4 <= value ? c.glow : c.track} strokeWidth={2.2} strokeLinecap="round" />; })}</Svg>
+      <Svg width="100%" height="100%" viewBox="0 0 200 108" style={{ position: 'absolute' }}>{Array.from({ length: 49 }, (_, i) => { const t = Math.PI + (i / 48) * Math.PI, a = i % 4 ? 80 : 75, x = Math.cos(t), y = Math.sin(t); return <Line key={i} x1={100 + x * 92} y1={100 + y * 92} x2={100 + x * a} y2={100 + y * a} stroke={value > 0 && i / 4 <= value ? c.sleep : c.track} strokeWidth={2.2} strokeLinecap="round" />; })}</Svg>
       {children}
     </View>
   );

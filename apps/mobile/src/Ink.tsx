@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState as Lifecycle, Modal, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { G, Image as SvgImage, Path, Rect, Text as SvgText, TSpan } from 'react-native-svg';
-import { frameOf, inkShapes, LINE, pageSize, paperColors, paperPath, paperText, readSheet, stickerOf, stickerParts, tiltOf, type FirstPage, type Geo, type InkPage, type InkSheet, type OwnPaper, type Paste, type PenText, type ToInk } from '@habitos/core';
+import { paletteOf, frameOf, inkShapes, LINE, pageSize, paperColors, paperPath, paperText, readSheet, stickerOf, stickerParts, tiltOf, type FirstPage, type Geo, type InkPage, type InkSheet, type OwnPaper, type Paste, type PenText, type ToInk } from '@habitos/core';
 import { inkPage } from './ink-page';
 import { link } from './obsidian';
 import { importPhotos, photoData, photoUri, readInk, saveInk, savePicture, sharePage, useArrivals } from './photos';
@@ -22,7 +22,7 @@ export function InkScreen({ pages, at, first, place, onPages, onDone }: { pages:
     let m: { ink?: string; value: unknown; n: number }; try { m = JSON.parse(text) as typeof m; } catch { return; }
     const v = m.value as { id: string; json: string; data: string; kind: 'png' | 'pdf' };
     // «open» llega también si el sistema vuelve a cargar la página para ahorrar memoria.
-    if (m.ink === 'open') { send({ do: 'start', start: { pages: now.current, at, theme: state.settings.theme, still, prefs: prefs.get('lapiz'), pictures: link.status.on, first, own: state.papers } }); setReady(true); }
+    if (m.ink === 'open') { send({ do: 'start', start: { pages: now.current, at, theme: state.settings.theme, palette: paletteOf(state.settings), still, prefs: prefs.get('lapiz'), pictures: link.status.on, first, own: state.papers } }); setReady(true); }
     else if (m.ink === 'pages') { now.current = m.value as InkPage[]; onPages(now.current); }
     else if (m.ink === 'prefs') prefs.set('lapiz', m.value as string);
     else if (m.ink === 'done') onDone();

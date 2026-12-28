@@ -98,7 +98,7 @@ export class MapSurface {
       // El lienzo del mapa solo tiene contenido en el instante en que se dibuja.
       this.map.once('render', take); this.map.triggerRepaint();
     });
-    if (this.streets) { const x = c.getContext('2d')!, z = Math.max(11, c.width / 60), text = '© OpenStreetMap © OpenMapTiles'; x.font = `${z}px sans-serif`; const w = x.measureText(text).width; x.fillStyle = this.o.theme === 'dark' ? 'rgba(18,22,20,.75)' : 'rgba(255,255,255,.75)'; x.fillRect(c.width - w - z, c.height - z * 1.7, w + z, z * 1.7); x.fillStyle = this.o.theme === 'dark' ? '#C9CEC9' : '#3A423D'; x.fillText(text, c.width - w - z / 2, c.height - z * 0.55); }
+    if (this.streets) { const x = c.getContext('2d')!, z = Math.max(11, c.width / 60), text = '© OpenStreetMap © OpenMapTiles'; x.font = `${z}px sans-serif`; const w = x.measureText(text).width; x.fillStyle = this.o.theme.endsWith('dark') ? 'rgba(18,22,20,.75)' : 'rgba(255,255,255,.75)'; x.fillRect(c.width - w - z, c.height - z * 1.7, w + z, z * 1.7); x.fillStyle = this.o.theme.endsWith('dark') ? '#C9CEC9' : '#3A423D'; x.fillText(text, c.width - w - z / 2, c.height - z * 0.55); }
     return { url: c.toDataURL('image/jpeg', 0.88), w: c.width, h: c.height };
   }
   destroy() { this.gone = true; removeEventListener('online', this.retry); this.map.remove(); }

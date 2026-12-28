@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Plus, Settings as Gear } from 'lucide-react';
-import { dayProgress, formatDay, greeting, openSubs, resolveRoute, TABS, usedFiles, type Goal, type Habit, type Store } from '@habitos/core';
+import { paletteOf, dayProgress, formatDay, greeting, openSubs, resolveRoute, TABS, usedFiles, type Goal, type Habit, type Store } from '@habitos/core';
 import { Link, logIndex, UiContext, useStoreState, useToday, type Host, type Ui } from './context';
 import { HabitForm, HabitSheet } from './HabitDialogs';
 import { tabIcons } from './icons';
@@ -40,12 +40,12 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const compose = useRef<false | 'text' | 'ink'>(false), [composed, setComposed] = useState(0);
   const settings = route[0] === 'ajustes';
   const { tab, sub } = resolveRoute(route[0], route[1]);
-  const { theme, motion } = state.settings;
+  const { theme, motion } = state.settings, palette = paletteOf(state.settings);
 
   useEffect(() => {
     const el = document.documentElement;
-    el.dataset.mode = theme; el.dataset.motion = motion;
-  }, [theme, motion]);
+    el.dataset.mode = theme; el.dataset.palette = palette; el.dataset.motion = motion;
+  }, [theme, motion, palette]);
   // Si algo no se pudo leer, no se borra ningún archivo: podría pertenecer a lo que falta.
   useEffect(() => { if (!store.saveError()) void cleanPhotos(usedFiles(store.getState())).catch(() => {}); }, [store]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);

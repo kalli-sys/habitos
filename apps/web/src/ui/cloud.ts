@@ -36,6 +36,6 @@ export function watchCloud(store: Store): () => void {
 export async function clearDevice(store: Store, check: boolean): Promise<void> {
   const link = cloudLink(store);
   if (check) { if (link.status.busy) await link.run(); await link.run(); if (link.status.busy || link.status.error || link.status.stuck || !link.status.at) throw new Error('No se quitó nada: todavía hay cambios sin subir a tu cuenta. Inténtalo con conexión.'); }
-  link.forget(); await forget(vaultLink(store)); const { theme, motion } = store.getState().settings;
-  store.replace({ ...emptyState(), settings: { name: '', theme, motion } }); await cleanPhotos(new Set(), true);
+  link.forget(); await forget(vaultLink(store)); const { theme, motion, palette } = store.getState().settings;
+  store.replace({ ...emptyState(), settings: { name: '', theme, motion, palette } }); await cleanPhotos(new Set(), true);
 }

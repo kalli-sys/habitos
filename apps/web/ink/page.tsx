@@ -42,7 +42,7 @@ let started = false;
 const act = (m: ToInk) => {
   if (m.do === 'start') {
     if (started) return; started = true;
-    document.documentElement.dataset.mode = m.start.theme; if (m.start.still) document.documentElement.dataset.motion = 'reduced';
+    document.documentElement.dataset.mode = m.start.theme; document.documentElement.dataset.palette = m.start.palette; if (m.start.still) document.documentElement.dataset.motion = 'reduced';
     if (m.start.pictures) files.picture = async (page, id) => ask('picture', { id, data: await png(page) });
     if (m.start.prefs) memory.set(KEY, m.start.prefs);
     createRoot(document.getElementById('root')!).render(<Page start={m.start} />);

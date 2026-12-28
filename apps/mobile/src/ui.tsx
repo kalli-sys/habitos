@@ -6,7 +6,7 @@ import {
   Apple, Bed, Bike, BookOpen, Brain, Brush, Check, CigaretteOff, Droplet, Dumbbell, Flower2, Footprints, Heart, Languages, Leaf, Music, PenLine,
   Smartphone, Sparkles, Sun, type LucideIcon,
 } from 'lucide-react-native';
-import { dayOf, logIndex, surfaces, type AppState, type Habit, type LogIndex, type Surface } from '@habitos/core';
+import { dayOf, logIndex, paletteOf, palettes, type AppState, type Habit, type LogIndex, type PaletteName, type Surface, type ThemeName } from '@habitos/core';
 import { store } from './storage';
 
 export const icons: Record<string, LucideIcon> = {
@@ -20,12 +20,15 @@ interface Ui {
   timer: { habitId: string; minutes: number; endsAt: number } | null; startTimer: (habitId: string, minutes: number) => void; stopTimer: () => void;
 }
 /** El relieve de cada modo, igual que en la web: `lift` levanta lo que se toca, `well` hunde lo que se escribe o se elige. */
-const relief = {
-  dark: { top: '#1C1F24', key: '#2A2D34', sunk: '#101114', keys: ['#FFFFFF', '#DFE1E6'], lift: 'inset 0px 1px 0px rgba(255,255,255,0.07), 0px 8px 16px -10px rgba(0,0,0,0.8)', panel: 'inset 0px 1px 0px rgba(255,255,255,0.05), 0px 20px 40px -28px rgba(0,0,0,1)', well: 'inset 0px 1px 3px rgba(0,0,0,0.5)' },
-  light: { top: '#FFFFFF', key: '#FFFFFF', sunk: '#DBDDE4', keys: ['#33353C', '#0E0F12'], lift: '0px 1px 2px rgba(30,34,50,0.1), 0px 8px 16px -9px rgba(30,34,50,0.32)', panel: '0px 2px 4px rgba(30,34,50,0.05), 0px 24px 40px -28px rgba(30,34,50,0.42)', well: 'inset 0px 1px 3px rgba(30,34,50,0.13)' },
+const relief = (theme: ThemeName, shade: string) => {
+  const dim = (a: number) => `rgba(${shade.replaceAll(' ', ',')},${a})`;
+  return theme === 'dark'
+    ? { lift: 'inset 0px 1px 0px rgba(255,255,255,0.07), 0px 8px 16px -10px rgba(0,0,0,0.8)', panel: 'inset 0px 1px 0px rgba(255,255,255,0.05), 0px 20px 40px -28px rgba(0,0,0,1)', well: 'inset 0px 1px 3px rgba(0,0,0,0.5)' }
+    : { lift: `0px 1px 2px ${dim(0.1)}, 0px 8px 16px -9px ${dim(0.32)}`, panel: `0px 2px 4px ${dim(0.05)}, 0px 24px 40px -28px ${dim(0.42)}`, well: `inset 0px 1px 3px ${dim(0.13)}` };
 };
-export type Skin = Surface & (typeof relief)['dark'];
-const skins = { dark: { ...surfaces.dark, ...relief.dark }, light: { ...surfaces.light, ...relief.light } } satisfies Record<string, Skin>;
+export type Skin = Surface & ReturnType<typeof relief>;
+const skin = (p: PaletteName, t: ThemeName): Skin => ({ ...palettes[p][t], ...relief(t, palettes[p][t].shade) });
+const skins = { verde: { dark: skin('verde', 'dark'), light: skin('verde', 'light') }, negro: { dark: skin('negro', 'dark'), light: skin('negro', 'light') } } satisfies Record<PaletteName, Record<ThemeName, Skin>>;
 export const fade = (a: string, b: string, at = 100) => ({ experimental_backgroundImage: `linear-gradient(180deg, ${a}, ${b} ${at}%)` });
 const Ctx = createContext<Ui | null>(null);
 export const useUi = () => useContext(Ctx)!;
@@ -45,12 +48,12 @@ export function UiProvider({ children }: { children: ReactNode }) {
     return () => { clearInterval(timer); life.remove(); motion.remove(); };
   }, []);
   useEffect(() => { if (!message) return; const t = setTimeout(() => setMessage(null), 6000); return () => clearTimeout(t); }, [message]);
-  const { theme, motion } = state.settings;
+  const { theme, motion } = state.settings, palette = paletteOf(state.settings);
   const ui = useMemo<Ui>(() => ({
-    state, today, message, idx: logIndex(state), c: skins[theme], still: motion === 'reduced' || systemStill,
+    state, today, message, idx: logIndex(state), c: skins[palette][theme], still: motion === 'reduced' || systemStill,
     toast: (text, undo) => setMessage({ text, undo }), clear: () => setMessage(null),
     timer, startTimer: (habitId, minutes) => setTimer({ habitId, minutes, endsAt: Date.now() + minutes * 60_000 }), stopTimer: () => setTimer(null),
-  }), [state, today, message, timer, theme, motion, systemStill]);
+  }), [state, today, message, timer, theme, palette, motion, systemStill]);
   return <Ctx.Provider value={ui}>{children}</Ctx.Provider>;
 }
 
@@ -104,12 +107,12 @@ export function Bar({ value, height = 16 }: { value: number; height?: number }) 
 /** Botón redondeado de los paneles; `lit` es la acción principal. */
 export function Pad({ label, name, lit, style, ...p }: Omit<PressableProps, 'style'> & { label: string; name?: string; lit?: boolean; style?: ViewProps['style'] }) {
   const { c } = useUi();
-  return <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} {...p} style={({ pressed }) => [{ minHeight: 44, minWidth: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, backgroundColor: lit ? c.pill : c.key, boxShadow: c.lift, opacity: p.disabled ? 0.38 : pressed ? 0.7 : 1 }, lit && fade(...(c.keys as [string, string])), style]}><Text bold style={{ color: lit ? c.onPill : c.ink }}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} {...p} style={({ pressed }) => [{ minHeight: 44, minWidth: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, backgroundColor: lit ? c.pill : c.key, boxShadow: c.lift, opacity: p.disabled ? 0.38 : pressed ? 0.7 : 1 }, lit && fade(c.key1, c.key2), style]}><Text bold style={{ color: lit ? c.onPill : c.ink }}>{label}</Text></Pressable>;
 }
 export function Button({ label, color, danger, style, ...p }: Omit<PressableProps, 'style'> & { label: string; color?: string; danger?: boolean; style?: ViewProps['style'] }) {
   const { c } = useUi();
   return (
-    <Pressable accessibilityRole="button" {...p} style={({ pressed }) => [s.button, { backgroundColor: color ? c.pill : c.key, boxShadow: c.lift, opacity: p.disabled ? 0.4 : pressed ? 0.7 : 1 }, Boolean(color) && fade(...(c.keys as [string, string])), style]}>
+    <Pressable accessibilityRole="button" {...p} style={({ pressed }) => [s.button, { backgroundColor: color ? c.pill : c.key, boxShadow: c.lift, opacity: p.disabled ? 0.4 : pressed ? 0.7 : 1 }, Boolean(color) && fade(c.key1, c.key2), style]}>
       <Text bold style={{ color: color ? c.onPill : danger ? c.bad : c.ink, textAlign: 'center' }}>{label}</Text>
     </Pressable>
   );
@@ -151,9 +154,9 @@ export function Inset({ title, note, children }: { title?: string; note?: string
   const { c } = useUi(), rows = Children.toArray(children);
   return <View style={{ gap: 7 }}>{title && <Label style={{ paddingLeft: 16 }}>{title}</Label>}<View style={{ borderRadius: 20, backgroundColor: c.card, boxShadow: c.panel }}>{rows.map((r, i) => <View key={i}>{i > 0 && <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 16, backgroundColor: `${c.ink}30` }} />}{r}</View>)}</View>{note && <Text size={14} style={{ paddingHorizontal: 16, lineHeight: 20, color: c.ink3 }}>{note}</Text>}</View>;
 }
-export function InsetRow({ label, icon: I, bad, on, value, children, onPress }: { label: string; icon?: LucideIcon; bad?: boolean; on?: boolean; value?: string; children?: ReactNode; onPress?: () => void }) {
+export function InsetRow({ label, icon: I, bad, on, value, wrap, children, onPress }: { label: string; icon?: LucideIcon; /** Baja el control a otra línea si no cabe. */ wrap?: boolean; bad?: boolean; on?: boolean; value?: string; children?: ReactNode; onPress?: () => void }) {
   const { c } = useUi(), color = bad ? c.bad : c.ink;
-  const body = <>{I && <I size={20} strokeWidth={1.6} color={bad ? color : c.ink2} />}<Text style={{ color, flex: children ? undefined : 1, flexShrink: 1 }}>{label}</Text>{value && <Small>{value}</Small>}{on && <Check size={19} strokeWidth={2} color={c.glow} />}{children && <View style={{ flex: 1, alignItems: 'flex-end' }}>{children}</View>}</>, box = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 16, paddingVertical: 6 } as const;
+  const body = <>{I && <I size={20} strokeWidth={1.6} color={bad ? color : c.ink2} />}<Text style={{ color, flex: children ? undefined : 1, flexShrink: 1 }}>{label}</Text>{value && <Small>{value}</Small>}{on && <Check size={19} strokeWidth={2} color={c.glow} />}{children && <View style={wrap ? { flexGrow: 1, alignItems: 'flex-end' } : { flex: 1, alignItems: 'flex-end' }}>{children}</View>}</>, box = { flexDirection: 'row', alignItems: 'center', columnGap: 14, rowGap: 6, minHeight: 52, paddingHorizontal: 16, paddingVertical: 6, flexWrap: wrap ? 'wrap' : 'nowrap' } as const;
   return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { selected: on }} onPress={onPress} style={({ pressed }) => [box, pressed && { backgroundColor: `${c.ink}12` }]}>{body}</Pressable> : <View style={box}>{body}</View>;
 }
 export function Group({ label, children }: { label: string; children: ReactNode }) {
@@ -162,7 +165,7 @@ export function Group({ label, children }: { label: string; children: ReactNode 
 export function Tile({ h, done }: { h: Habit; done?: boolean }) {
   const { c } = useUi();
   const I = icons[h.icon] ?? Check;
-  return <View style={[s.tile, { backgroundColor: done ? c.lime : c.key, boxShadow: c.lift }]}><I size={20} strokeWidth={1.6} color={done ? c.onLime : c.ink} /></View>;
+  return <View style={[s.tile, { backgroundColor: done ? c.ok : c.key, boxShadow: c.lift }]}><I size={20} strokeWidth={1.6} color={done ? c.onOk : c.ink} /></View>;
 }
 export const s = StyleSheet.create({
   button: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 23 },

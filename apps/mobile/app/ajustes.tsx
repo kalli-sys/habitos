@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, Share, TextInput } from 'react-native';
-import { emptyState } from '@habitos/core';
+import { paletteNames, paletteOf, type PaletteName, emptyState } from '@habitos/core';
 import { Account } from '../src/Account';
 import { useCloud } from '../src/cloud';
 import { Obsidian } from '../src/obsidian';
@@ -17,7 +17,7 @@ export default function Settings() {
   return (
     <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 26, paddingBottom: 60, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
       <Inset><InsetRow label="Tu nombre"><TextInput accessibilityLabel="Tu nombre" value={name} maxLength={60} placeholder="Escríbelo aquí" placeholderTextColor={c.ink3} onChangeText={(t) => store.setSettings({ name: t })} style={{ width: '100%', minHeight: 40, padding: 0, textAlign: 'right', color: c.ink2, ...typeface({ fontSize: 16.5 }) }} /></InsetRow></Inset>
-      <Inset title="Apariencia"><InsetRow label="Modo"><Segment label="Modo" value={theme} options={[['dark', 'Oscuro'], ['light', 'Claro']]} onPick={(v) => store.setSettings({ theme: v })} /></InsetRow><InsetRow label="Animaciones"><Segment label="Animaciones" value={motion} options={[['system', 'Normales'], ['reduced', 'Reducidas']]} onPick={(v) => store.setSettings({ motion: v })} /></InsetRow></Inset>
+      <Inset title="Apariencia"><InsetRow wrap label="Colores"><Segment label="Colores" value={paletteOf(state.settings)} options={(Object.keys(paletteNames) as PaletteName[]).map((p) => [p, paletteNames[p]])} onPick={(v) => store.setSettings({ palette: v })} /></InsetRow><InsetRow wrap label="Modo"><Segment label="Modo" value={theme} options={[['dark', 'Oscuro'], ['light', 'Claro']]} onPick={(v) => store.setSettings({ theme: v })} /></InsetRow><InsetRow wrap label="Animaciones"><Segment label="Animaciones" value={motion} options={[['system', 'Normales'], ['reduced', 'Reducidas']]} onPick={(v) => store.setSettings({ motion: v })} /></InsetRow></Inset>
       {writing.length > 0 && <Inset title="Al escribir en tu diario se marca" note="Ese hábito se completa solo cada día que escribas una entrada."><InsetRow label="Ninguno" on={!writing.some((h) => h.id === writingHabit)} onPress={() => store.setSettings({ writingHabit: undefined })} />{writing.map((h) => <InsetRow key={h.id} label={h.name} on={h.id === writingHabit} onPress={() => store.setSettings({ writingHabit: h.id })} />)}</Inset>}
       <PlaceSwitch note />
       <Obsidian />

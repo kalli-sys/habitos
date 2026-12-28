@@ -11,7 +11,7 @@ export type AppState = Omit<z.infer<typeof stateSchema>, 'habits' | 'logs'> & { 
 export interface KeyValue { get(key: string): string | null; set(key: string, value: string): void }
 
 export const emptyState = (): AppState => ({
-  version: 1, settings: { name: '', theme: 'light', motion: 'system' }, habits: [], logs: [],
+  version: 1, settings: { name: '', theme: 'dark', motion: 'system' }, habits: [], logs: [],
   sleep: [], checkins: [], lines: [], entries: [], notebooks: [], papers: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [], trips: [],
 });
 

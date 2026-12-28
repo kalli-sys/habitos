@@ -2,7 +2,7 @@ import { useContext, useEffect, useImperativeHandle, useRef, useState, type Ref 
 import { Linking, Pressable, ScrollView, Switch, Text as RNText, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FileText, Heart, LocateFixed, Maximize, Minus, Plus, X, type LucideIcon } from 'lucide-react-native';
-import { entryName, findEntries, formatDay, placesOf, roundGeo, shownEntries, type Entry, type Geo, type MapPin } from '@habitos/core';
+import { paletteOf, entryName, findEntries, formatDay, placesOf, roundGeo, shownEntries, type Entry, type Geo, type MapPin } from '@habitos/core';
 import type { Camera, ToMap } from '@habitos/map';
 import { locate, nameOf } from './locate';
 import { saveImage } from './photos';
@@ -19,7 +19,7 @@ interface Snap { url: string; w: number; h: number }
 interface MapHandle { goTo: (at: Geo) => void; snap: () => Promise<Snap | null> }
 
 function MapView({ pins = [], pick, height, start, onPins, onArea, onPick, ref }: { /** Dónde empieza. */ start?: Camera; pins?: MapPin[]; pick?: Geo | null; height: number; onPins?: (ids: string[]) => void; onArea?: (ids: string[]) => void; onPick?: (at: Geo) => void; ref?: Ref<MapHandle> }) {
-  const { c, state, still, toast } = useUi(), hold = useContext(Hold), theme = state.settings.theme, choosing = pick !== undefined;
+  const { c, state, still, toast } = useUi(), hold = useContext(Hold), theme = `${paletteOf(state.settings)}-${state.settings.theme}` as const, choosing = pick !== undefined;
   const frame = useRef<FrameHandle>(null), camera = useRef<Camera>(start), taken = useRef<((v: Snap | null) => void) | null>(null), [status, setStatus] = useState<'' | 'ready' | 'failed'>(''), [plain, setPlain] = useState(true), [busy, setBusy] = useState(false);
   const send = (m: ToMap) => frame.current?.send(m), ready = status === 'ready';
   useEffect(() => () => hold(false), [hold]);
@@ -58,7 +58,7 @@ function Rows({ list }: { list: Entry[] }) {
   const { c } = useUi(), router = useRouter();
   return <View>{list.map((e) => { const name = entryName(e), place = e.place && e.place !== name ? e.place : ''; return (
     <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`${formatDay(e.day)}: ${name}${place && `, ${place}`}`} onPress={() => router.push({ pathname: '/entrada', params: { id: e.id } })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, marginHorizontal: -10, paddingHorizontal: 10, borderRadius: 12, backgroundColor: pressed ? `${c.ink}10` : 'transparent' })}>
-      <View style={{ width: 26, alignItems: 'center' }}>{e.icon ? <RNText style={{ fontSize: 20 }}>{e.icon}</RNText> : <FileText size={18} strokeWidth={1.5} color={c.ink3} />}</View><View style={{ flex: 1, gap: 2 }}><Text bold numberOfLines={1}>{name}</Text>{place !== '' && <Small numberOfLines={1}>{place}</Small>}</View>{e.favorite && <Heart size={14} color={c.lime} fill={c.lime} />}<Small>{formatDay(e.day, { day: 'numeric', month: 'short' })}</Small></Pressable>); })}</View>;
+      <View style={{ width: 26, alignItems: 'center' }}>{e.icon ? <RNText style={{ fontSize: 20 }}>{e.icon}</RNText> : <FileText size={18} strokeWidth={1.5} color={c.ink3} />}</View><View style={{ flex: 1, gap: 2 }}><Text bold numberOfLines={1}>{name}</Text>{place !== '' && <Small numberOfLines={1}>{place}</Small>}</View>{e.favorite && <Heart size={14} color={c.fav} fill={c.fav} />}<Small>{formatDay(e.day, { day: 'numeric', month: 'short' })}</Small></Pressable>); })}</View>;
 }
 
 /** Las entradas en el mapa y, debajo, las de la zona que se está viendo. */

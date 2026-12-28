@@ -56,7 +56,7 @@ function Screens() {
         <Stack.Screen name="ajustes" options={{ ...modal, title: 'Ajustes' }} />
       </Stack>
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: inset.bottom + 96, alignItems: 'center', gap: 8 }}><TimerBar />
-        {message && <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingLeft: 20, paddingRight: 8, borderRadius: 18, backgroundColor: '#17181C', boxShadow: c.lift }}>
+        {message && <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingLeft: 20, paddingRight: 8, borderRadius: 18, backgroundColor: c.rail2, boxShadow: c.lift }}>
           <Text size={15} style={{ color: '#FFFFFF', flexShrink: 1, paddingRight: 12 }}>{message.text}</Text>
           {message.undo && <Pressable accessibilityRole="button" onPress={() => { message.undo!(); clear(); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}><Text size={15} bold style={{ color: '#FFFFFF', textDecorationLine: 'underline' }}>Deshacer</Text></Pressable>}
         </View>}</View>

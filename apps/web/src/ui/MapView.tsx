@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Minus, Plus, LocateFixed, Maximize } from 'lucide-react';
-import type { Geo, MapPin } from '@habitos/core';
+import { paletteOf, type Geo, type MapPin } from '@habitos/core';
 import type { Camera, MapSurface } from '@habitos/map';
 import { useUi } from './context';
 import { useLocate } from './locate';
@@ -11,7 +11,7 @@ export interface View { camera?: Camera }
 export interface MapHandle { goTo: (at: Geo) => void; snap: () => Promise<string | undefined> }
 
 export function MapView({ pins = [], pick, view, onPins, onArea, onPick, ref }: { pins?: MapPin[]; pick?: Geo | null; view?: View; onPins?: (ids: string[]) => void; onArea?: (ids: string[]) => void; onPick?: (at: Geo) => void; ref?: Ref<MapHandle> }) {
-  const { state, host } = useUi(), locate = useLocate(), theme = state.settings.theme, choosing = pick !== undefined, streets = host.streets !== false;
+  const { state, host } = useUi(), locate = useLocate(), theme = `${paletteOf(state.settings)}-${state.settings.theme}` as const, choosing = pick !== undefined, streets = host.streets !== false;
   const box = useRef<HTMLDivElement>(null), map = useRef<MapSurface | null>(null), now = useRef({ pins, pick, onPins, onArea, onPick, view, theme }), [status, setStatus] = useState<'' | 'ready' | 'failed'>(''), [plain, setPlain] = useState(!streets), [busy, setBusy] = useState(false);
   useEffect(() => { now.current = { pins, pick, onPins, onArea, onPick, view, theme }; });
   useEffect(() => {

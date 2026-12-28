@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { paperSchema, type Entry, type OwnPaper } from './schema';
+import type { PaletteName, ThemeName } from './tokens';
 
 /** La escritura a mano se muestra cuando esté terminada. */
 export const INK_READY = true;
@@ -26,7 +27,7 @@ export type InkSheet = z.infer<typeof sheetSchema>;
 export type InkPage = Entry['pages'][number];
 
 /** Cómo empieza la pantalla de escribir en la app móvil, y lo que la app le dice. */
-export interface InkStart { pages: InkPage[]; at: number; theme: 'dark' | 'light'; still: boolean; prefs: string | null; /** Verdadero si al terminar hace falta la imagen de cada hoja, para Obsidian. */ pictures: boolean; /** Cómo empieza la primera hoja. */ first?: FirstPage; /** Papeles propios. */ own: OwnPaper[] }
+export interface InkStart { pages: InkPage[]; at: number; theme: ThemeName; palette: PaletteName; still: boolean; prefs: string | null; /** Verdadero si al terminar hace falta la imagen de cada hoja, para Obsidian. */ pictures: boolean; /** Cómo empieza la primera hoja. */ first?: FirstPage; /** Papeles propios. */ own: OwnPaper[] }
 /** Con qué empieza una hoja nueva: un papel, o uno propio con todo y contenido. */
 export type FirstPage = Partial<PaperLook> & { ink?: string };
 export type ToInk = { do: 'start'; start: InkStart } | { do: 'answer'; n: number; value?: string; error?: string } | { do: 'save' } | { do: 'done' };

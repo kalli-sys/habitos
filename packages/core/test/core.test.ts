@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   lineAs, lineOf, recount,
   addDays, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
-  sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
+  sampleState, stateSchema, statusOn, streakOf, palettes, TABS, targetOn, weekday, withSchedule, activeDayStreak,
   plainText, textOf, placedIn, sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
@@ -127,10 +127,9 @@ describe('identidad y navegación', () => {
     expect(resolveRoute('nada').tab.id).toBe('inicio'); expect(resolveRoute('metas', 'nada').sub.id).toBe('objetivos');
   });
   it('contraste: textos 4.5 en ambos temas', () => {
-    for (const t of ['dark', 'light'] as const) {
-      const s = surfaces[t];
+    for (const s of Object.values(palettes).flatMap((p) => Object.values(p))) {
       for (const ink of [s.ink, s.ink2, s.ink3]) for (const bg of [s.bg, s.card, s.raised]) expect(contrast(ink, bg)).toBeGreaterThanOrEqual(4.5);
-      for (const [a, b] of [[s.label, s.card], [s.onPill, s.pill], [s.onAccent, s.glow], [s.glow, s.card], [s.label, s.bg], [s.onLime, s.lime], [s.bad, s.card], [s.bad, s.bg]] as const) expect(contrast(a, b)).toBeGreaterThanOrEqual(4.5);
+      for (const [a, b] of [[s.label, s.card], [s.onPill, s.pill], [s.onAccent, s.glow], [s.glow, s.card], [s.label, s.bg], [s.onLime, s.lime], [s.onOk, s.ok], [s.onAdd, s.add], [s.ink, s.sunk], [s.ink2, s.sunk], [s.ink, s.key], [s.onPill, s.key1], [s.onPill, s.key2], [s.railInk, s.rail1], ['#FFFFFF', s.railOn], [s.bad, s.card], [s.bad, s.bg]] as const) expect(contrast(a, b)).toBeGreaterThanOrEqual(4.5);
     }
   });
   it('exige correo válido y contraseña larga', () => {

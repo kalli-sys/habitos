@@ -2,14 +2,19 @@ import type { ExpressionSpecification, FilterSpecification, LayerSpecification, 
 import { baseCities, baseLayer, type BaseLayer } from './base';
 
 export const TILES = 'https://tiles.openfreemap.org/planet';
-export type MapTheme = 'dark' | 'light';
+/** Colores y modo de la app, juntos. */
+export type MapTheme = `${'verde' | 'negro'}-${'dark' | 'light'}`;
 const looks = {
-  dark: { sea: '#0B0C0F', land: '#1A1C21', green: '#1D2024', town: '#202329', house: '#262A31', road: '#31353E', main: '#40454F', way: '#4F5560', edge: '#454A55', text: '#B0B4BE', soft: '#868B97', halo: '#16181C' },
-  light: { sea: '#CDD1DA', land: '#F3F4F7', green: '#E8EAEE', town: '#E8EAEF', house: '#DEE0E7', road: '#FFFFFF', main: '#FFFFFF', way: '#FFFFFF', edge: '#B4B8C2', text: '#454954', soft: '#70757F', halo: '#F7F8FA' },
+  'verde-dark': { sea: '#0B1113', land: '#161B18', green: '#18221C', town: '#1D231F', house: '#212823', road: '#2C342F', main: '#3B453E', way: '#4A554D', edge: '#3E4841', text: '#A9AFA7', soft: '#7F867E', halo: '#121614' },
+  'verde-light': { sea: '#CFDCDD', land: '#F4F3EC', green: '#E0E8D8', town: '#EBEAE1', house: '#E3E2D8', road: '#FFFFFF', main: '#FFFFFF', way: '#FBF3DC', edge: '#B9BDB1', text: '#454C46', soft: '#767D75', halo: '#F8F7F1' },
+  'negro-dark': { sea: '#0B0C0F', land: '#1A1C21', green: '#1D2024', town: '#202329', house: '#262A31', road: '#31353E', main: '#40454F', way: '#4F5560', edge: '#454A55', text: '#B0B4BE', soft: '#868B97', halo: '#16181C' },
+  'negro-light': { sea: '#CDD1DA', land: '#F3F4F7', green: '#E8EAEE', town: '#E8EAEF', house: '#DEE0E7', road: '#FFFFFF', main: '#FFFFFF', way: '#FFFFFF', edge: '#B4B8C2', text: '#454954', soft: '#70757F', halo: '#F7F8FA' },
 } as const;
 export const pinLooks = {
-  dark: { note: '#F0F1F4', trip: '#CBF53C', ring: '#0D0E11', group: '#F4F5F7', count: '#121316' },
-  light: { note: '#17181C', trip: '#CBF53C', ring: '#17181C', group: '#17181C', count: '#FFFFFF' },
+  'verde-dark': { note: '#8CCBAA', trip: '#D9C08C', ring: '#0A0D0C', group: '#F3F1EA', count: '#141816' },
+  'verde-light': { note: '#1F6B4F', trip: '#A07A1C', ring: '#FFFFFF', group: '#151A17', count: '#F7F6F0' },
+  'negro-dark': { note: '#F0F1F4', trip: '#CBF53C', ring: '#0D0E11', group: '#F4F5F7', count: '#121316' },
+  'negro-light': { note: '#17181C', trip: '#CBF53C', ring: '#17181C', group: '#17181C', count: '#FFFFFF' },
 } as const;
 // Sin letra descargada: se usa la del sistema, igual que en la app.
 export const FONT = ['Outfit Variable', 'Outfit', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'];

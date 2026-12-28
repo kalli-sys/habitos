@@ -30,8 +30,8 @@ export function useCloudSync() {
 /** Quita los datos de aquí sin tocar los de la nube. Con `check`, solo si ya está todo guardado allá. */
 export async function clearDevice(check: boolean): Promise<void> {
   if (check) { if (cloud.status.busy) await cloud.run(); await cloud.run(); const s = cloud.status; if (s.busy || s.error || s.stuck || !s.at) throw new Error('No se quitó nada: todavía hay cambios sin subir a tu cuenta. Inténtalo con conexión.'); }
-  cloud.forget(); vault.disconnect(); forgetFolder(); const { theme, motion } = store.getState().settings;
-  store.replace({ ...emptyState(), settings: { name: '', theme, motion } }); cleanPhotos(new Set(), true);
+  cloud.forget(); vault.disconnect(); forgetFolder(); const { theme, motion, palette } = store.getState().settings;
+  store.replace({ ...emptyState(), settings: { name: '', theme, motion, palette } }); cleanPhotos(new Set(), true);
 }
 export function authMessage(e: { code?: string; status?: number } | null): string {
   switch (e?.code) {

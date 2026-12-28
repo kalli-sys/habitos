@@ -214,7 +214,7 @@ function MonthGrid({ habits, days, onName, onMark }: { habits: Habit[]; days: st
         {days.map((d) => <View key={d} style={{ width: W }}><Small size={12.5} style={{ height: 24, textAlign: 'center', ...(d === today && { color: c.ink, fontWeight: '700' }) }}>{Number(d.slice(8))}</Small>
           {habits.map((h) => { const z = statusOn(h, idx, d, today), off = d > today || d < h.start, quiet = z === 'rest' || z === 'paused' || z === 'none'; return (
             <Pressable key={h.id} disabled={off} accessibilityRole="button" accessibilityLabel={`${h.name}, ${formatDay(d)}: ${statusNames[z]}`} onPress={() => onMark(h, d)} style={[row, { alignItems: 'center', opacity: off ? 0.35 : 1 }]}>
-              {quiet ? <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: c.track }} /> : <View style={{ width: 25, height: 29, borderRadius: 7, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: z === 'completed' ? c.ink : c.track }}>{z === 'partial' && <View style={{ height: '50%', backgroundColor: c.ink }} />}</View>}</Pressable>); })}</View>)}
+              {quiet ? <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: c.track }} /> : <View style={{ width: 25, height: 29, borderRadius: 7, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: z === 'completed' ? c.glow : c.track }}>{z === 'partial' && <View style={{ height: '50%', backgroundColor: c.glow }} />}</View>}</Pressable>); })}</View>)}
       </ScrollView>
     </View>
   );

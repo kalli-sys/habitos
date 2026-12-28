@@ -41,7 +41,7 @@ Sin probar o pendiente:
 
 ## Diseño
 
-Blanco, negro y grises fríos, con un solo acento lima para lo que va bien (`packages/core/src/tokens.ts`). Outfit para el texto y Geist Mono para etiquetas y datos, incluidas en la app. Abre en claro; el modo oscuro está en Ajustes. Las gráficas comunes (puntos por día, rayitas y arco de sueño) están en `apps/web/src/ui/charts.tsx` y `apps/mobile/src/marks.tsx`. Después de cambiar colores o estilos hay que regenerar las páginas que usa la app móvil: `npm run ink -w @habitos/web` y `npm run page -w @habitos/map`.
+Dos juegos de colores en `packages/core/src/tokens.ts`, que se eligen en Ajustes › Colores: «Verde» (negro verdoso, marfil, jade y champaña; el de fábrica) y «Blanco y negro» (grises fríos con acento lima). Cada uno tiene modo oscuro y claro; la app abre en oscuro. Outfit para el texto y Geist Mono para etiquetas y datos, incluidas en la app. Las gráficas comunes (puntos por día, rayitas y arco de sueño) están en `apps/web/src/ui/charts.tsx` y `apps/mobile/src/marks.tsx`. Después de cambiar colores o estilos hay que regenerar las páginas que usa la app móvil: `npm run ink -w @habitos/web` y `npm run page -w @habitos/map`.
 
 ## Mapa y ubicación
 

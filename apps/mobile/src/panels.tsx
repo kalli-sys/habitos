@@ -59,8 +59,8 @@ export function HabitRow({ h, note, side, day }: { h: Habit; note?: string; /** 
       {side ?? (!note && roomy && <Ticks h={h} />)}
       {!note && <Pressable onPress={() => (met && !binary ? open() : log(h))} accessibilityRole={binary ? 'checkbox' : 'button'} accessibilityState={binary ? { checked: met } : undefined}
         accessibilityLabel={binary ? `${h.name} completado` : met ? `${h.name} completado. Cambiar cantidad` : ceiling ? `Registrar ${h.name}` : `Sumar ${formatNumber(h.step)} ${h.unit} a ${h.name}`}
-        style={({ pressed }) => [{ minWidth: binary || met ? 44 : 58, height: 44, borderRadius: 22, paddingHorizontal: binary || met ? 0 : 12, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.93 : 1 }], backgroundColor: met ? c.lime : binary ? 'transparent' : c.key, borderWidth: binary && !met ? 1.5 : 0, borderColor: c.ink3, boxShadow: met || !binary ? c.lift : undefined }]}>
-        {met ? <Check size={20} strokeWidth={2.4} color={c.onLime} /> : binary ? null : ceiling ? <Plus size={18} strokeWidth={2} color={c.ink} /> : <Text bold>{stepText(h)}</Text>}</Pressable>}
+        style={({ pressed }) => [{ minWidth: binary || met ? 44 : 58, height: 44, borderRadius: 22, paddingHorizontal: binary || met ? 0 : 12, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.93 : 1 }], backgroundColor: met ? c.ok : binary ? 'transparent' : c.key, borderWidth: binary && !met ? 1.5 : 0, borderColor: c.ink3, boxShadow: met || !binary ? c.lift : undefined }]}>
+        {met ? <Check size={20} strokeWidth={2.4} color={c.onOk} /> : binary ? null : ceiling ? <Plus size={18} strokeWidth={2} color={c.ink} /> : <Text bold>{stepText(h)}</Text>}</Pressable>}
     </View>
   );
 }
@@ -106,7 +106,7 @@ function Hero({ day, onPick }: { day: string; onPick: (d: string) => void }) {
           {wide && <View style={{ marginTop: 6 }}>{facts.map(([a, b]) => <View key={a} style={[s.row, { minHeight: 36, borderTopWidth: 1, borderColor: c.line }]}><Text dim size={15} style={{ flex: 1 }}>{a}</Text><Small style={{ color: c.ink }}>{b}</Small></View>)}</View>}</View>
         <View style={wide ? { flex: 1, justifyContent: 'flex-end' } : undefined}><DotChart habits={live} day={day} onPick={onPick} wide={wide} /></View></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, margin: wide ? 0 : -6, marginTop: 0, padding: 10, borderRadius: 20, backgroundColor: c.sunk, boxShadow: c.well }}>
-        <View style={[{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#17181C', boxShadow: c.lift }, fade('#33353C', '#0E0F12')]}><I size={18} strokeWidth={1.8} color={c.lime} /></View>
+        <View style={[{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.rail2, boxShadow: c.lift }, fade(c.rail1, c.rail2)]}><I size={18} strokeWidth={1.8} color={c.lime} /></View>
         <View style={{ flex: 1, gap: 2 }}><Text bold size={16}>{wait ? `Sigue: ${wait.name}` : due.length ? (day === today ? 'Completaste tu día' : 'Día completo') : 'Día de descanso'}</Text>{wait && <Small size={12.5} style={{ color: c.ink2 }}>{isBinary(wait.kind) ? ruleText(scheduleOn(wait, day).rule) : amountText(wait, valueOn(wait, idx, day) ?? 0, targetOn(wait, day))}</Small>}</View>
         {wait && <Pad lit label={isBinary(wait.kind) ? 'Completar' : ceiling ? 'Registrar' : stepText(wait)} name={isBinary(wait.kind) ? `Completar ${wait.name}` : ceiling ? `Registrar ${wait.name}` : `Sumar ${formatNumber(wait.step)} ${wait.unit}`} onPress={() => log(wait)} style={{ paddingHorizontal: 18 }} />}</View>
     </Card>
@@ -161,7 +161,7 @@ export function Water({ h }: { h: Habit }) {
     <Panel title="Agua">
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7 }}><Big>{glasses ? formatNumber(v / 250) : formatNumber(v)}</Big><Text dim style={{ flex: 1 }}>de {glasses ? `${n} vasos` : `${formatNumber(t)} ${h.unit}`}</Text><Text dim>{!left ? 'Listo por hoy' : glasses ? (left === 1 ? 'Te falta 1' : `Te faltan ${left}`) : ''}</Text></View>
       {n <= 12 ? <View style={{ flexDirection: 'row', gap: 6 }}>{Array.from({ length: n }, (_, i) => <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: i < full }} accessibilityLabel={glasses ? `Vaso ${i + 1}` : `${formatNumber((i + 1) * h.step)} ${h.unit}`} onPress={() => fill(i)}
-        style={[{ flex: 1, height: 64, borderRadius: 9, backgroundColor: i < full ? c.glow : c.track }, i < full && fade(...(c.keys as [string, string]))]} />)}</View>
+        style={[{ flex: 1, height: 64, borderRadius: 9, backgroundColor: i < full ? c.water : c.track }, i < full && fade(c.water, c.water2)]} />)}</View>
         : <><Bar value={v / t} /><View style={s.row}><Pad label="−" name={`Restar ${h.step} ${h.unit}`} disabled={!v} onPress={() => log(h, -h.step)} /><Pad lit label="+" name={`Sumar ${h.step} ${h.unit}`} onPress={() => log(h)} /></View></>}
     </Panel>
   );
@@ -180,7 +180,7 @@ export function Sleep() {
       <Gauge value={night?.hours ?? 0}><Big size={42}>{night ? hoursText(night.hours).split(' ').map((x, i) => (i % 2 ? <Big key={i} size={18} style={{ color: c.ink3, letterSpacing: 0 }}> {x} </Big> : x)) : '–'}</Big><Small>{day === today ? 'anoche' : `noche del ${formatDay(addDays(day, -1), { weekday: 'long' })}`}</Small></Gauge>
       <View style={{ flexDirection: 'row', gap: 10 }}><TimeField label="Me dormí" value={at.from} usual="23:00" onChange={(from) => set({ from })} /><TimeField label="Desperté" value={at.to} usual="07:00" onChange={(to) => set({ to })} /></View>
       <View style={{ flexDirection: 'row', gap: 9 }}>{days.map((d) => { const on = d === day, x = by.get(d)?.hours; return <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${formatDay(d)}: ${x === undefined ? 'sin registro' : hoursText(x)}`} onPress={() => { tap(); setDay(d); setHalf({}); }} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-        <View style={{ height: 80, width: '100%', maxWidth: 40, justifyContent: 'flex-end' }}><View style={{ gap: 3 }}>{Array.from({ length: Math.max(x ? 1 : 0, Math.round(((x ?? 0) / max) * 11)) }, (_, k) => <View key={k} style={{ height: 4, backgroundColor: on ? c.glow : `${c.ink}58` }} />)}</View></View>
+        <View style={{ height: 80, width: '100%', maxWidth: 40, justifyContent: 'flex-end' }}><View style={{ gap: 3 }}>{Array.from({ length: Math.max(x ? 1 : 0, Math.round(((x ?? 0) / max) * 11)) }, (_, k) => <View key={k} style={{ height: 4, backgroundColor: on ? c.sleep : `${c.sleep}66` }} />)}</View></View>
         <Small size={11.5} style={on && { color: c.ink }}>{formatDay(d, { weekday: 'narrow' })}</Small></Pressable>; })}</View>
     </Panel>
   );

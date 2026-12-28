@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const tokens = await build({ entryPoints: [join(here, '../../../packages/core/src/tokens.ts')], bundle: true, write: false, format: 'esm' });
-const { cssVars } = await import(`data:text/javascript;base64,${Buffer.from(tokens.outputFiles[0].text).toString('base64')}`);
+const { themeCss } = await import(`data:text/javascript;base64,${Buffer.from(tokens.outputFiles[0].text).toString('base64')}`);
 const js = await build({
   entryPoints: [join(here, 'entry.tsx')], bundle: true, write: false, minify: true, format: 'iife', target: 'es2022', jsx: 'automatic',
   define: { 'process.env.NODE_ENV': '"production"' },
@@ -21,10 +21,10 @@ const fonts = (await Promise.all([
   face('Newsreader Variable', '@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2', '200 800'),
 ])).join('');
 const html = `<!DOCTYPE html>
-<html lang="es-MX" data-mode="light"><head><meta charset="utf-8"><title>Habitos</title>
-<meta name="claude:search" content="Vista previa interactiva de Habitos, una app de hábitos y crecimiento personal. Se registran hábitos, agua, sueño, ánimo y una línea al día; hay metas, un mapa de objetivos con burbujas y una rueda de la vida. El diario muestra en un mapa las entradas y salidas. Diseño en blanco y negro con acentos lima, cinco pestañas y datos ficticios. También: habit tracker, seguimiento de hábitos.">
+<html lang="es-MX" data-mode="dark"><head><meta charset="utf-8"><title>Habitos</title>
+<meta name="claude:search" content="Vista previa interactiva de Habitos, una app de hábitos y crecimiento personal. Se registran hábitos, agua, sueño, ánimo y una línea al día; hay metas, un mapa de objetivos con burbujas y una rueda de la vida. El diario muestra en un mapa las entradas y salidas. Diseño en negro verdoso, marfil y jade, o en blanco y negro; cinco pestañas y datos ficticios. También: habit tracker, seguimiento de hábitos.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>${fonts}:root{${cssVars('dark')}}:root[data-mode=light]{${cssVars('light')}}
+<style>${fonts}${themeCss()}
 ${css}</style></head><body><div id="root"><div class="boot">Cargando…</div></div>
 <script>${js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
 await mkdir(join(here, 'dist'), { recursive: true });

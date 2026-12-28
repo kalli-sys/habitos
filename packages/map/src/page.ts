@@ -1,5 +1,6 @@
 import { mapCss } from './css';
 import { MapSurface, type MapOptions } from './surface';
+import { pinLooks } from './style';
 import type { Geo, MapPin } from '@habitos/core';
 
 // El mapa dentro de una página propia: así la app móvil usa el mismo en iPhone y Android, sin claves de otros servicios.
@@ -11,7 +12,7 @@ let map: MapSurface | undefined;
 const act = (m: ToMap) => {
   if (m.do === 'start') {
     if (map) return;
-    document.documentElement.style.cssText = m.options.theme === 'light' ? '--glow:#17181C;--card:#fff' : '--glow:#F0F1F4;--card:#16181C';
+    document.documentElement.style.cssText = `--glow:${pinLooks[m.options.theme].note};--card:${m.options.theme.endsWith('light') ? '#fff' : pinLooks[m.options.theme].count}`;
     try { map = new MapSurface(document.getElementById('map')!, m.options, { pins: (v) => send('pins', v), area: (v, camera) => send('area', v, camera), pick: (v) => send('pick', v), streets: (v) => send('streets', v) }); send('ready'); } catch { send('failed'); }
   } else if (m.do === 'pins') map?.setPins(m.pins); else if (m.do === 'pick') map?.setPick(m.at); else if (m.do === 'here') map?.showHere(m.at); else if (m.do === 'go') map?.goTo(m.at); else if (m.do === 'theme') map?.setTheme(m.theme); else if (m.do === 'zoom') map?.zoom(m.by); else if (m.do === 'snap') void map?.snap().then((v) => send('snap', v)).catch(() => send('snap')); else map?.fit();
 };
