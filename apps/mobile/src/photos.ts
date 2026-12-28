@@ -78,6 +78,8 @@ export async function takeMedia(name: string, size: number, read: () => Promise<
 const paperInk = (id: string) => new File(folder(), `${id}.hoja`), pictureOf = (id: string) => new File(folder(), `${id}.png`);
 /** La hoja como texto, o undefined si no está en este dispositivo. */
 export async function readInk(id: string): Promise<string | undefined> { try { const f = paperInk(id); return f.exists ? await f.text() : undefined; } catch { return undefined; } }
+/** La foto como dirección `data:`, para mostrarla dentro de la página de escribir. */
+export async function photoData(id: string): Promise<string | undefined> { const f = file(id); return f.exists ? `data:image/jpeg;base64,${await f.base64()}` : undefined; }
 export async function saveInk(id: string, json: string): Promise<void> { await paperInk(id).write(json); }
 /** La imagen de la hoja, para la nota de Obsidian. */
 export async function savePicture(id: string, data: string): Promise<void> { await pictureOf(id).write(data, { encoding: 'base64' }); }

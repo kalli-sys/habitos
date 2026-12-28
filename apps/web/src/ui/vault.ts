@@ -1,7 +1,7 @@
 'use client';
 import { createVaultLink, emptyMemory, MAX_FILE, readNote, readSheet, syncVault, VAULT_DIR, VAULT_FILES, type Entry, type Store, type Taken, type Vault, type VaultConnection, type VaultFile } from '@habitos/core';
 import { importAudio } from './audio';
-import { sheetCanvas } from './ink-surface';
+import { loadPhotos, sheetCanvas } from './ink-surface';
 import { getPhoto, importPhoto, loadImage, putPhoto } from './photos';
 import { unzip, zip } from './zip';
 
@@ -17,7 +17,7 @@ const canvasBytes = async (c: HTMLCanvasElement, type: string) => bytesOf(c.toDa
 /** El adjunto tal como se guarda en la carpeta. null si no está en este dispositivo. */
 async function attachment(f: VaultFile, e: Entry): Promise<Uint8Array<ArrayBuffer> | null> {
   const url = await getPhoto(f.id); if (!url) return null;
-  if (f.kind === 'page') { const s = readSheet(url), p = e.pages.find((x) => x.ink === f.id); return s && p ? canvasBytes(sheetCanvas(s, p, 1600), 'image/png') : null; }
+  if (f.kind === 'page') { const s = readSheet(url), p = e.pages.find((x) => x.ink === f.id); if (s) await loadPhotos(s, getPhoto); return s && p ? canvasBytes(sheetCanvas(s, p, 1600), 'image/png') : null; }
   if (f.kind !== 'photo' || url.startsWith('data:image/jpeg')) return bytesOf(url);
   const img = await loadImage(url), c = document.createElement('canvas'); c.width = img.naturalWidth || 1200; c.height = img.naturalHeight || 900; c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
   return canvasBytes(c, 'image/jpeg');

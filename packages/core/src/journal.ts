@@ -11,7 +11,7 @@ export const isBlank = (e: Entry) => !e.title.trim() && !e.text.trim() && !e.pho
 /** Fotos, audios y hojas en uso. Todo lo demás se puede borrar del dispositivo. */
 export function usedFiles(s: Pick<AppState, 'boards' | 'entries'>): Set<string> {
   const used = boardPhotos(s.boards);
-  for (const e of s.entries) { e.photos.forEach((p) => used.add(p)); e.audios.forEach((a) => used.add(a.id)); e.files.forEach((f) => used.add(f.id)); e.pages.forEach((p) => { if (p.ink) used.add(p.ink); p.old?.forEach((o) => used.add(o.ink)); }); }
+  for (const e of s.entries) { e.photos.forEach((p) => used.add(p)); e.audios.forEach((a) => used.add(a.id)); e.files.forEach((f) => used.add(f.id)); e.pages.forEach((p) => { if (p.ink) used.add(p.ink); p.photos?.forEach((x) => used.add(x)); p.old?.forEach((o) => used.add(o.ink)); }); }
   return used;
 }
 

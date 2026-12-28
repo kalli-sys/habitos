@@ -1,6 +1,6 @@
 import {
-  emptySheet, eraseAt, inkOrder, lasso, LINE, PAGE, paperPath, paperText, paperTones, selectionBox, shapePoints, straighten, strokeBox, strokePath, textBox, touches, transform,
-  type Box, type InkPage, type InkSheet, type InkTool, type PenStroke, type PenText, type Shape,
+  emptySheet, eraseAt, frameOf, hitOn, inkOrder, lasso, LINE, PAGE, paperPath, paperText, paperTones, photosOf, placeIn, selectionFrame, shapePoints, stickerOf, stickerParts, straighten, strokeBox, strokePath, textBox, tiltOf, touches, transform, within,
+  type Box, type InkPage, type InkSheet, type InkTool, type Paste, type PenStroke, type PenText, type Shape, type Shift, type Tilted,
 } from '@habitos/core';
 
 export const INK_FONT = "'Newsreader Variable', 'Newsreader', Georgia, serif";
@@ -15,9 +15,39 @@ const papers = new Map<string, Path2D>();
 const meets = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 function drawStroke(c: CanvasRenderingContext2D, s: PenStroke) { c.globalAlpha = s.alpha; c.fillStyle = s.color; c.fill(pathOf(s)); c.globalAlpha = 1; }
+/** Dibuja algo girado sobre su propio centro. */
+function tilted(c: CanvasRenderingContext2D, b: Tilted, draw: () => void) {
+  if (!b.r) { draw(); return; }
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2; c.save(); c.translate(cx, cy); c.rotate(b.r); c.translate(-cx, -cy); draw(); c.restore();
+}
+const images = new Map<string, HTMLImageElement>(), waiting = new Map<string, Promise<void>>(), shapes = new Map<string, Path2D>();
+const shapeOf = (d: string) => { let p = shapes.get(d); if (!p) { p = new Path2D(d); shapes.set(d, p); } return p; };
+/** Trae las fotos de la hoja antes de dibujarla. Las que falten se ven como un espacio vacío. */
+export async function loadPhotos(sheet: InkSheet, get: (id: string) => Promise<string | undefined>): Promise<void> {
+  const ids = photosOf(sheet);
+  await Promise.all(ids.filter((id) => !images.has(id)).map((id) => {
+    let w = waiting.get(id);
+    if (!w) { w = (async () => { const url = await get(id); if (!url) return; const i = new Image(); i.src = url; await i.decode(); images.set(id, i); })().catch(() => {}).finally(() => { waiting.delete(id); }); waiting.set(id, w); }
+    return w;
+  }));
+  for (const id of images.keys()) { if (images.size <= 60) break; if (!ids.includes(id)) images.delete(id); }
+}
+function drawPaste(c: CanvasRenderingContext2D, i: Paste) {
+  tilted(c, tiltOf(i), () => {
+    const st = stickerOf(i.sticker);
+    if (st) {
+      c.save(); c.translate(i.x, i.y); c.scale(i.w / st.w, i.h / st.h); c.lineCap = c.lineJoin = 'round';
+      for (const p of stickerParts(st)) { c.save(); if (p.dy) c.translate(0, p.dy); c.globalAlpha = p.alpha ?? 1; if (p.line) { c.strokeStyle = p.line; c.lineWidth = p.width ?? 1; c.stroke(shapeOf(p.d)); } if (p.fill) { c.fillStyle = p.fill; c.fill(shapeOf(p.d)); } c.restore(); }
+      c.restore(); return;
+    }
+    const m = frameOf(i), img = i.photo ? images.get(i.photo) : undefined, x = i.x + m, y = i.y + m, w = i.w - 2 * m, h = i.h - 2 * m;
+    if (m) { c.fillStyle = 'rgba(0,0,0,.1)'; c.fillRect(i.x + 2, i.y + 5, i.w, i.h); c.fillStyle = '#FFFFFF'; c.fillRect(i.x, i.y, i.w, i.h); }
+    if (img) { c.imageSmoothingQuality = 'high'; c.drawImage(img, x, y, w, h); } else { c.fillStyle = 'rgba(128,132,128,.22)'; c.fillRect(x, y, w, h); }
+  });
+}
 function drawText(c: CanvasRenderingContext2D, t: PenText) {
   c.font = `${t.size}px ${INK_FONT}`; c.fillStyle = t.color; c.textBaseline = 'alphabetic';
-  t.lines.forEach((l, i) => c.fillText(l, t.x, t.y + t.size * (LINE * i + 0.98)));
+  tilted(c, tiltOf(t), () => t.lines.forEach((l, i) => c.fillText(l, t.x, t.y + t.size * (LINE * i + 0.98))));
 }
 /** Dibuja la hoja en sus propias unidades. El lienzo ya debe tener la escala puesta. */
 export function paintSheet(c: CanvasRenderingContext2D, sheet: InkSheet, look: Look, o: { skip?: Set<string>; near?: Box } = {}) {
@@ -28,9 +58,12 @@ export function paintSheet(c: CanvasRenderingContext2D, sheet: InkSheet, look: L
     c.strokeStyle = tone.rule; c.lineCap = 'round'; c.lineWidth = look.paper === 'dots' ? 5 : 1.5; c.stroke(p);
     c.fillStyle = tone.soft; c.textBaseline = 'alphabetic'; for (const t of paperText(look.paper)) { c.font = `${t.size}px ${INK_FONT}`; c.fillText(t.text, t.x, t.y); }
   }
+  const reach = (b: Tilted): Box => { const d = b.r ? Math.hypot(b.w, b.h) / 2 : 0; return d ? { x: b.x + b.w / 2 - d, y: b.y + b.h / 2 - d, w: 2 * d, h: 2 * d } : b; };
   const seen = (b: Box) => !o.near || meets(b, o.near);
+  // Las fotos y los stickers van debajo de la tinta: así se puede escribir encima.
+  for (const i of sheet.items) if (!o.skip?.has(i.id) && seen(reach(tiltOf(i)))) drawPaste(c, i);
   for (const s of inkOrder(sheet.strokes)) if (!o.skip?.has(s.id) && seen(strokeBox(s))) drawStroke(c, s);
-  for (const t of sheet.texts) if (!o.skip?.has(t.id) && seen(textBox(t))) drawText(c, t);
+  for (const t of sheet.texts) if (!o.skip?.has(t.id) && seen(reach(tiltOf(t)))) drawText(c, t);
   c.restore();
 }
 let gauge: CanvasRenderingContext2D | null = null;
@@ -50,6 +83,8 @@ export function wrapText(text: string, w: number, size: number): string[] {
   }
   return out;
 }
+/** Reparte el texto en renglones y mide el más largo. */
+export function layText(t: PenText): PenText { const lines = wrapText(t.text, t.w, t.size); return { ...t, lines, wide: Math.min(t.w, Math.max(t.size / 2, ...lines.map((l) => gauge!.measureText(l).width))) }; }
 export function sheetCanvas(sheet: InkSheet, look: Look, width: number): HTMLCanvasElement {
   const c = document.createElement('canvas'), k = width / PAGE.w; c.width = width; c.height = Math.round(PAGE.h * k);
   const x = c.getContext('2d')!; x.scale(k, k); paintSheet(x, sheet, look);
@@ -63,14 +98,16 @@ interface Events {
   text: (t: PenText) => void;
   view: () => void;
   pen: () => void;
+  photo: (id: string) => Promise<string | undefined>;
 }
 type Act =
   | { kind: 'ink'; id: number; pts: number[]; last: [number, number]; t: number; held: boolean; press: number }
   | { kind: 'shape'; id: number; a: [number, number]; b: [number, number] }
   | { kind: 'erase'; id: number; last: [number, number]; before: InkSheet }
   | { kind: 'lasso'; id: number; poly: [number, number][] }
-  | { kind: 'move'; id: number; a: [number, number]; dx: number; dy: number }
-  | { kind: 'scale'; id: number; box: Box; k: number }
+  /** Mover, girar o cambiar de tamaño lo elegido. Con dos dedos se hace todo a la vez. */
+  | { kind: 'drag'; id: number; how: 'move' | 'scale' | 'turn'; from: [number, number]; frame: Tilted; m: Shift }
+  | { kind: 'twist'; id: number; ids: [number, number]; pts: [number, number][]; frame: Tilted; m: Shift }
   | { kind: 'tap'; id: number; at: [number, number]; sx: number; sy: number }
   | { kind: 'pan'; ids: number[]; from: View; pts: [number, number][] };
 
@@ -109,7 +146,7 @@ export class InkSurface {
   }
   destroy() { this.off.abort(); this.watch.disconnect(); clearTimeout(this.hold); cancelAnimationFrame(this.frame); this.base.remove(); this.live.remove(); }
   configure(c: InkConfig) { this.cfg = c; if (c.mode !== 'lasso') this.pick(new Set()); this.live.style.cursor = c.mode === 'eraser' ? 'none' : c.mode === 'text' ? 'text' : 'crosshair'; this.draw(); }
-  show(sheet: InkSheet, look: Look, keep = false) { this.sheet = sheet; this.look = look; if (!keep) this.selected = new Set(); else this.selected = new Set([...this.selected].filter((id) => sheet.strokes.some((s) => s.id === id) || sheet.texts.some((t) => t.id === id))); this.on.select(this.selected.size); this.draw(true); }
+  show(sheet: InkSheet, look: Look, keep = false) { this.sheet = sheet; this.look = look; if (!keep) this.selected = new Set(); else this.selected = new Set([...this.selected].filter((id) => sheet.strokes.some((s) => s.id === id) || sheet.texts.some((t) => t.id === id) || sheet.items.some((t) => t.id === id))); this.on.select(this.selected.size); this.draw(true); if (sheet.items.some((i) => i.photo && !images.has(i.photo))) void loadPhotos(sheet, this.on.photo).then(() => this.draw(true)); }
   hide(ids: string[]) { this.hidden = new Set(ids); this.draw(true); }
   pick(ids: Set<string>) { if (!ids.size && !this.selected.size) return; this.selected = ids; this.on.select(ids.size); this.draw(true); }
   toScreen(x: number, y: number): [number, number] { return [x * this.view.k + this.view.x, y * this.view.k + this.view.y]; }
@@ -121,6 +158,34 @@ export class InkSurface {
   settleBack() { const b = this.before; this.before = null; if (b && b.k === this.view.k) { this.view = b; this.on.view(); this.draw(true); } }
   zoomBy(f: number) { this.zoomAt(this.w / 2, this.h / 2, f); }
 
+  /** El centro de lo que se ve, en medidas de la hoja y sin salirse de ella. */
+  center(): [number, number] { const { k, x, y } = this.view, hold = (v: number, max: number) => Math.min(max - 150, Math.max(150, v)); return [hold((this.w / 2 - x) / k, PAGE.w), hold((this.h * 0.42 - y) / k, PAGE.h)]; }
+  /** Cambia lo elegido desde el teclado. */
+  nudge(m: Shift) { const f = selectionFrame(this.sheet, this.selected); if (f && !this.act) this.finish(f, { ox: f.x + f.w / 2, oy: f.y + f.h / 2, ...m }); }
+
+  private finish(f: Tilted, m: Shift) {
+    const s = transform(this.sheet, this.selected, this.inPage(f, m)), k = m.k ?? 1;
+    this.emit(k === 1 ? s : { ...s, texts: s.texts.map((t) => (this.selected.has(t.id) ? layText(t) : t)) });
+  }
+  /** El centro de lo que se mueve no sale de la hoja: así nunca se pierde. */
+  private inPage(f: Tilted, m: Shift): Shift {
+    const { dx = 0, dy = 0, k = 1, a = 0, ox = 0, oy = 0 } = m, px = f.x + f.w / 2 - ox, py = f.y + f.h / 2 - oy, c = Math.cos(a) * k, s = Math.sin(a) * k, x = ox + px * c - py * s, y = oy + px * s + py * c;
+    return { ...m, dx: Math.min(PAGE.w - x, Math.max(-x, dx)), dy: Math.min(PAGE.h - y, Math.max(-y, dy)) };
+  }
+  /** Los dos puntos del marco: girar (arriba, o abajo si no cabe) y cambiar de tamaño (esquina). */
+  private grips(f: Tilted) {
+    const m = 8 / this.view.k, arm = 32 / this.view.k, top = placeIn(f, f.x + f.w / 2, f.y - m - arm), up = this.toScreen(...top)[1] > 24;
+    return { m, foot: placeIn(f, f.x + f.w / 2, up ? f.y - m : f.y + f.h + m), turn: up ? top : placeIn(f, f.x + f.w / 2, f.y + f.h + m + arm), size: placeIn(f, f.x + f.w + m, f.y + f.h + m) };
+  }
+  /** Lo que se agarra al poner el dedo: un punto del marco, lo elegido, o una foto, sticker o texto. */
+  private grab(p: [number, number], id: number): Act | null {
+    const near = 24 / this.view.k, far = (q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]), f = selectionFrame(this.sheet, this.selected), act = (how: 'move' | 'scale' | 'turn', frame: Tilted): Act => ({ kind: 'drag', id, how, from: p, frame, m: {} });
+    if (f) { const g = this.grips(f); if (far(g.size) < near) return act('scale', f); if (far(g.turn) < near) return act('turn', f); if (within(f, ...p, near / 2)) return act('move', f); }
+    // Lo escrito encima de una foto se elige con el lazo o con un toque.
+    const over = this.sheet.strokes.some((s) => touches(s, ...p, 10)) ? undefined : hitOn(this.sheet, ...p);
+    if (!over) return null;
+    this.pick(new Set([over.id])); return act('move', tiltOf(over));
+  }
   private fitScale() { return Math.min((this.w - 24) / PAGE.w, 1.15) || 1; }
   private resize() {
     const r = this.root.getBoundingClientRect(); if (!r.width || !r.height) return;
@@ -140,6 +205,9 @@ export class InkSurface {
     this.view = { k, x: hold(this.view.x, w, this.w, 0), y: hold(this.view.y, h, this.h, 90) };
   }
   private at(e: { clientX: number; clientY: number }): [number, number] { const r = this.live.getBoundingClientRect(); return [(e.clientX - r.left - this.view.x) / this.view.k, (e.clientY - r.top - this.view.y) / this.view.k]; }
+  private toPage([x, y]: [number, number]) { return this.at({ clientX: x, clientY: y }); }
+  /** Cerca de quedar derecha, la foto se endereza sola. */
+  private square(f: Tilted, a: number) { const q = Math.PI / 2, to = Math.round((f.r + a) / q) * q; return Math.abs(f.r + a - to) < 0.05 ? to - f.r : a; }
   private emit(s: InkSheet) { this.sheet = s; this.on.change(s); this.draw(true); }
 
   // Entrada ----------------------------------------------------------------------
@@ -152,6 +220,9 @@ export class InkSurface {
       // Mientras el lápiz escribe, la palma no hace nada.
       if (this.act && !this.fingers.size) return;
       this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (this.fingers.size === 2 && this.act?.kind === 'drag') { const ids = [...this.fingers.keys()] as [number, number]; this.act = { kind: 'twist', id: ids[0], ids, pts: ids.map((i) => this.toPage(this.fingers.get(i)!)), frame: this.act.frame, m: {} }; this.draw(true); return; }
+      // Con «solo lápiz», el dedo todavía puede mover lo que se pegó en la hoja.
+      if (this.fingers.size === 1 && this.cfg.penOnly && this.cfg.mode === 'lasso' && !this.locked) { const g = this.grab(this.at(e), e.pointerId); if (g) { this.act = g; this.draw(true); return; } }
       if (this.fingers.size === 2 || this.cfg.penOnly) { if (this.act && this.act.kind !== 'pan') this.drop(); this.act = { kind: 'pan', ids: [...this.fingers.keys()], from: { ...this.view }, pts: [...this.fingers.values()] }; return; }
       if (this.fingers.size > 2) return;
     } else if (this.act) return;
@@ -162,13 +233,8 @@ export class InkSurface {
     else if (mode === 'shape') this.act = { kind: 'shape', id, a: p, b: p };
     else if (mode === 'eraser') { this.act = { kind: 'erase', id, last: p, before: this.sheet }; this.rub(p, p); this.hover = p; }
     else if (mode === 'text') this.act = { kind: 'tap', id, at: p, sx: e.clientX, sy: e.clientY };
-    else {
-      const b = this.selected.size ? selectionBox(this.sheet, this.selected) : null, m = 26 / this.view.k;
-      if (b && Math.hypot(p[0] - b.x - b.w, p[1] - b.y - b.h) < m) this.act = { kind: 'scale', id, box: b, k: 1 };
-      else if (b && p[0] > b.x - m / 2 && p[0] < b.x + b.w + m / 2 && p[1] > b.y - m / 2 && p[1] < b.y + b.h + m / 2) this.act = { kind: 'move', id, a: p, dx: 0, dy: 0 };
-      else { this.pick(new Set()); this.act = { kind: 'lasso', id, poly: [p] }; }
-    }
-    this.draw(this.act.kind === 'move' || this.act.kind === 'scale');
+    else { const g = this.grab(p, id); if (!g) this.pick(new Set()); this.act = g ?? { kind: 'lasso', id, poly: [p] }; }
+    this.draw(this.act.kind === 'drag');
   };
   private move = (e: PointerEvent) => {
     const a = this.act;
@@ -180,32 +246,41 @@ export class InkSurface {
       const far = (q: [number, number][]) => (q.length > 1 ? Math.max(20, Math.hypot(q[0]![0] - q[1]![0], q[0]![1] - q[1]![1])) : 1), fit = this.fitScale(), k = Math.min(fit * 8, Math.max(fit * 0.5, (a.from.k * far(now)) / far(a.pts))), z = k / a.from.k;
       this.view = { k, x: bx - (ax - a.from.x) * z, y: by - (ay - a.from.y) * z }; this.fitted = false; this.settle(); this.on.view(); this.draw(true); return;
     }
+    if (a.kind === 'twist') {
+      if (!a.ids.includes(e.pointerId)) return;
+      this.fingers.set(e.pointerId, [e.clientX, e.clientY]); const [p, q] = a.pts as [[number, number], [number, number]], [s, t] = a.ids.map((i) => this.toPage(this.fingers.get(i) ?? [0, 0])) as [[number, number], [number, number]];
+      const ox = (p[0] + q[0]) / 2, oy = (p[1] + q[1]) / 2, k = Math.min(8, Math.max(0.15, Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(20, Math.hypot(q[0] - p[0], q[1] - p[1]))));
+      a.m = { ox, oy, k, a: this.square(a.frame, Math.atan2(t[1] - s[1], t[0] - s[0]) - Math.atan2(q[1] - p[1], q[0] - p[0])), dx: (s[0] + t[0]) / 2 - ox, dy: (s[1] + t[1]) / 2 - oy }; this.draw(); return;
+    }
     if (e.pointerId !== a.id) return;
     const p = this.at(e);
     if (a.kind === 'ink') { if (!a.held) { const all = e.getCoalescedEvents?.() ?? []; for (const q of all.length ? all : [e]) this.add(q); } }
     else if (a.kind === 'shape') a.b = p;
     else if (a.kind === 'erase') { this.rub(a.last, p); a.last = p; this.hover = p; }
     else if (a.kind === 'lasso') a.poly.push(p);
-    else if (a.kind === 'move') { a.dx = p[0] - a.a[0]; a.dy = p[1] - a.a[1]; }
-    else if (a.kind === 'scale') a.k = Math.min(8, Math.max(0.15, Math.hypot(p[0] - a.box.x, p[1] - a.box.y) / Math.max(1, Math.hypot(a.box.w, a.box.h))));
+    else if (a.kind === 'drag') {
+      const f = a.frame, [cx, cy] = [f.x + f.w / 2, f.y + f.h / 2], [ox, oy] = placeIn(f, f.x, f.y);
+      if (a.how === 'move') a.m = { dx: p[0] - a.from[0], dy: p[1] - a.from[1] };
+      else if (a.how === 'scale') a.m = { ox, oy, k: Math.min(8, Math.max(0.15, Math.hypot(p[0] - ox, p[1] - oy) / Math.max(1, Math.hypot(a.from[0] - ox, a.from[1] - oy)))) };
+      else a.m = { ox: cx, oy: cy, a: this.square(f, Math.atan2(p[1] - cy, p[0] - cx) - Math.atan2(a.from[1] - cy, a.from[0] - cx)) };
+    }
     this.draw();
   };
   private up = (e: PointerEvent) => {
     const a = this.act; this.fingers.delete(e.pointerId);
     if (!a) return;
     if (a.kind === 'pan') { this.act = this.fingers.size && a.ids.length < 3 && this.cfg.penOnly ? { kind: 'pan', ids: [...this.fingers.keys()], from: { ...this.view }, pts: [...this.fingers.values()] } : this.fingers.size ? { ...a, ids: [-1] } : null; return; }
-    if (e.pointerId !== a.id) return;
+    if (a.kind === 'twist' ? !a.ids.includes(e.pointerId) : e.pointerId !== a.id) return;
     clearTimeout(this.hold); this.act = null;
     if (a.kind === 'ink') { if (!a.held) this.add(e, true, a); this.addStroke(a.pts); }
     else if (a.kind === 'shape') { if (Math.hypot(a.b[0] - a.a[0], a.b[1] - a.a[1]) > 8) this.addStroke(shapePoints(this.cfg.shape, ...a.a, ...a.b)); }
     else if (a.kind === 'erase') { const now = this.sheet; if (now !== a.before) this.emit(now); if (e.pointerType === 'touch') this.hover = null; }
     else if (a.kind === 'lasso') this.pick(lasso(this.sheet, a.poly));
-    else if (a.kind === 'move' && (a.dx || a.dy)) this.emit(transform(this.sheet, this.selected, { dx: a.dx, dy: a.dy }));
-    else if (a.kind === 'scale' && a.k !== 1) { const s = transform(this.sheet, this.selected, { k: a.k, ox: a.box.x, oy: a.box.y }); this.emit({ ...s, texts: s.texts.map((t) => (this.selected.has(t.id) ? { ...t, lines: wrapText(t.text, t.w, t.size) } : t)) }); }
+    else if (a.kind === 'drag' || a.kind === 'twist') { const { dx = 0, dy = 0, k = 1, a: r = 0 } = a.m; if (Math.hypot(dx, dy) * this.view.k > 3 || k !== 1 || r) this.finish(a.frame, a.m); }
     else if (a.kind === 'tap' && Math.hypot(e.clientX - a.sx, e.clientY - a.sy) < 12) this.write(a.at);
     this.draw(true);
   };
-  private cancel = (e: PointerEvent) => { this.fingers.delete(e.pointerId); if (this.act && (this.act.kind === 'pan' || this.act.id === e.pointerId)) this.drop(); };
+  private cancel = (e: PointerEvent) => { this.fingers.delete(e.pointerId); if (this.act && (this.act.kind === 'pan' || this.act.kind === 'twist' || this.act.id === e.pointerId)) this.drop(); };
   /** Abandona lo que se estaba haciendo sin guardarlo. */
   private drop() { clearTimeout(this.hold); if (this.act?.kind === 'erase') this.sheet = this.act.before; this.act = null; this.hover = null; this.draw(true); }
   private wheel = (e: WheelEvent) => {
@@ -244,12 +319,12 @@ export class InkSurface {
     for (let i = 1; i <= n; i++) {
       const x = a[0] + ((b[0] - a[0]) * i) / n, y = a[1] + ((b[1] - a[1]) * i) / n;
       if (s.strokes.some((q) => touches(q, x, y, r))) s = { ...s, strokes: this.cfg.whole ? s.strokes.filter((q) => !touches(q, x, y, r)) : s.strokes.flatMap((q) => eraseAt(q, x, y, r, () => crypto.randomUUID())) };
-      if (this.cfg.whole) { const left = s.texts.filter((t) => { const q = textBox(t); return x < q.x || y < q.y || x > q.x + q.w || y > q.y + q.h; }); if (left.length < s.texts.length) s = { ...s, texts: left }; }
+      if (this.cfg.whole) { const left = s.texts.filter((t) => !within(tiltOf(t), x, y)); if (left.length < s.texts.length) s = { ...s, texts: left }; }
     }
     if (s !== this.sheet) { this.sheet = s; this.draw(true); }
   }
   private write([x, y]: [number, number]) {
-    const old = [...this.sheet.texts].reverse().find((t) => { const b = textBox(t); return x >= b.x - 8 && x <= b.x + b.w + 8 && y >= b.y - 8 && y <= b.y + b.h + 8; });
+    const old = [...this.sheet.texts].reverse().find((t) => within(tiltOf(t), x, y, 14));
     if (!old && (x < 0 || y < 0 || x > PAGE.w || y > PAGE.h)) return;
     const { size, color } = this.cfg, left = Math.min(PAGE.w - 240, Math.max(20, x));
     this.on.text(old ?? { id: crypto.randomUUID(), x: Math.round(left), y: Math.round(y - size * 0.7), w: Math.round(Math.min(720, PAGE.w - left - 30)), size, color, text: '', lines: [] });
@@ -260,7 +335,7 @@ export class InkSurface {
   private set(c: CanvasRenderingContext2D) { const { k, x, y } = this.view, d = this.dpr; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); c.setTransform(k * d, 0, 0, k * d, x * d, y * d); }
   private render() {
     cancelAnimationFrame(this.frame); this.frame = 0; if (!this.w) return;
-    const a = this.act, drag = a?.kind === 'move' || a?.kind === 'scale', { k, x, y } = this.view;
+    const a = this.act, drag = a?.kind === 'drag' || a?.kind === 'twist', { k, x, y } = this.view;
     if (this.stale) {
       this.stale = false; const c = this.base.getContext('2d')!; this.set(c);
       paintSheet(c, this.sheet, this.look, { skip: drag ? new Set([...this.hidden, ...this.selected]) : this.hidden, near: { x: -x / k, y: -y / k, w: this.w / k, h: this.h / k } });
@@ -273,13 +348,20 @@ export class InkSurface {
     c.restore();
     const line = this.look.tone === 'dark' ? '#D9C08C' : '#7A6331'; c.strokeStyle = line; c.lineWidth = 1.5 / k; c.setLineDash([6 / k, 5 / k]);
     if (a?.kind === 'lasso') { c.beginPath(); a.poly.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.stroke(); }
-    const box = this.selected.size && selectionBox(this.sheet, this.selected);
+    const box = selectionFrame(this.sheet, this.selected);
     if (box) {
       c.save();
-      if (a?.kind === 'move') c.translate(a.dx, a.dy); else if (a?.kind === 'scale') { c.translate(box.x, box.y); c.scale(a.k, a.k); c.translate(-box.x, -box.y); }
-      if (drag) { for (const s of inkOrder(this.sheet.strokes)) if (this.selected.has(s.id)) drawStroke(c, s); for (const t of this.sheet.texts) if (this.selected.has(t.id)) drawText(c, t); }
-      const m = 8 / k; c.beginPath(); c.roundRect(box.x - m, box.y - m, box.w + 2 * m, box.h + 2 * m, 8 / k); c.stroke();
-      c.setLineDash([]); c.beginPath(); c.arc(box.x + box.w + m, box.y + box.h + m, 7 / k, 0, 7); c.fillStyle = line; c.fill(); c.restore();
+      const m0 = drag ? this.inPage(box, a.m) : {}, { dx = 0, dy = 0, k: z = 1, a: turned = 0, ox = 0, oy = 0 } = m0, wide = (n: number) => n / (k * z);
+      if (drag) { c.translate(ox + dx, oy + dy); c.rotate(turned); c.scale(z, z); c.translate(-ox, -oy); for (const i of this.sheet.items) if (this.selected.has(i.id)) drawPaste(c, i); for (const s of inkOrder(this.sheet.strokes)) if (this.selected.has(s.id)) drawStroke(c, s); for (const t of this.sheet.texts) if (this.selected.has(t.id)) drawText(c, t); }
+      const m = wide(8), g = this.grips(box); c.lineWidth = wide(1.5); c.strokeStyle = line; c.setLineDash([]);
+      tilted(c, box, () => { c.beginPath(); c.roundRect(box.x - m, box.y - m, box.w + 2 * m, box.h + 2 * m, wide(6)); c.stroke(); });
+      if (!drag) for (const [i, q] of [g.turn, g.size].entries()) {
+        if (!i) { c.beginPath(); c.moveTo(...g.foot); c.lineTo(...g.turn); c.stroke(); }
+        c.beginPath(); c.arc(...q, wide(9), 0, 7); c.fillStyle = '#FFFFFF'; c.fill(); c.stroke();
+        // Una flecha curva dice que ese punto gira; en la esquina, una diagonal.
+        c.beginPath(); if (!i) { c.arc(...q, wide(4), -2.4, 2); c.moveTo(q[0] - wide(5.5), q[1] - wide(3)); c.lineTo(q[0] - wide(2.6), q[1] - wide(2.6)); c.lineTo(q[0] - wide(2.6), q[1] - wide(5.8)); } else { const u = Math.cos(box.r + Math.PI / 4) * wide(4), v = Math.sin(box.r + Math.PI / 4) * wide(4); c.moveTo(q[0] - u, q[1] - v); c.lineTo(q[0] + u, q[1] + v); } c.stroke();
+      }
+      c.restore();
     }
     if (this.hover && (this.cfg.mode === 'eraser' || a?.kind === 'erase')) { c.setLineDash([]); c.beginPath(); c.arc(...this.hover, this.cfg.reach / k, 0, 7); c.stroke(); }
   }

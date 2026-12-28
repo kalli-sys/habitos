@@ -19,6 +19,8 @@ const png = async (c: HTMLCanvasElement) => { const b = await new Promise<Blob |
 const files: InkFiles = {
   get: (id) => ask('get', id),
   put: (json, id) => ask('put', { id, json }),
+  photo: (id) => ask('photo', id),
+  pick: async (limit) => JSON.parse((await ask('pick', limit)) ?? '[]') as { id: string; w: number; h: number }[],
   share: async (pages, kind) => { await ask('share', { kind, data: kind === 'pdf' ? await base64(await pdfOf(pages)) : await png(pages[0]!) }); },
 };
 

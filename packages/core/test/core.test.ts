@@ -324,7 +324,7 @@ describe('escritura a mano', () => {
     expect(eraseAt(line('b', [[10, 10], [12, 12]]), 11, 11, 20, next)).toHaveLength(0);
   });
   it('el lazo elige por mayoría, y un toque elige lo de abajo', () => {
-    const sheet = { v: 1 as const, strokes: [line('a', [[10, 10], [20, 20], [30, 30]]), line('b', [[300, 300], [320, 300]])], texts: [] };
+    const sheet = { v: 1 as const, strokes: [line('a', [[10, 10], [20, 20], [30, 30]]), line('b', [[300, 300], [320, 300]])], texts: [], items: [] };
     expect([...lasso(sheet, [[0, 0], [100, 0], [100, 100], [0, 100]])]).toEqual(['a']);
     expect([...lasso(sheet, [[310, 302]])]).toEqual(['b']);
     const moved = transform(sheet, new Set(['a']), { k: 2, ox: 10, oy: 10, dx: 5 });

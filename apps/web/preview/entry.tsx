@@ -5,7 +5,7 @@ import { createStore, dayOf, emptyState, sampleState, type Entry, type KeyValue 
 import { App } from '../src/ui/App';
 import type { Host } from '../src/ui/context';
 import { putPhoto } from '../src/ui/photos';
-import { sampleBoard, sampleEntry, sampleRoutines, scenes } from './sample-board';
+import { sampleBoard, sampleEntry, samplePage, sampleRoutines, sampleSheet, scenes } from './sample-board';
 
 const memory = new Map<string, string>();
 const kv: KeyValue = {
@@ -42,6 +42,13 @@ if (raw && raw.includes('"00000000-0000-4000-8000-000000000001"') && !raw.includ
   const s = store.getState(), trip = sampleEntry(dayOf(new Date()));
   store.replace({ ...s, notebooks: sampleState(dayOf(new Date())).notebooks, entries: s.entries.map((e) => (e.id === trip.id && e.title === trip.title ? { ...e, notebook: trip.notebook } : e)) });
 }
+// La hoja libre llegó después: el ejemplo la recibe una sola vez.
+if (raw && !kv.get('habitos.vista2.hoja')) {
+  const s = store.getState(), trip = sampleEntry(dayOf(new Date()));
+  if (s.entries.some((e) => e.id === trip.id && !e.pages.length)) store.replace({ ...s, entries: s.entries.map((e) => (e.id === trip.id && !e.pages.length ? { ...e, pages: [samplePage] } : e)) });
+}
+kv.set('habitos.vista2.hoja', '1');
+void putPhoto(JSON.stringify(sampleSheet), 'ejemplo-hoja').catch(() => {});
 for (const [id, svg] of Object.entries(scenes)) void putPhoto(`data:image/svg+xml,${encodeURIComponent(svg)}`, id).catch(() => {});
 const isSample = () => store.getState().habits.some((h) => h.id.startsWith('00000000-0000-4000'));
 const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;

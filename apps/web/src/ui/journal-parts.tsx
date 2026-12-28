@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { clock } from '@habitos/core';
 import type { InkFiles } from './Ink';
 import { pdfOf } from './pdf';
-import { getPhoto, putPhoto, usePhoto } from './photos';
+import { getPhoto, importPhoto, putPhoto, usePhoto } from './photos';
 
 export function Shot({ id, label, more = 0, onClick }: { id: string; label: string; more?: number; onClick: () => void }) {
   const url = usePhoto(id);
@@ -39,7 +39,14 @@ export function Viewer({ photos, at, onMove, onClose }: { photos: string[]; at: 
 
 /** Las hojas se guardan junto a las fotos y los audios, fuera del estado. */
 export const inkFiles: InkFiles = {
-  get: getPhoto, put: putPhoto,
+  get: getPhoto, put: putPhoto, photo: getPhoto,
+  // El selector se crea en el mismo toque; Safari no lo abre si llega después.
+  pick: (limit) => new Promise((ok, bad) => {
+    const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true, hidden: true }), end = () => i.remove(); document.body.append(i);
+    i.addEventListener('cancel', () => { end(); ok([]); });
+    i.addEventListener('change', () => { const list = [...(i.files ?? [])].slice(0, limit); end(); void (async () => { const out = []; for (const f of list) out.push(await importPhoto(f)); return out; })().then(ok, bad); });
+    i.click();
+  }),
   async share(pages, kind) {
     const blob = kind === 'pdf' ? await pdfOf(pages) : await new Promise<Blob | null>((ok) => pages[0]!.toBlob(ok, 'image/png'));
     if (!blob) throw new Error('sin imagen');

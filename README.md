@@ -51,7 +51,11 @@ En Diario › Mapa se ven las entradas que tienen lugar. Las de la app de famili
 
 ### Cuadernos
 
-Los cuadernos separan las entradas dentro del Diario. Cada uno tiene nombre, icono, la plantilla con la que empiezan sus entradas y el papel para escribir a mano. Una entrada está en un solo cuaderno o en ninguno. Al eliminar un cuaderno, sus entradas se conservan. Papeles: en blanco, rayado, cuadriculado, punteado, Cornell, gratitud, reflexión, viaje y creativo (`paperPath` y `paperText` en `packages/core/src/ink.ts`). Faltan portada, color y privacidad por cuaderno, los papeles propios y la composición libre con fotos y stickers.
+Los cuadernos separan las entradas dentro del Diario. Cada uno tiene nombre, icono, la plantilla con la que empiezan sus entradas y el papel para escribir a mano. Una entrada está en un solo cuaderno o en ninguno. Al eliminar un cuaderno, sus entradas se conservan. Papeles: en blanco, rayado, cuadriculado, punteado, Cornell, gratitud, reflexión, viaje y creativo (`paperPath` y `paperText` en `packages/core/src/ink.ts`). Faltan portada, color y privacidad por cuaderno y los papeles propios.
+
+### Hoja libre
+
+En cualquier hoja se pueden pegar fotos y stickers (`packages/core/src/stickers.ts`, dibujos propios). Con la herramienta de seleccionar se mueven, giran y cambian de tamaño, igual que el texto y los trazos; también con dos dedos. Las fotos y los stickers van debajo de la tinta, para escribir encima. Teclado: flechas para mover, `+` y `-` para el tamaño, `[` y `]` para girar. Cada foto se guarda aparte y la hoja anota sus fotos en `pages[].photos`. Falta dibujar sobre mapas.
 
 ## Escritura a mano
 

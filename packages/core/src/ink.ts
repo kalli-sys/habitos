@@ -9,14 +9,17 @@ export const INK_TOOLS = ['pen', 'pencil', 'fountain', 'brush', 'marker'] as con
 export type InkTool = (typeof INK_TOOLS)[number];
 export const inkToolNames: Record<InkTool, string> = { pen: 'Bolígrafo', pencil: 'Lápiz', fountain: 'Pluma', brush: 'Pincel', marker: 'Resaltador' };
 
-const hex = z.string().regex(/^#[0-9A-F]{6}$/i), num = z.number().min(-20_000).max(20_000);
+const hex = z.string().regex(/^#[0-9A-F]{6}$/i), num = z.number().min(-20_000).max(20_000), turn = z.number().min(-10).max(10);
 /** Los puntos van seguidos, de cuatro en cuatro: x, y, presión (0 a 1) e inclinación (0 vertical, 1 acostado). */
 export const penStrokeSchema = z.object({
   id: z.string().min(1).max(40), tool: z.enum(INK_TOOLS), color: hex, width: z.number().min(0.5).max(200), alpha: z.number().min(0.05).max(1),
   pts: z.array(num).min(4).max(80_000).refine((p) => p.length % 4 === 0),
 });
-export const penTextSchema = z.object({ id: z.string().min(1).max(40), x: num, y: num, w: z.number().min(20).max(4000), size: z.number().min(6).max(400), color: hex, text: z.string().min(1).max(2000), lines: z.array(z.string()).max(400) });
-export const sheetSchema = z.object({ v: z.literal(1), strokes: z.array(penStrokeSchema).max(20_000), texts: z.array(penTextSchema).max(200) });
+export const penTextSchema = z.object({ id: z.string().min(1).max(40), x: num, y: num, w: z.number().min(20).max(4000), size: z.number().min(6).max(400), color: hex, text: z.string().min(1).max(2000), lines: z.array(z.string()).max(400), /** Lo que mide el renglón más largo: el marco se ajusta a él y no a `w`, que es donde el texto da la vuelta. */ wide: z.number().min(1).max(4000).optional(), /** Giro en radianes, sobre su centro. */ r: turn.optional() });
+/** Una foto o un sticker pegado en la hoja. `x`, `y`, `w` y `h` son su tamaño sin girar, con todo y marco. */
+export const pasteSchema = z.object({ id: z.string().min(1).max(40), x: num, y: num, w: z.number().min(10).max(4000), h: z.number().min(10).max(4000), r: turn, photo: z.string().min(1).max(60).optional(), sticker: z.string().max(40).optional(), frame: z.boolean().optional() });
+export const sheetSchema = z.object({ v: z.literal(1), strokes: z.array(penStrokeSchema).max(20_000), texts: z.array(penTextSchema).max(200), items: z.array(pasteSchema).max(300).default([]) });
+export type Paste = z.infer<typeof pasteSchema>;
 export type PenStroke = z.infer<typeof penStrokeSchema>;
 export type PenText = z.infer<typeof penTextSchema>;
 export type InkSheet = z.infer<typeof sheetSchema>;
@@ -69,8 +72,13 @@ export function swapInk(s: InkSheet, tone: InkPage['tone']): InkSheet {
   return { ...s, strokes: s.strokes.map(f), texts: s.texts.map(f) };
 }
 
-export const emptySheet = (): InkSheet => ({ v: 1, strokes: [], texts: [] });
-export const isBlankSheet = (s: InkSheet) => !s.strokes.length && !s.texts.length;
+export const emptySheet = (): InkSheet => ({ v: 1, strokes: [], texts: [], items: [] });
+export const isBlankSheet = (s: InkSheet) => !s.strokes.length && !s.texts.length && !s.items.length;
+/** Las fotos que usa una hoja. */
+export const photosOf = (s: InkSheet) => [...new Set(s.items.flatMap((i) => (i.photo ? [i.photo] : [])))];
+export const MAX_SHEET_PHOTOS = 40;
+/** Ancho del marco blanco de una foto. */
+export const frameOf = (i: Paste) => (i.photo && i.frame ? Math.min(i.w, i.h) * 0.045 : 0);
 /** null si el archivo falta o no se entiende: nunca se confunde con una hoja vacía. */
 export function readSheet(json: string | undefined | null): InkSheet | null {
   if (!json) return null;
@@ -130,7 +138,24 @@ export function strokeBox(s: PenStroke): Box {
   return b;
 }
 export const LINE = 1.35;
-export const textBox = (t: PenText): Box => ({ x: t.x, y: t.y, w: t.w, h: Math.max(1, t.lines.length) * t.size * LINE });
+export const textBox = (t: PenText): Box => ({ x: t.x, y: t.y, w: Math.min(t.w, t.wide ?? t.w), h: Math.max(1, t.lines.length) * t.size * LINE });
+/** Una caja que puede estar girada sobre su centro. */
+export interface Tilted extends Box { r: number }
+export const tiltOf = (o: PenText | Paste): Tilted => ('text' in o ? { ...textBox(o), r: o.r ?? 0 } : { x: o.x, y: o.y, w: o.w, h: o.h, r: o.r });
+/** Un punto de la hoja visto desde la caja sin girar. */
+function local(b: Tilted, x: number, y: number): [number, number] { const cx = b.x + b.w / 2, cy = b.y + b.h / 2, c = Math.cos(-b.r), s = Math.sin(-b.r); return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; }
+export function within(b: Tilted, x: number, y: number, m = 0): boolean { const [px, py] = local(b, x, y); return px >= b.x - m && px <= b.x + b.w + m && py >= b.y - m && py <= b.y + b.h + m; }
+/** Dónde queda en la hoja un punto de la caja sin girar. */
+export const placeIn = (b: Tilted, x: number, y: number): [number, number] => local({ ...b, r: -b.r }, x, y);
+function bounds(b: Tilted): Box { const c = Math.abs(Math.cos(b.r)), s = Math.abs(Math.sin(b.r)), w = b.w * c + b.h * s, h = b.w * s + b.h * c; return { x: b.x + (b.w - w) / 2, y: b.y + (b.h - h) / 2, w, h }; }
+/** Al corregir un texto girado, su esquina de arriba a la izquierda se queda donde estaba. */
+export function keepCorner(old: PenText, t: PenText): PenText {
+  if (!old.r) return t;
+  const a = tiltOf(old), b = tiltOf(t), [ax, ay] = placeIn(a, a.x, a.y), [bx, by] = placeIn(b, b.x, b.y);
+  return { ...t, x: t.x + ax - bx, y: t.y + ay - by };
+}
+/** Lo que está debajo de un punto: primero el texto, luego fotos y stickers. */
+export const hitOn = (s: InkSheet, x: number, y: number, m = 0): PenText | Paste | undefined => [...s.items, ...s.texts].reverse().find((q) => within(tiltOf(q), x, y, m));
 export function unionBox(list: Box[]): Box | null {
   if (!list.length) return null;
   const x = Math.min(...list.map((b) => b.x)), y = Math.min(...list.map((b) => b.y));
@@ -171,20 +196,39 @@ export function lasso(sheet: InkSheet, poly: [number, number][]): Set<string> {
   const span = unionBox(poly.map(([x, y]) => ({ x, y, w: 0, h: 0 })));
   if (!span) return new Set();
   if (span.w < 14 && span.h < 14) {
-    const [x, y] = poly[0]!, t = [...sheet.texts].reverse().find((q) => { const b = textBox(q); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }), s = t ?? [...inkOrder(sheet.strokes)].reverse().find((q) => touches(q, x, y, 14));
+    const [x, y] = poly[0]!, t = [...sheet.texts].reverse().find((q) => within(tiltOf(q), x, y)), s = t ?? [...inkOrder(sheet.strokes)].reverse().find((q) => touches(q, x, y, 14)) ?? hitOn(sheet, x, y);
     return new Set(s ? [s.id] : []);
   }
   const got = new Set<string>();
   for (const s of sheet.strokes) { let k = 0; const n = s.pts.length / 4; for (let i = 0; i < n; i++) if (inside(s.pts[i * 4]!, s.pts[i * 4 + 1]!, poly)) k++; if (k > n / 2) got.add(s.id); }
-  for (const t of sheet.texts) { const b = textBox(t); if (inside(b.x + b.w / 2, b.y + b.h / 2, poly)) got.add(t.id); }
+  for (const t of [...sheet.texts, ...sheet.items]) { const b = tiltOf(t); if (inside(b.x + b.w / 2, b.y + b.h / 2, poly)) got.add(t.id); }
   return got;
 }
-export const selectionBox = (sheet: InkSheet, ids: Set<string>) => unionBox([...sheet.strokes.filter((s) => ids.has(s.id)).map(strokeBox), ...sheet.texts.filter((t) => ids.has(t.id)).map(textBox)]);
-/** Escala la selección desde (ox, oy) y luego la mueve. */
-export function transform(sheet: InkSheet, ids: Set<string>, m: { dx?: number; dy?: number; k?: number; ox?: number; oy?: number }): InkSheet {
-  const { dx = 0, dy = 0, k = 1, ox = 0, oy = 0 } = m, X = (x: number) => Math.round((ox + (x - ox) * k + dx) * 100) / 100, Y = (y: number) => Math.round((oy + (y - oy) * k + dy) * 100) / 100;
-  return { ...sheet, strokes: sheet.strokes.map((s) => (ids.has(s.id) ? { ...s, width: Math.min(200, Math.max(0.5, s.width * k)), pts: s.pts.map((v, i) => (i % 4 === 0 ? X(v) : i % 4 === 1 ? Y(v) : v)) } : s)),
-    texts: sheet.texts.map((t) => (ids.has(t.id) ? { ...t, x: X(t.x), y: Y(t.y), w: Math.min(4000, Math.max(20, t.w * k)), size: Math.min(400, Math.max(6, t.size * k)) } : t)) };
+export const selectionBox = (sheet: InkSheet, ids: Set<string>) => unionBox([...sheet.strokes.filter((s) => ids.has(s.id)).map(strokeBox), ...[...sheet.texts, ...sheet.items].filter((t) => ids.has(t.id)).map((t) => bounds(tiltOf(t)))]);
+/** El marco de la selección: si es una sola foto, sticker o texto, gira con ella. */
+export function selectionFrame(sheet: InkSheet, ids: Set<string>): Tilted | null {
+  const one = ids.size === 1 ? [...sheet.texts, ...sheet.items].find((t) => ids.has(t.id)) : undefined, b = one ? null : selectionBox(sheet, ids);
+  return one ? tiltOf(one) : b && { ...b, r: 0 };
+}
+export interface Shift { dx?: number; dy?: number; /** Escala y giro alrededor de (ox, oy). */ k?: number; a?: number; ox?: number; oy?: number }
+/** Escala y gira la selección alrededor de (ox, oy), y luego la mueve. */
+export function transform(sheet: InkSheet, ids: Set<string>, m: Shift): InkSheet {
+  const { dx = 0, dy = 0, k = 1, a = 0, ox = 0, oy = 0 } = m, c = Math.cos(a), s = Math.sin(a), hold = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)), two = (v: number) => Math.round(v * 100) / 100;
+  const X = (x: number, y: number) => two(ox + ((x - ox) * c - (y - oy) * s) * k + dx), Y = (x: number, y: number) => two(oy + ((x - ox) * s + (y - oy) * c) * k + dy);
+  // El giro se guarda entre -π y π.
+  const spin = (r: number) => { const v = Math.atan2(Math.sin(r + a), Math.cos(r + a)); return Math.abs(v) < 1e-4 ? 0 : v; };
+  return { ...sheet, strokes: sheet.strokes.map((q) => (ids.has(q.id) ? { ...q, width: hold(q.width * k, 0.5, 200), pts: q.pts.map((v, i) => (i % 4 === 0 ? X(v, q.pts[i + 1]!) : i % 4 === 1 ? Y(q.pts[i - 1]!, v) : v)) } : q)),
+    texts: sheet.texts.map((t) => {
+      if (!ids.has(t.id)) return t;
+      const b = textBox(t), n = { ...t, w: hold(t.w * k, 20, 4000), wide: t.wide && hold(t.wide * k, 1, 4000), size: hold(t.size * k, 6, 400), r: spin(t.r ?? 0) || undefined }, e = textBox(n), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      return { ...n, x: two(X(cx, cy) - e.w / 2), y: two(Y(cx, cy) - e.h / 2) };
+    }),
+    items: sheet.items.map((t) => {
+      if (!ids.has(t.id)) return t;
+      // Un límite único para los dos lados: la foto nunca se deforma.
+      const z = hold(k, 24 / Math.min(t.w, t.h), 4000 / Math.max(t.w, t.h)), w = t.w * z, h = t.h * z, cx = t.x + t.w / 2, cy = t.y + t.h / 2;
+      return { ...t, w, h, x: two(X(cx, cy) - w / 2), y: two(Y(cx, cy) - h / 2), r: spin(t.r) };
+    }) };
 }
 
 // Figuras ------------------------------------------------------------------------

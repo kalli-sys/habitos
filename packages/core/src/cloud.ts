@@ -132,9 +132,10 @@ export async function syncCloud(store: Store, cloud: Cloud, media: Media, mem: C
     }
     return kept;
   }
+  const joined = (a: string[] = [], b: string[] = []) => { const all = [...new Set([...a, ...b])].slice(0, 200); return all.length ? all : undefined; };
   function merge(win: Entry, lose: Entry, kept: Map<string, string>): Entry {
     const e = win.text !== lose.text || win.title !== lose.title ? withVersion(win, lose) : win;
-    return { ...e, pages: e.pages.map((p) => { const other = lose.pages.find((x) => x.id === p.id)?.ink, ink = other === p.ink ? kept.get(p.ink ?? '') : other; return ink && !p.old?.some((x) => x.ink === ink) ? { ...p, old: [{ at: lose.updatedAt, ink }, ...(p.old ?? [])].slice(0, 5) } : p; }) };
+    return { ...e, pages: e.pages.map((p) => { const other = lose.pages.find((x) => x.id === p.id)?.ink, ink = other === p.ink ? kept.get(p.ink ?? '') : other; return ink && !p.old?.some((x) => x.ink === ink) ? { ...p, photos: joined(p.photos, lose.pages.find((x) => x.id === p.id)?.photos), old: [{ at: lose.updatedAt, ink }, ...(p.old ?? [])].slice(0, 5) } : p; }) };
   }
 
   async function pull(): Promise<void> {

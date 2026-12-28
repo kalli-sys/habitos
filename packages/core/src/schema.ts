@@ -71,7 +71,7 @@ export const entrySchema = z.object({
   /** PDF, documentos y demás archivos, tal como se agregaron. */
   files: z.array(z.object({ id: file, name: z.string().min(1).max(200), type: z.string().max(120), size: z.number().min(0) })).max(20, 'Cada entrada admite 20 archivos').default([]),
   /** Hojas manuscritas en orden. Los trazos van en el archivo `ink`; `old` guarda cómo estaba la hoja en sesiones anteriores. */
-  pages: z.array(z.object({ id: z.uuid(), paper: paperSchema, tone: z.enum(['light', 'dark']), ink: file.optional(), old: z.array(z.object({ at: z.string(), ink: file })).max(5).optional() })).max(60, 'Cada entrada admite 60 hojas').default([]),
+  pages: z.array(z.object({ id: z.uuid(), paper: paperSchema, tone: z.enum(['light', 'dark']), ink: file.optional(), /** Fotos pegadas en la hoja o en sus versiones anteriores. */ photos: z.array(file).max(200).optional(), old: z.array(z.object({ at: z.string(), ink: file })).max(5).optional() })).max(60, 'Cada entrada admite 60 hojas').default([]),
   /** Emoji que identifica la página. */
   icon: z.string().max(16).optional(),
   mood: z.number().int().min(1).max(5).optional(), place: z.string().max(120).optional(),

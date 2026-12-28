@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState as Lifecycle, Modal, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Rect, Text as SvgText, TSpan } from 'react-native-svg';
-import { inkShapes, LINE, PAGE, paperPath, paperText, paperTones, readSheet, type InkPage, type InkSheet, type ToInk } from '@habitos/core';
+import Svg, { G, Image as SvgImage, Path, Rect, Text as SvgText, TSpan } from 'react-native-svg';
+import { frameOf, inkShapes, LINE, PAGE, paperPath, paperText, paperTones, readSheet, stickerOf, stickerParts, tiltOf, type InkPage, type InkSheet, type Paste, type PenText, type ToInk } from '@habitos/core';
 import { inkPage } from './ink-page';
 import { link } from './obsidian';
-import { readInk, saveInk, savePicture, sharePage, useArrivals } from './photos';
+import { importPhotos, photoData, photoUri, readInk, saveInk, savePicture, sharePage, useArrivals } from './photos';
 import { prefs } from './storage';
 import { Small, useUi } from './ui';
 import { WebPage, type FrameHandle } from './WebPage';
@@ -26,6 +26,8 @@ export function InkScreen({ pages, at, paper, onPages, onDone }: { pages: InkPag
     else if (m.ink === 'prefs') prefs.set('lapiz', m.value as string);
     else if (m.ink === 'done') onDone();
     else if (m.ink === 'get') void answer(m.n, () => readInk(m.value as string), 'No se pudo abrir la hoja.');
+    else if (m.ink === 'photo') void answer(m.n, () => photoData(m.value as string), 'No se pudo abrir una foto.');
+    else if (m.ink === 'pick') void answer(m.n, async () => JSON.stringify(await importPhotos(m.value as number)), 'No se pudieron agregar las fotos.');
     else if (m.ink === 'put') void answer(m.n, () => saveInk(v.id, v.json), 'No se pudo guardar. Revisa el espacio de tu dispositivo.');
     else if (m.ink === 'picture') void answer(m.n, () => savePicture(v.id, v.data), 'No se pudo guardar la imagen.');
     else if (m.ink === 'share') void answer(m.n, () => sharePage(v.kind, v.data), 'No se pudo exportar la hoja.');
@@ -40,6 +42,14 @@ export function InkScreen({ pages, at, paper, onPages, onDone }: { pages: InkPag
   );
 }
 
+const spin = (o: PenText | Paste) => { const b = tiltOf(o); return b.r ? `rotate(${(b.r * 180) / Math.PI} ${b.x + b.w / 2} ${b.y + b.h / 2})` : undefined; };
+/** Una foto o un sticker pegado en la hoja. */
+function Pasted({ i }: { i: Paste }) {
+  const st = stickerOf(i.sticker), m = frameOf(i), uri = photoUri(i.photo), at = { x: i.x + m, y: i.y + m, width: i.w - 2 * m, height: i.h - 2 * m };
+  if (st) return <G transform={spin(i)}><G transform={`translate(${i.x} ${i.y}) scale(${i.w / st.w} ${i.h / st.h})`}>{stickerParts(st).map((p, k) => <Path key={k} d={p.d} fill={p.fill ?? 'none'} stroke={p.line} strokeWidth={p.width} strokeLinecap="round" strokeLinejoin="round" opacity={p.alpha ?? 1} transform={p.dy ? `translate(0 ${p.dy})` : undefined} />)}</G></G>;
+  return <G transform={spin(i)}>{m > 0 && <><Rect x={i.x + 2} y={i.y + 5} width={i.w} height={i.h} fill="#000000" fillOpacity={0.1} /><Rect x={i.x} y={i.y} width={i.w} height={i.h} fill="#FFFFFF" /></>}{uri ? <SvgImage {...at} href={{ uri }} preserveAspectRatio="none" /> : <Rect {...at} fill="#808480" fillOpacity={0.22} />}</G>;
+}
+
 /** Una hoja ya escrita, para verla sin editarla. */
 export function Leaf({ page, top }: { page: InkPage; /** Solo la parte de arriba, para las tarjetas. */ top?: boolean }) {
   const { c } = useUi(), arrivals = useArrivals(), [sheet, setSheet] = useState<InkSheet | null | undefined>(undefined), tone = paperTones[page.tone];
@@ -51,8 +61,9 @@ export function Leaf({ page, top }: { page: InkPage; /** Solo la parte de arriba
         <Rect width={PAGE.w} height={h} fill={tone.fill} />
         {page.paper !== 'blank' && <Path d={paperPath(page.paper)} stroke={tone.rule} strokeWidth={page.paper === 'dots' ? 5 : 1.5} strokeLinecap="round" fill="none" />}
         {paperText(page.paper).map((t) => <SvgText key={t.text} x={t.x} y={t.y} fill={tone.soft} fontSize={t.size} fontFamily="Newsreader_400Regular">{t.text}</SvgText>)}
+        {sheet?.items.map((i) => <Pasted key={i.id} i={i} />)}
         {sheet && inkShapes(sheet.strokes).map((s, i) => <Path key={i} d={s.d} fill={s.color} fillOpacity={s.alpha} />)}
-        {sheet?.texts.map((t) => <SvgText key={t.id} fill={t.color} fontSize={t.size} fontFamily="Newsreader_400Regular">{t.lines.map((l, i) => <TSpan key={i} x={t.x} y={t.y + t.size * (LINE * i + 0.98)}>{l || ' '}</TSpan>)}</SvgText>)}
+        {sheet?.texts.map((t) => <SvgText key={t.id} transform={spin(t)} fill={t.color} fontSize={t.size} fontFamily="Newsreader_400Regular">{t.lines.map((l, i) => <TSpan key={i} x={t.x} y={t.y + t.size * (LINE * i + 0.98)}>{l || ' '}</TSpan>)}</SvgText>)}
       </Svg>
       {sheet === null && <Small style={{ position: 'absolute', left: 16, right: 16, top: 16, color: c.ink3 }}>Esta hoja no está en este dispositivo.</Small>}
     </View>

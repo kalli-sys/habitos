@@ -1,4 +1,4 @@
-import { addDays, newEntry, sampleState, type Board, type DayKey } from '@habitos/core';
+import { addDays, emptySheet, newEntry, sampleState, type InkPage, type InkSheet, type Board, type DayKey } from '@habitos/core';
 
 const svg = (w: number, h: number, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 /** Ilustraciones de ejemplo: ocupan el lugar de las fotos de la persona. */
@@ -17,8 +17,19 @@ export const sampleBoard: Board = {
   ],
   strokes: [],
 };
+/** Una hoja libre de ejemplo, con fotos, stickers y texto. */
+export const samplePage: InkPage = { id: id(401), paper: 'blank', tone: 'light', ink: 'ejemplo-hoja', photos: ['ejemplo-mar', 'ejemplo-monte'] };
+const text = (n: string, x: number, y: number, w: number, size: number, t: string, r = 0) => ({ id: n, x, y, w, size, color: '#1B201D', text: t, lines: t.split('\n'), r });
+export const sampleSheet: InkSheet = { ...emptySheet(),
+  items: [
+    { id: 'f1', photo: 'ejemplo-mar', x: 80, y: 250, w: 480, h: 600, r: -0.05, frame: true }, { id: 'f2', photo: 'ejemplo-monte', x: 455, y: 760, w: 470, h: 349, r: 0.06, frame: true },
+    { id: 'c1', sticker: 'tape-sand', x: 200, y: 232, w: 230, h: 46, r: -0.1 }, { id: 'c2', sticker: 'tape-jade', x: 600, y: 735, w: 210, h: 42, r: 0.09 },
+    { id: 's1', sticker: 'sun', x: 690, y: 250, w: 170, h: 170, r: 0 }, { id: 's2', sticker: 'leaf', x: 330, y: 1010, w: 150, h: 150, r: -0.3 }, { id: 's3', sticker: 'heart', x: 820, y: 1170, w: 100, h: 100, r: 0.2 },
+  ],
+  texts: [text('t1', 90, 90, 820, 78, 'Junto al mar'), text('t2', 630, 470, 300, 38, 'Llegamos justo\ncuando salía\nel sol.', 0.04), text('t3', 90, 1200, 700, 38, 'Volver antes de que termine\nel próximo verano.')],
+};
 export const sampleEntry = (today: DayKey) => newEntry(id(304), addDays(today, -2), {
-  title: 'Fin de semana junto al mar', text: 'Salimos temprano y llegamos con el sol. **Todo se sintió más lento.**', photos: ['ejemplo-mar', 'ejemplo-monte'], mood: 5, place: 'Costa de Oaxaca', geo: { lat: 15.8610, lng: -97.0720 }, tags: ['Viajes'], notebook: '00000000-0000-4000-8000-000000000351',
+  title: 'Fin de semana junto al mar', text: 'Salimos temprano y llegamos con el sol. **Todo se sintió más lento.**', photos: ['ejemplo-mar', 'ejemplo-monte'], pages: [samplePage], mood: 5, place: 'Costa de Oaxaca', geo: { lat: 15.8610, lng: -97.0720 }, tags: ['Viajes'], notebook: '00000000-0000-4000-8000-000000000351',
   at: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z',
 });
 export const sampleRoutines = sampleState('2026-12-25').routines;
