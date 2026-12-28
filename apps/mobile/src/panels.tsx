@@ -93,11 +93,12 @@ export function Fold({ label, count, children }: { label: string; count?: number
 function Hero({ day }: { day: string }) {
   const { state, idx, today, c } = useUi();
   const { due, done, pct } = dayProgress(state.habits, idx, day, today), wait = due.find((h) => !isMet(h, idx, day)), run = activeDayStreak(state.habits.filter((h) => !h.archived), idx, today).current;
+  const width = useWindowDimensions().width, wide = width >= 720, narrow = width < 375;
   const near = day === today ? 'hoy' : formatDay(day, { weekday: 'long' });
   return (
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 22 }}>
-      <Dial value={pct / 100}><View style={{ flexDirection: 'row', alignItems: 'flex-start' }}><Big size={45}>{pct}</Big><Small size={16} style={{ marginTop: 7, marginLeft: 3 }}>%</Small></View></Dial>
-      <View style={{ flex: 1, gap: 5 }}><Title size={22}>{!due.length ? (state.habits.length ? 'Día de descanso' : 'Tu día empieza aquí') : wait ? `${done} de ${due.length} hábitos ${near}` : day === today ? 'Completaste tu día' : 'Día completo'}</Title>
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+      <Dial value={pct / 100} size={wide ? 140 : narrow ? 104 : 124}><View style={{ flexDirection: 'row', alignItems: 'flex-start' }}><Big size={wide ? 45 : narrow ? 33 : 39}>{pct}</Big><Small size={16} style={{ marginTop: 7, marginLeft: 3 }}>%</Small></View></Dial>
+      <View style={{ flex: 1, gap: 5 }}><Title size={wide ? 22 : narrow ? 18.5 : 20.5}>{!due.length ? (state.habits.length ? 'Día de descanso' : 'Tu día empieza aquí') : wait ? `${done} de ${due.length} hábitos ${near}` : day === today ? 'Completaste tu día' : 'Día completo'}</Title>
         <Text dim>{wait ? `Sigue: ${wait.name.toLocaleLowerCase('es')}` : state.habits.length ? 'Disfruta lo que sigue.' : 'Agrega tu primer hábito.'}</Text>
         {run > 1 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}><Flame size={16} strokeWidth={1.7} color={c.label} /><Text bold style={{ color: c.label, flexShrink: 1 }}>{run} días seguidos</Text></View>}</View>
     </Card>

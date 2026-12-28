@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, Modal, Platform, Pressable, ScrollView, Text as RNText, useWindowDimensions, View, type TextProps, type TextStyle } from 'react-native';
+import { Image, Modal, Platform, Pressable, ScrollView, Text as RNText, TextInput, useWindowDimensions, View, type TextProps, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
-import { ChevronLeft, ChevronRight, FileText, Heart, LayoutGrid, List, Mic, Paperclip, Pause, PenLine, Play, RefreshCw, Search, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, FileText, Heart, LayoutGrid, List, Mic, Paperclip, Pause, PenLine, Play, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { addDays, byMonth, clock, entryName, findEntries, formatDay, MAX_AUDIO_SECONDS, monthEnd, monthStart, plainText, promptFor, tagsOf, weekday, type Entry } from '@habitos/core';
 import { Pages } from './Pages';
 import { capital, MOODS } from './panels';
 import { audioUri, photoUri, saveAudio, useArrivals } from './photos';
 import { IconButton } from './Routines';
 import { prefs } from './storage';
-import { Card, Chip, Field, Group, Small, Pad, Panel, s, Text, useUi, Title } from './ui';
+import { Card, Chip, Group, Small, Pad, Panel, s, Text, useUi, Title, typeface } from './ui';
 
 // Listas ------------------------------------------------------------------------
 export function Entries() {
@@ -20,10 +20,11 @@ export function Entries() {
   const all = findEntries(state.entries, { q, tag, mood }), list = day ? all.filter((e) => e.day === day) : all, tags = tagsOf(state.entries), ask = promptFor(today, skip);
   const clear = () => { setQ(''); setTag(''); setMood(0); setDay(''); };
   return (
-    <View style={{ gap: 18, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
-      <View style={{ gap: 16, paddingTop: 8, paddingBottom: 24, borderBottomWidth: 1, borderColor: `${c.ink}12` }}><Serif size={31} style={{ maxWidth: 420 }}>{ask}</Serif><View style={[s.row, { gap: 6 }]}><Pad lit label="Responder" onPress={() => router.push({ pathname: '/escribir', params: { ask } })} style={{ paddingHorizontal: 20 }} /><IconButton icon={RefreshCw} label="Otra pregunta" onPress={() => setSkip(skip + 1)} /></View></View>
-      <View style={[s.row, { gap: 4, marginRight: -10 }]}><Title size={18} style={{ flex: 1 }}>Tus entradas</Title>{state.entries.length > 0 && <IconButton icon={find ? X : Search} label={find ? 'Cerrar búsqueda' : 'Buscar y filtrar'} onPress={() => { if (find) clear(); setFind(!find); }} />}{state.entries.length > 0 && <IconButton icon={compact ? LayoutGrid : List} label={compact ? 'Ver como tarjetas' : 'Ver como lista'} onPress={() => { prefs.set('diario', compact ? '' : 'lista'); setCompact(!compact); }} />}<IconButton icon={PenLine} label="Entrada nueva" onPress={() => router.push('/escribir')} /></View>
-      {find && <View style={{ gap: 18, paddingBottom: 6 }}><View style={{ flexDirection: 'row' }}><Field label="Buscar en tu diario" value={q} onChangeText={setQ} returnKeyType="search" autoCorrect={false} /></View>
+    <View style={{ gap: 14, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingRight: 14, borderRadius: 22, borderWidth: 1, borderColor: `${c.ink}10`, backgroundColor: c.card }}><Pressable accessibilityRole="button" accessibilityLabel={`Responder: ${ask}`} onPress={() => router.push({ pathname: '/escribir', params: { ask } })} style={({ pressed }) => ({ flex: 1, gap: 4, paddingVertical: 12, paddingLeft: 19, paddingRight: 4, opacity: pressed ? 0.6 : 1 })}><Serif size={21}>{ask}</Serif><Small>Toca para responder</Small></Pressable><IconButton icon={RefreshCw} label="Otra pregunta" onPress={() => setSkip(skip + 1)} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Entrada nueva" onPress={() => router.push('/escribir')} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? `${c.ink}2A` : `${c.ink}1A` })}><PenLine size={18} strokeWidth={1.7} color={c.ink} /></Pressable></View>
+      {state.entries.length > 0 && <View style={[s.row, { gap: 4, marginRight: -10 }]}><View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44, borderRadius: 22, paddingLeft: 14, backgroundColor: `${c.ink}10` }}><Search size={17} strokeWidth={1.7} color={c.ink3} /><TextInput accessibilityLabel="Buscar en tu diario" placeholder="Buscar" placeholderTextColor={c.ink3} value={q} onChangeText={setQ} returnKeyType="search" autoCorrect={false} clearButtonMode="while-editing" style={{ flex: 1, minHeight: 44, minWidth: 0, paddingVertical: 8, paddingRight: 14, color: c.ink, ...typeface({ fontSize: 16 }) }} /></View><IconButton icon={SlidersHorizontal} label={find ? 'Cerrar filtros' : 'Filtrar'} onPress={() => setFind(!find)} /><IconButton icon={compact ? LayoutGrid : List} label={compact ? 'Ver como tarjetas' : 'Ver como lista'} onPress={() => { prefs.set('diario', compact ? '' : 'lista'); setCompact(!compact); }} /></View>}
+      {find && <View style={{ gap: 18, paddingBottom: 6 }}>
         <Calendar has={new Set(state.entries.map((e) => e.day))} day={day} onPick={(d) => setDay(d === day ? '' : d)} />
         {tags.length > 0 && <Group label="Etiqueta">{tags.slice(0, 20).map((t) => <Chip key={t} label={t} on={t === tag} onPress={() => setTag(t === tag ? '' : t)} />)}</Group>}
         <Group label="Ánimo">{MOODS.map((m, i) => <Chip key={m} label={m} on={mood === i + 1} onPress={() => setMood(mood === i + 1 ? 0 : i + 1)} />)}</Group></View>}
@@ -58,7 +59,7 @@ function Listing({ entries, filter, compact }: { entries: Entry[]; filter?: stri
     return (
       <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`${formatDay(e.day)}: ${entryName(e)}${e.favorite ? ', favorita' : ''}`} onPress={() => router.push({ pathname: '/entrada', params: { id: e.id } })} style={({ pressed }) => ({ borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: `${c.ink}10`, backgroundColor: pressed ? c.raised : c.card })}>
         <Mosaic photos={e.photos} ratio={1.6} render={(id, _, more) => <><Photo id={id} style={cover} /><More n={more} /></>} />
-        <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 16, gap: 7 }}>{e.icon && <RNText style={{ fontSize: 26, lineHeight: 34 }}>{e.icon}</RNText>}{Boolean(title || !text) && <Serif size={24}>{title || entryName(e)}</Serif>}{text !== '' && (title ? <Text dim numberOfLines={2} style={{ lineHeight: 24 }}>{text}</Text> : <Serif size={21} numberOfLines={4} style={{ lineHeight: 29 }}>{text}</Serif>)}
+        <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 16, gap: 7 }}>{Boolean(e.icon || title || !text) && <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>{e.icon && <RNText style={{ fontSize: 20 }}>{e.icon}</RNText>}{Boolean(title || !text) && <Serif size={23} style={{ flex: 1 }}>{title || entryName(e)}</Serif>}</View>}{text !== '' && (title ? <Text dim numberOfLines={2} style={{ lineHeight: 24 }}>{text}</Text> : <Serif size={21} numberOfLines={4} style={{ lineHeight: 29 }}>{text}</Serif>)}
           <View style={[s.row, { gap: 10, marginTop: 5 }]}><Small style={{ flex: 1 }}>{capital(formatDay(e.day, { weekday: 'long', day: 'numeric' }))}{e.place ? `, ${e.place}` : ''}</Small>{e.files.length > 0 && <Paperclip size={15} strokeWidth={1.6} color={c.ink3} />}{e.audios.length > 0 && <Mic size={15} strokeWidth={1.6} color={c.ink3} />}{e.favorite && <Heart size={15} color={c.label} fill={c.label} />}</View></View></Pressable>
     );
   })}</View>)}</Pages>;

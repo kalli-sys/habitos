@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { FileText, ChevronLeft, ChevronRight, Heart, ImagePlus, LayoutGrid, List, Mic, Paperclip, PenLine, RefreshCw, Search, X } from 'lucide-react';
+import { FileText, ChevronLeft, ChevronRight, Heart, ImagePlus, LayoutGrid, List, Mic, Paperclip, PenLine, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import { addDays, byMonth, entryName, findEntries, formatDay, monthEnd, monthStart, newEntry, plainText, promptFor, tagsOf, weekday, type Entry } from '@habitos/core';
 import { useUi } from './context';
 import { EntryPage } from './EntryPage';
@@ -46,9 +46,9 @@ function Entries({ spot, onOpen, onWrite }: { spot: Spot; onOpen: (id: string) =
   );
   return (
     <div className="journal split"><div className="journal-main">
-      <section className="ask"><p className="serif">{ask}</p><div className="row"><button className="btn accent" onClick={() => onWrite({ text: `> ${ask}\n` })}>Responder</button><button className="icon-btn" aria-label="Otra pregunta" title="Otra pregunta" onClick={() => setSkip(skip + 1)}><RefreshCw size={18} strokeWidth={1.6} /></button></div></section>
-      <div className="jbar"><h2>Tus entradas</h2>{some && <button className="icon-btn" aria-label="Buscar y filtrar" aria-expanded={find} onClick={() => { if (find) clear(); setFind(!find); }}>{find ? <X size={20} strokeWidth={1.6} /> : <Search size={20} strokeWidth={1.6} />}</button>}{some && <button className="icon-btn" aria-label={rows ? 'Ver como tarjetas' : 'Ver como lista'} title={rows ? 'Ver como tarjetas' : 'Ver como lista'} onClick={() => { setRows(!rows); try { localStorage.setItem('habitos.diario', rows ? 'tarjetas' : 'lista'); } catch { /* solo se recuerda mientras siga abierta */ } }}>{rows ? <LayoutGrid size={19} strokeWidth={1.6} /> : <List size={20} strokeWidth={1.6} />}</button>}<button className="icon-btn" aria-label="Entrada nueva" title="Entrada nueva" onClick={() => onWrite()}><PenLine size={20} strokeWidth={1.6} /></button></div>
-      {find && <div className="finder"><label className="find"><Search size={17} aria-hidden /><input id="j-find" type="search" autoFocus value={q} placeholder="Buscar en tu diario" aria-label="Buscar en tu diario" onChange={(e) => setQ(e.target.value)} /></label>{!wide && filters}</div>}
+      <section className="ask"><button className="ask-main" onClick={() => onWrite({ text: `> ${ask}\n` })}><b className="serif">{ask}</b><span>Toca para responder</span></button><button className="icon-btn" aria-label="Otra pregunta" title="Otra pregunta" onClick={() => setSkip(skip + 1)}><RefreshCw size={17} strokeWidth={1.6} /></button><button className="ask-new" aria-label="Entrada nueva" title="Entrada nueva" onClick={() => onWrite()}><PenLine size={18} strokeWidth={1.7} /></button></section>
+      {some && <div className="jbar"><label className="find"><Search size={17} strokeWidth={1.7} aria-hidden /><input id="j-find" type="search" value={q} placeholder="Buscar" aria-label="Buscar en tu diario" onChange={(e) => setQ(e.target.value)} /></label>{!wide && <button className="icon-btn" aria-label="Filtrar" title="Filtrar" aria-expanded={find} data-on={Boolean(tag || mood || day)} onClick={() => setFind(!find)}><SlidersHorizontal size={19} strokeWidth={1.6} /></button>}<button className="icon-btn" aria-label={rows ? 'Ver como tarjetas' : 'Ver como lista'} title={rows ? 'Ver como tarjetas' : 'Ver como lista'} onClick={() => { setRows(!rows); try { localStorage.setItem('habitos.diario', rows ? 'tarjetas' : 'lista'); } catch { /* solo se recuerda mientras siga abierta */ } }}>{rows ? <LayoutGrid size={19} strokeWidth={1.6} /> : <List size={20} strokeWidth={1.6} />}</button></div>}
+      {some && find && !wide && filters}
       {(q || tag || mood || day) ? <div className="row found-line" role="status"><span className="muted">{list.length} {list.length === 1 ? 'entrada' : 'entradas'}{day && ` del ${formatDay(day, { day: 'numeric', month: 'long' })}`}</span><button className="linkish" onClick={clear}>Quitar filtros</button>{day && day <= today && !list.length && <button className="linkish" onClick={() => onWrite({}, day)}>Escribir ese día</button>}</div> : null}
       {some ? <Listing entries={list} filter={`entradas ${q}|${tag}|${mood}|${day}`} spot={spot} rows={rows} onOpen={onOpen} /> : <p className="muted">Lo que escribas aparecerá aquí, con sus fotos.</p>}
     </div>{wide && some && <aside>{filters}</aside>}</div>
@@ -67,7 +67,7 @@ function Row({ e, onOpen }: { e: Entry; onOpen: () => void }) {
   return (
     <li><button className="jcard" onClick={onOpen}>{e.photos.length > 0 && <span className="pics" data-n={Math.min(3, e.photos.length)}>{e.photos.slice(0, 3).map((p, i) => <Tile key={p} id={p} more={i === 2 ? e.photos.length - 3 : 0} />)}</span>}
       {!e.photos.length && e.pages[0] && <span className="leaf-top"><Leaf page={e.pages[0]} files={inkFiles} /></span>}
-      <span className="jcard-text">{e.icon && <span className="page-icon" aria-hidden>{e.icon}</span>}{(title || !text) && <b className="serif">{title || entryName(e)}</b>}{text && <span className={title ? 'clip' : 'clip lone'}>{text}</span>}
+      <span className="jcard-text">{(e.icon || title || !text) && <span className="jcard-head">{e.icon && <span className="page-icon" aria-hidden>{e.icon}</span>}{(title || !text) && <b className="serif">{title || entryName(e)}</b>}</span>}{text && <span className={title ? 'clip' : 'clip lone'}>{text}</span>}
         <span className="jcard-foot"><span className="cap">{formatDay(e.day, { weekday: 'long', day: 'numeric' })}{e.place && `, ${e.place}`}</span>{e.files.length > 0 && <Paperclip size={15} strokeWidth={1.6} aria-label="Con archivos" />}{e.audios.length > 0 && <Mic size={15} strokeWidth={1.6} aria-label="Con nota de voz" />}{e.favorite && <Heart size={15} className="fav" aria-label="Favorita" />}</span></span></button></li>
   );
 }

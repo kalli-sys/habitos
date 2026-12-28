@@ -36,7 +36,7 @@ export default function Layout() {
           })}
           {wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => router.push('/registrar')} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 48, paddingHorizontal: 12, borderRadius: 24, backgroundColor: c.pill }}><Plus size={20} color={c.onPill} /><Text bold style={{ color: c.onPill }}>Registrar</Text></Pressable>}
         </View>
-        {!wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => { tap(); router.push('/registrar'); }} style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: c.pill }}><Plus size={25} strokeWidth={1.8} color={c.onPill} /></Pressable>}
+        {!wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => { tap(); router.push('/registrar'); }} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: c.pill }}><Plus size={21} strokeWidth={1.8} color={c.onPill} /></Pressable>}
         </View>
       )}>
       {TABS.map((t) => <Tabs.Screen key={t.id} name={route(t.id)} options={{ title: t.label }} />)}
