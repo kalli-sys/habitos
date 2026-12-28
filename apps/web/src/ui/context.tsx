@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { dayOf, logIndex, type AppState, type Goal, type Habit, type LogIndex, type Store } from '@habitos/core';
+import type { Desktop } from './desktop';
 
 /** Lo que cambia según dónde corre la interfaz: Next.js o la vista previa en un solo archivo. */
 export interface Host {
@@ -11,6 +12,10 @@ export interface Host {
   files: boolean;
   /** Entrega un archivo creado por la app. Falta donde no se permiten descargas. */
   save?: (name: string, data: Blob) => Promise<void>;
+  /** La app de escritorio de Claude, donde la página puede usar una carpeta sin navegador. */
+  desktop?: Desktop | null;
+  /** Falta cuando ya no hay datos de ejemplo. */
+  blank?: () => void;
   /** Falso donde no se pueden cargar calles de internet: el mapa muestra solo lo incluido en la app. */
   streets?: boolean;
   /** Sustituye el aviso cuando no se puede leer la ubicación. */

@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Directory, File } from 'expo-file-system';
 import { Platform } from 'react-native';
-import { VAULT_DIR, VAULT_FILES, type Vault } from '@habitos/core';
+import { inRecord, inVault, VAULT_DIR, VAULT_FILES, type Vault } from '@habitos/core';
 import { readMedia, takeMedia } from './photos';
 import { prefs } from './storage';
 
@@ -35,21 +35,24 @@ function open(root: Directory): Folder {
       if (x instanceof File) { if (!n.startsWith('.') || n.endsWith('.icloud')) on(x, at + n, d); } else if (!n.startsWith('.') && deep < 12) await walk(x, on, `${at}${n}/`, deep + 1);
     }
   }
+  const dirs = new Map<string, Directory>();
+  /** La subcarpeta de una nota nueva; se crea si falta. */
+  const folderAt = (parts: string[]) => parts.reduce((d, name, i) => { const key = parts.slice(0, i + 1).join('/'), next = dirs.get(key) ?? makeDir(d, name); dirs.set(key, next); return next; }, home());
   const at = (path: string) => { const x = seen.get(path); if (!x) throw new Error('Una nota ya no está en la carpeta. Vuelve a sincronizar.'); return x; };
   const vault: Vault = {
     async notes() {
       if (!root.exists) throw new Error('No se encontró la carpeta de Obsidian. Vuelve a conectarla.');
-      seen.clear(); elsewhere = null; const out: Awaited<ReturnType<Vault['notes']>> = [];
+      seen.clear(); dirs.clear(); elsewhere = null; const out: Awaited<ReturnType<Vault['notes']>> = [];
       await walk(home(), (file, path, dir) => {
         if (path.startsWith(`${VAULT_FILES}/`)) return;
-        const cloud = /^(.*\/|)\.([^/]+\.md)\.icloud$/i.exec(path);
-        if (cloud) out.push({ path: cloud[1]! + cloud[2]!, at: 0, away: true }); else if (/\.md$/i.test(path)) { seen.set(path, { dir, file }); out.push({ path, at: file.modificationTime ?? 0 }); }
+        const cloud = /^(.*\/|)\.([^/]+\.(?:md|canvas))\.icloud$/i.exec(path);
+        if (cloud) out.push({ path: cloud[1]! + cloud[2]!, at: 0, away: true }); else if (inVault(path)) { seen.set(path, { dir, file }); out.push({ path, at: inRecord(path) ? 0 : file.modificationTime ?? 0 }); }
       });
       return out;
     },
     read: (path) => at(path).file.text(),
     async write(path, text) {
-      const old = seen.get(path), dir = old?.dir ?? home(), file = await fill(dir, old?.file ?? makeFile(dir, path), text);
+      const old = seen.get(path), parts = path.split('/'), name = parts.pop()!, dir = old?.dir ?? folderAt(parts), file = await fill(dir, old?.file ?? makeFile(dir, name), text);
       seen.set(path, { dir, file }); return file.modificationTime ?? Date.now();
     },
     async files() { const d = child(home(), VAULT_FILES), out = new Set<string>(); if (d) await walk(d, (_, path) => out.add(path.replace(/^\.(.+)\.icloud$/, '$1'))); return out; },

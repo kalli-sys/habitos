@@ -25,7 +25,7 @@ Web y móvil comparten estas secciones, y todo se guarda en el dispositivo:
 - Desde cualquier pantalla, el botón **+** registra agua, ánimo o texto libre y crea hábitos, metas y entradas. En Inicio y Hábitos se elige uno de los últimos siete días para marcarlo.
 - Inicio: una sola pantalla. «Editar vista», al final, agrega, quita, ordena y cambia de tamaño lo que se ve. Los registros por día están en Hábitos, Estadísticas.
 - Hábitos: Hoy, Todos, Rutinas (orden, horario y temporizador) y Estadísticas.
-- Metas: objetivos vinculados con hábitos y mapa de objetivos. En la web las burbujas se mueven libremente; en el móvil las ramas se ven como lista. Vision Board: tableros por año con fotos, frases, notas y dibujo, vinculados con metas y exportables como imagen.
+- Metas: objetivos vinculados con hábitos y mapa de metas: un árbol que se acomoda solo (enfoque, áreas con el avance de su meta, ideas). Hacia la derecha donde hay espacio, hacia abajo en el teléfono; el orden y la rama se cambian al editar cada idea. Vision Board: tableros por año con fotos, frases, notas y dibujo, vinculados con metas y exportables como imagen.
 - Bienestar: agua, sueño, ejercicio, ánimo, energía y rueda de la vida.
 - Diario: entradas con formato, fotos, notas de voz, ánimo, lugar escrito a mano, canción y etiquetas; búsqueda, calendario, versiones anteriores, fotografías y favoritos. Al escribir se puede marcar un hábito vinculado.
 
@@ -52,6 +52,18 @@ En Diario › Mapa se ven las entradas que tienen lugar. Las de la app de famili
 - La app móvil muestra el mismo mapa en un WebView. Tras cambiar `packages/map`, corre `npm run page -w @habitos/map` para crear de nuevo `apps/mobile/src/map-page.ts`.
 - La vista previa no puede pedir la ubicación ni descargar calles: ahí se usa el mapa general y el lugar se elige tocando.
 - Sin probar: las calles reales de OpenFreeMap (se simularon), el mapa y el permiso en teléfonos reales, y los nombres de lugar que da el teléfono.
+
+### Registro en Obsidian
+
+La conexión con una bóveda lleva el diario en los dos sentidos (`packages/core/src/obsidian.ts`) y, si «Incluir todo mi registro» está encendido, el resto en uno solo, de la app a la carpeta (`packages/core/src/record.ts`), dentro de `Habitos/Registro`: `Resumen`, una nota por día en `Días/<año>`, una por hábito y por meta, `Bienestar` y el mapa como nota y como lienzo (`.canvas`).
+
+- La app escribe entre dos marcas. Lo que se agregue debajo, y las propiedades propias, se conservan. Una nota sin la marca ya no se toca.
+- En el lienzo se respeta lo que se movió, coloreó o agregó en Obsidian.
+- Las entradas de cuadernos privados no salen, ni su título. Nada se borra en la bóveda.
+- Los hábitos no se sincronizan entre dispositivos sin cuenta: el registro debe activarse en uno solo.
+- La vista previa instalada como app desde Claude en la computadora usa el disco (`apps/web/src/ui/desktop.ts`): encuentra las bóvedas de Obsidian y solo escribe en `Habitos`. Fuera de ahí se entrega un ZIP.
+
+Sin probar con una bóveda real ni con la app instalada: se simularon.
 
 ### Cuadernos
 

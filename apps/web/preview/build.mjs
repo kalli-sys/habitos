@@ -22,10 +22,11 @@ const fonts = (await Promise.all([
 ])).join('');
 const html = `<!DOCTYPE html>
 <html lang="es-MX" data-mode="dark"><head><meta charset="utf-8"><title>Habitos</title>
-<meta name="claude:search" content="Vista previa interactiva de Habitos, una app de hábitos y crecimiento personal. Se registran hábitos, agua, sueño, ánimo y una línea al día; hay metas, un mapa de objetivos con burbujas y una rueda de la vida. El diario muestra en un mapa las entradas y salidas. Diseño en negro verdoso, marfil y jade, o en blanco y negro; cinco pestañas y datos ficticios. También: habit tracker, seguimiento de hábitos.">
+<meta name="claude:search" content="Vista previa interactiva de Habitos, una app de hábitos y crecimiento personal. Se registran hábitos, agua, sueño, ánimo y una línea al día; hay metas, un mapa de metas en forma de árbol y una rueda de la vida. El diario muestra en un mapa las entradas y salidas. Diseño en negro verdoso, marfil y jade, o en blanco y negro; cinco pestañas y datos ficticios. También: habit tracker, seguimiento de hábitos.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>${fonts}${themeCss()}
 ${css}</style></head><body><div id="root"><div class="boot">Cargando…</div></div>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
 <script>${js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
 await mkdir(join(here, 'dist'), { recursive: true });
 await writeFile(join(here, 'dist/index.html'), html);

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Plus, Settings as Gear } from 'lucide-react';
+import { PanelLeft, Plus, Settings as Gear } from 'lucide-react';
 import { paletteOf, dayProgress, formatDay, greeting, openSubs, resolveRoute, TABS, usedFiles, type Goal, type Habit, type Store } from '@habitos/core';
 import { Link, logIndex, UiContext, useStoreState, useToday, type Host, type Ui } from './context';
 import { HabitForm, HabitSheet } from './HabitDialogs';
@@ -15,6 +15,7 @@ import { Settings } from './Settings';
 import { Journal } from './Journal';
 import { Emotions, Health } from './Wellness';
 import { cleanPhotos } from './photos';
+import { resumeDesktop } from './desktop';
 import { canConnect, resume, vaultLink } from './vault';
 import { Vision } from './Vision';
 import { Wheel } from './Wheel';
@@ -56,11 +57,11 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   }, [store]);
   // Obsidian se pone al día al abrir y cada vez que se vuelve a la app.
   useEffect(() => {
-    if (!host.files || !canConnect()) return;
-    const link = vaultLink(store), sync = () => { if (document.visibilityState === 'visible') void resume(link); };
+    const d = host.desktop?.fs ? host.desktop : null; if (!d && (!host.files || !canConnect())) return;
+    const link = vaultLink(store), sync = () => { if (document.visibilityState === 'visible') void (d ? resumeDesktop(link, d) : resume(link)); };
     sync(); addEventListener('focus', sync); document.addEventListener('visibilitychange', sync);
     return () => { removeEventListener('focus', sync); document.removeEventListener('visibilitychange', sync); };
-  }, [host.files, store]);
+  }, [host.files, host.desktop, store]);
   useEffect(() => { document.getElementById('main')?.scrollTo(0, 0); window.scrollTo(0, 0); }, [tab.id, sub.id, settings]);
 
   const ui = useMemo<Ui>(() => ({
@@ -71,6 +72,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     toast: (text, undo) => setMsg({ text, undo, n: Date.now() }),
   }), [host, store, state, today]);
 
+  const [wide, flip] = useSideBar();
   const key = `${tab.id}/${sub.id}`, now = dayProgress(state.habits, ui.idx, today, today);
   const screens: Record<string, React.ReactNode> = {
     'inicio/resumen': <Home />,
@@ -84,13 +86,14 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   useEffect(() => { const h = top.current; if (!h) return; const o = new IntersectionObserver(([x]) => setSmall(!x!.isIntersecting && x!.boundingClientRect.top < 60), { rootMargin: '-46px 0px 0px' }); o.observe(h); return () => o.disconnect(); }, []);
   return (
     <UiContext.Provider value={ui}>
-      <div className="shell">
+      <div className="shell" data-side={wide ? 'open' : undefined}>
         <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Ir al contenido</a>
         <aside className="side">
           <Link tab="inicio" className="brand" aria-label="Habitos, inicio"><Mark /><span><b>Habitos</b><small>Tu día, a la vista</small></span></Link>
           <nav aria-label="Principal">{TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} title={t.label} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={20} strokeWidth={1.6} aria-hidden /><span>{t.label}</span></Link>; })}</nav>
-          <button className="btn accent" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={18} /><span>Registrar</span></button>
+          <button className="btn accent" title="Registrar" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={18} /><span>Registrar</span></button>
           {state.habits.length > 0 && <dl className="live"><dt>Hoy</dt><dd><i data-k="done" />Completados<b>{now.done}</b></dd><dd><i />Pendientes<b>{now.due.length - now.done}</b></dd></dl>}
+          <button className="side-size" aria-expanded={wide} aria-label={wide ? 'Reducir la barra' : 'Ampliar la barra'} title={wide ? 'Reducir la barra' : 'Ampliar la barra'} onClick={flip}><PanelLeft size={19} strokeWidth={1.6} aria-hidden /><span>Reducir</span></button>
           <Link tab="ajustes" title="Ajustes" aria-label="Ajustes" aria-current={settings ? 'page' : undefined}><i aria-hidden>{state.settings.name.trim() ? state.settings.name.trim().slice(0, 2).toUpperCase() : <Gear size={18} strokeWidth={1.6} />}</i><span><b>{state.settings.name.trim() || 'Ajustes'}</b>{state.settings.name.trim() && <small>Ajustes</small>}</span></Link>
         </aside>
         <main id="main" tabIndex={-1}>
@@ -114,6 +117,15 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
       </div>
     </UiContext.Provider>
   );
+}
+
+/** La barra lateral empieza reducida a iconos. Ampliarla se recuerda en este dispositivo y solo aplica donde hay espacio. */
+const SIDE = 'habitos.barra', ROOM = '(min-width:1081px)', sideSubs = new Set<() => void>();
+let sideOpen: boolean | undefined;
+const isWide = () => { if (sideOpen === undefined) try { sideOpen = localStorage.getItem(SIDE) === 'amplia'; } catch { sideOpen = false; } return sideOpen && matchMedia(ROOM).matches; };
+function useSideBar(): [boolean, () => void] {
+  const wide = useSyncExternalStore((f) => { const m = matchMedia(ROOM); sideSubs.add(f); m.addEventListener('change', f); return () => { sideSubs.delete(f); m.removeEventListener('change', f); }; }, isWide, () => false);
+  return [wide, () => { sideOpen = !wide; try { localStorage.setItem(SIDE, sideOpen ? 'amplia' : 'reducida'); } catch { /* se recuerda solo mientras está abierta */ } sideSubs.forEach((f) => f()); }];
 }
 
 /** Tres columnas de puntos que suben, como la gráfica de Inicio. */

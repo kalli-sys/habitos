@@ -1,13 +1,19 @@
-import type { DayKey } from './dates';
+import { dayOf, type DayKey } from './dates';
 import { blocksOf, entryName, isBlank, isHidden, newEntry, parseTags, placedIn, withVersion } from './journal';
 import { parseGeo } from './places';
+import { syncRecord } from './record';
 import type { Entry, Geo } from './schema';
 import type { Store } from './store';
 
 /** Carpeta de Habitos dentro de la de Obsidian. Las demás notas no se leen. */
 export const VAULT_DIR = 'Habitos';
 export const VAULT_FILES = 'Adjuntos';
-const MOOD_WORDS = ['Muy mal', 'Mal', 'Neutral', 'Bien', 'Excelente'];
+/** El registro de hábitos, metas y bienestar (`record.ts`). No son entradas: nunca se traen al diario. */
+export const RECORD_DIR = 'Registro';
+export const inRecord = (path: string) => /^(?:Habitos\/)?Registro\//.test(path);
+/** Los archivos que `Vault.notes()` debe listar: las notas y el mapa visual del registro. */
+export const inVault = (path: string) => (/\.md$/i.test(path) && !path.startsWith(`${VAULT_FILES}/`)) || (inRecord(path) && /\.canvas$/i.test(path));
+export const MOOD_WORDS = ['Muy mal', 'Mal', 'Neutral', 'Bien', 'Excelente'];
 const OWN = ['habitos', 'titulo', 'fecha', 'icono', 'animo', 'lugar', 'ubicacion', 'cancion', 'artista', 'favorita', 'tags', 'portada', 'archivos', 'audios', 'hojas'];
 
 /** Nombre que aceptan Obsidian, iOS, Android y Windows. */
@@ -128,7 +134,7 @@ export interface Vault {
 }
 /** Cómo quedó cada nota la última vez: con eso se sabe qué lado cambió. */
 export interface VaultLink { path: string; at: number; note: string; entry: string; /** Ya no está en la carpeta. */ gone?: boolean; /** Se eliminó en Habitos: la nota no se vuelve a traer. */ off?: boolean }
-export interface VaultMemory { links: Record<string, VaultLink>; /** Notas que no se pudieron traer, para no insistir si no cambian. */ failed: Record<string, string> }
+export interface VaultMemory { links: Record<string, VaultLink>; /** Notas que no se pudieron traer, para no insistir si no cambian. */ failed: Record<string, string>; /** Notas del registro: archivo y huella de lo último que se escribió. */ record?: Record<string, { path: string; print: string; file?: string }> }
 export interface VaultResult { sent: number; got: number; failed: string[] }
 export const emptyMemory = (): VaultMemory => ({ links: {}, failed: {} });
 
@@ -145,7 +151,7 @@ export const openEntries = new Set<string>();
  * y el otro texto queda en «Versiones anteriores».
  */
 export async function syncVault(store: Store, vault: Vault, mem: VaultMemory, uuid: () => string): Promise<VaultResult> {
-  const out: VaultResult = { sent: 0, got: 0, failed: [] }, notes = await vault.notes(), have = await vault.files(), taken = new Set(notes.map((n) => n.path.toLowerCase())), seen = new Set<string>();
+  const out: VaultResult = { sent: 0, got: 0, failed: [] }, notes = (await vault.notes()).filter((n) => !inRecord(n.path)), have = await vault.files(), taken = new Set(notes.map((n) => n.path.toLowerCase())), seen = new Set<string>();
   const entry = (id: string) => store.getState().entries.find((e) => e.id === id), byPath = new Map(Object.entries(mem.links).map(([id, l]) => [l.path, id]));
   async function filesOf(e: Entry) { const ext = new Map<string, string>(); for (const a of e.audios) ext.set(a.id, await vault.audioExt(a.id)); return vaultFiles(e, (id) => ext.get(id) ?? 'm4a'); }
   const printOf = async (e: Entry) => digest(toNote(e, await filesOf(e)));
@@ -219,27 +225,28 @@ export async function syncVault(store: Store, vault: Vault, mem: VaultMemory, uu
   return out;
 }
 
-export interface VaultStatus { on: boolean; name: string; busy: boolean; /** Falta que la persona vuelva a dar permiso. */ paused: boolean; at?: string; error?: string; failed: string[]; got: number; sent: number }
+export interface VaultStatus { on: boolean; name: string; busy: boolean; /** Falta que la persona vuelva a dar permiso. */ paused: boolean; at?: string; error?: string; failed: string[]; got: number; sent: number; /** Lleva también hábitos, metas y bienestar. */ record: boolean }
 /** Mantiene la conexión: sincroniza al abrir, al volver a la app y poco después de cada cambio. */
 export function createVaultLink(store: Store, kv: { get(k: string): string | null; set(k: string, v: string): void }, uuid: () => string) {
-  const KEY = 'habitos.obsidian', off: VaultStatus = { on: false, name: '', busy: false, paused: false, failed: [], got: 0, sent: 0 }, subs = new Set<() => void>();
+  const KEY = 'habitos.obsidian', off: VaultStatus = { on: false, name: '', busy: false, paused: false, failed: [], got: 0, sent: 0, record: true }, subs = new Set<() => void>();
   let mem = emptyMemory(), status = off, vault: Vault | null = null, timer: ReturnType<typeof setTimeout> | undefined, again = false, turn = 0;
-  try { const s = JSON.parse(kv.get(KEY) ?? 'null') as { name: string; at?: string; mem: VaultMemory } | null; if (s?.mem?.links) { mem = { ...emptyMemory(), ...s.mem }; status = { ...off, on: true, paused: true, name: s.name, at: s.at }; } } catch { /* se vuelve a conectar */ }
-  const set = (p: Partial<VaultStatus>) => { status = { ...status, ...p }; subs.forEach((f) => f()); }, keep = () => { try { kv.set(KEY, JSON.stringify(status.on ? { name: status.name, at: status.at, mem } : null)); } catch { /* sin espacio: la próxima vez se compara todo de nuevo */ } };
+  try { const s = JSON.parse(kv.get(KEY) ?? 'null') as { name: string; at?: string; record?: boolean; mem: VaultMemory } | null; if (s?.mem?.links) { mem = { ...emptyMemory(), ...s.mem }; status = { ...off, on: true, paused: true, name: s.name, at: s.at, record: s.record !== false }; } } catch { /* se vuelve a conectar */ }
+  const set = (p: Partial<VaultStatus>) => { status = { ...status, ...p }; subs.forEach((f) => f()); }, keep = () => { try { kv.set(KEY, JSON.stringify(status.on ? { name: status.name, at: status.at, record: status.record, mem } : null)); } catch { /* sin espacio: la próxima vez se compara todo de nuevo */ } };
   async function run(): Promise<void> {
     clearTimeout(timer); if (!vault) return; if (status.busy) { again = true; return; }
     const mine = turn; set({ busy: true });
-    try { const r = await syncVault(store, vault, mem, uuid); if (mine === turn) set({ at: new Date().toISOString(), error: undefined, ...r }); }
+    try { const r = await syncVault(store, vault, mem, uuid); if (mine === turn && vault && status.record) await syncRecord(store.getState(), vault, mem, dayOf(new Date())); if (mine === turn) set({ at: new Date().toISOString(), error: undefined, ...r }); }
     catch (x) { if (mine === turn) set({ error: (x as Error).message || 'No se pudo abrir la carpeta de Obsidian.' }); }
     if (mine !== turn) return;
     set({ busy: false }); keep(); if (again) { again = false; later(); }
   }
   function later(ms = 2500) { clearTimeout(timer); if (vault) timer = setTimeout(() => void run(), ms); }
-  let last = store.getState().entries; store.subscribe(() => { const e = store.getState().entries; if (e !== last) { last = e; later(); } });
+  let last = store.getState(); store.subscribe(() => { const s = store.getState(), changed = s.entries !== last.entries || (status.record && s !== last); last = s; if (changed) later(); });
   return {
     get status() { return status; }, subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }, run, later,
     /** `fresh` cuando se eligió una carpeta; sin él se retoma la anterior. */
-    async connect(v: Vault, name: string, fresh: boolean) { turn++; again = false; vault = v; if (fresh) mem = emptyMemory(); set({ ...off, at: fresh ? undefined : status.at, on: true, name }); await run(); },
+    async connect(v: Vault, name: string, fresh: boolean) { turn++; again = false; vault = v; if (fresh) mem = emptyMemory(); set({ ...off, record: status.record, at: fresh ? undefined : status.at, on: true, name }); await run(); },
+    async setRecord(record: boolean) { set({ record }); keep(); await run(); },
     pause(error?: string) { turn++; vault = null; set({ paused: true, busy: false, error }); },
     disconnect() { turn++; clearTimeout(timer); vault = null; mem = emptyMemory(); set(off); keep(); },
     pathOf: (id: string) => { const l = mem.links[id]; return l && !l.gone && !l.off ? `${VAULT_DIR}/${l.path}` : undefined; },

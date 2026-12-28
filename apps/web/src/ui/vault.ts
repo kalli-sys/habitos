@@ -1,5 +1,5 @@
 'use client';
-import { createVaultLink, emptyMemory, MAX_FILE, readNote, readSheet, syncVault, VAULT_DIR, VAULT_FILES, type Entry, type Store, type Taken, type Vault, type VaultConnection, type VaultFile } from '@habitos/core';
+import { createVaultLink, dayOf, emptyMemory, inRecord, inVault, MAX_FILE, readNote, readSheet, RECORD_START, syncRecord, syncVault, VAULT_DIR, VAULT_FILES, type Entry, type Store, type Taken, type Vault, type VaultConnection, type VaultFile } from '@habitos/core';
 import { importAudio } from './audio';
 import { loadPhotos, sheetCanvas } from './ink-surface';
 import { getPhoto, importPhoto, loadImage, putPhoto } from './photos';
@@ -7,7 +7,7 @@ import { unzip, zip } from './zip';
 
 const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', heic: 'image/heic', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', webm: 'audio/webm', flac: 'audio/flac', pdf: 'application/pdf', mp4: 'video/mp4', mov: 'video/quicktime', txt: 'text/plain' };
 const typeOf = (name: string) => TYPES[name.split('.').pop()!.toLowerCase()] ?? '';
-const skip = (name: string) => name.startsWith('.') || name === '__MACOSX';
+export const skip = (name: string) => name.startsWith('.') || name === '__MACOSX';
 const toUrl = (b: Blob) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(new Error('No se pudo leer un archivo.')); r.readAsDataURL(b); });
 function bytesOf(url: string): Uint8Array<ArrayBuffer> {
   const i = url.indexOf(','), body = url.slice(i + 1);
@@ -15,14 +15,14 @@ function bytesOf(url: string): Uint8Array<ArrayBuffer> {
 }
 const canvasBytes = async (c: HTMLCanvasElement, type: string) => bytesOf(c.toDataURL(type, 0.88));
 /** El adjunto tal como se guarda en la carpeta. null si no está en este dispositivo. */
-async function attachment(f: VaultFile, e: Entry): Promise<Uint8Array<ArrayBuffer> | null> {
+export async function attachment(f: VaultFile, e: Entry): Promise<Uint8Array<ArrayBuffer> | null> {
   const url = await getPhoto(f.id); if (!url) return null;
   if (f.kind === 'page') { const s = readSheet(url), p = e.pages.find((x) => x.ink === f.id); if (s) await loadPhotos(s, getPhoto); return s && p ? canvasBytes(sheetCanvas(s, p, 1600), 'image/png') : null; }
   if (f.kind !== 'photo' || url.startsWith('data:image/jpeg')) return bytesOf(url);
   const img = await loadImage(url), c = document.createElement('canvas'); c.width = img.naturalWidth || 1200; c.height = img.naturalHeight || 900; c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
   return canvasBytes(c, 'image/jpeg');
 }
-async function keep(b: Blob, name: string, id?: string): Promise<Taken | null> {
+export async function keep(b: Blob, name: string, id?: string): Promise<Taken | null> {
   const type = b.type || typeOf(name), file = b.type ? b : new Blob([b], { type });
   if (b.size > MAX_FILE) return null;
   const own = id && (await getPhoto(id));
@@ -30,7 +30,7 @@ async function keep(b: Blob, name: string, id?: string): Promise<Taken | null> {
   if (type.startsWith('audio/')) { const c = await importAudio(file, undefined, id); return { ...c, kind: 'audio' }; }
   return { id: await putPhoto(await toUrl(file), undefined, false), kind: 'file', name: name.replace(/ \([\da-f]{8}\)(?=\.[^.]+$|$)/, ''), type, size: b.size };
 }
-const audioExt = async (id: string) => { const t = /^data:audio\/([\w-]+)/.exec((await getPhoto(id)) ?? '')?.[1]; return ({ webm: 'webm', ogg: 'ogg', mpeg: 'mp3', wav: 'wav', 'x-wav': 'wav', flac: 'flac' } as Record<string, string>)[t ?? ''] ?? 'm4a'; };
+export const audioExt = async (id: string) => { const t = /^data:audio\/([\w-]+)/.exec((await getPhoto(id)) ?? '')?.[1]; return ({ webm: 'webm', ogg: 'ogg', mpeg: 'mp3', wav: 'wav', 'x-wav': 'wav', flac: 'flac' } as Record<string, string>)[t ?? ''] ?? 'm4a'; };
 
 // Carpeta del dispositivo -----------------------------------------------------------
 type Dir = FileSystemDirectoryHandle & { queryPermission?: (o: { mode: 'readwrite' }) => Promise<PermissionState>; requestPermission?: (o: { mode: 'readwrite' }) => Promise<PermissionState> };
@@ -51,7 +51,7 @@ export function folderVault(root: Dir): Vault {
   async function find(path: string, create = false) { const parts = path.split('/'), name = parts.pop()!; let d = await home(); for (const p of parts) d = await d.getDirectoryHandle(p, { create }); return d.getFileHandle(name, { create }); }
   async function save(h: FileSystemFileHandle, data: string | Uint8Array<ArrayBuffer>) { const w = await h.createWritable(); try { await w.write(data); } catch (x) { await w.abort().catch(() => {}); throw x; } await w.close(); return (await h.getFile()).lastModified; }
   return {
-    async notes() { index = null; const out = []; for await (const [path, h] of walk(await home())) if (/\.md$/i.test(path) && !path.startsWith(`${VAULT_FILES}/`)) out.push({ path, at: (await h.getFile()).lastModified }); return out; },
+    async notes() { index = null; const out = []; for await (const [path, h] of walk(await home())) if (inVault(path)) out.push({ path, at: inRecord(path) ? 0 : (await h.getFile()).lastModified }); return out; },
     read: async (p) => (await (await find(p)).getFile()).text(),
     write: async (p, text) => save(await find(p, true), text),
     async files() { const out = new Set<string>(); try { for await (const [p] of walk(await (await home()).getDirectoryHandle(VAULT_FILES))) out.add(p); } catch (x) { if (!missing(x)) throw x; } return out; },
@@ -93,11 +93,12 @@ export async function forget(link: VaultConnection) { link.disconnect(); await b
 
 // Sin carpeta: llevar y traer --------------------------------------------------------
 const none = { read: async () => '', files: async () => new Set<string>(), audioExt, take: async () => null };
-/** Todo el diario como carpeta de Obsidian en un ZIP. */
-export async function exportNotes(store: Store): Promise<{ blob: Blob; count: number }> {
-  const files = new Map<string, Uint8Array<ArrayBuffer>>(), quiet = { ...store, saveEntry() {} };
-  const r = await syncVault(quiet, { ...none, notes: async () => [], write: async (p, t) => { files.set(`${VAULT_DIR}/${p}`, new TextEncoder().encode(t)); return 0; }, async put(f, e) { const d = await attachment(f, e); if (d) files.set(`${VAULT_DIR}/${VAULT_FILES}/${f.name}`, d); } }, emptyMemory(), () => crypto.randomUUID());
-  return { blob: zip(files), count: r.sent };
+/** El diario y el registro como carpeta de Obsidian en un ZIP. */
+export async function exportNotes(store: Store, record: boolean): Promise<{ blob: Blob; count: number }> {
+  const files = new Map<string, Uint8Array<ArrayBuffer>>(), quiet = { ...store, saveEntry() {} }, mem = emptyMemory();
+  const vault: Vault = { ...none, notes: async () => [], write: async (p, t) => { files.set(`${VAULT_DIR}/${p}`, new TextEncoder().encode(t)); return 0; }, async put(f, e) { const d = await attachment(f, e); if (d) files.set(`${VAULT_DIR}/${VAULT_FILES}/${f.name}`, d); } };
+  const r = await syncVault(quiet, vault, mem, () => crypto.randomUUID()), more = record ? await syncRecord(store.getState(), vault, mem, dayOf(new Date())) : 0;
+  return { blob: zip(files), count: r.sent + more };
 }
 /** Trae notas sueltas, sus imágenes o un ZIP con ellas. Lo elegido gana y lo anterior queda como versión. */
 export async function importNotes(store: Store, list: File[]): Promise<{ got: number; failed: string[] }> {
@@ -107,7 +108,8 @@ export async function importNotes(store: Store, list: File[]): Promise<{ got: nu
   const text = new Map<string, string>(), times = new Map(list.map((f) => [f.name, f.lastModified])), byName = new Map([...all].map(([p, b]) => [p.split('/').pop()!, b]));
   const bare = (t: string) => t.replace(/!?\[\[[^\]]*\]\]|!?\[\]\([\w-]+\)/g, '').trim(), old = store.getState().entries.map((e) => ({ day: e.day, title: e.title, text: bare(e.text), media: e.photos.length + e.files.length + e.audios.length }));
   for (const p of notes) {
-    const t = await all.get(p)!.text(), n = readNote(t, p), body = bare(n.lines.map((l) => (typeof l === 'string' ? l : '')).join('\n')), refs = [...n.cover, ...n.files, ...n.audios, ...n.lines.flatMap((l) => (typeof l === 'string' ? [] : [l.name]))].filter((x) => byName.has(x)).length;
+    const t = await all.get(p)!.text(); if (t.includes(RECORD_START)) continue; // El registro sale de la app: no es una entrada.
+    const n = readNote(t, p), body = bare(n.lines.map((l) => (typeof l === 'string' ? l : '')).join('\n')), refs = [...n.cover, ...n.files, ...n.audios, ...n.lines.flatMap((l) => (typeof l === 'string' ? [] : [l.name]))].filter((x) => byName.has(x)).length;
     // Una nota sin identificador que ya se trajo antes no se repite, salvo que ahora venga con sus imágenes.
     if (!n.id && old.some((e) => e.title === n.title && e.text === body && (!n.day || e.day === n.day) && e.media >= refs)) continue;
     text.set(p, t);

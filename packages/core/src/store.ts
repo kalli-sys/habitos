@@ -1,3 +1,4 @@
+import { branchesOf } from './tree';
 import { dayOf, type DayKey } from './dates';
 import { isBlank, isHidden, newEntry } from './journal';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
@@ -47,7 +48,9 @@ export interface Store {
   saveGoal(g: Goal): void;
   removeGoal(id: string): void;
   saveNode(n: MapNode): void;
-  /** Quita una burbuja y todas sus ramas. */
+  /** Sube o baja una idea entre sus vecinas. */
+  shiftNode(id: string, by: 1 | -1): void;
+  /** Quita una idea y todas sus ramas. */
   removeNode(id: string): void;
   saveBoard(b: Board): void;
   removeBoard(id: string): void;
@@ -209,6 +212,14 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
       const next = { ...n, label: n.label.trim(), updatedAt: stamp() };
       check(mapNodeSchema, next);
       commit({ ...state, map: put(state.map, next, (x) => x.id === n.id) });
+    },
+    shiftNode(id, by) {
+      const n = state.map.find((x) => x.id === id); if (!n?.parent) return;
+      const list = branchesOf(state.map, n.parent), at = list.findIndex((x) => x.id === id), to = at + by;
+      if (to < 0 || to >= list.length) return;
+      list.splice(to, 0, ...list.splice(at, 1));
+      const place = new Map(list.map((x, i) => [x.id, i]));
+      commit({ ...state, map: state.map.map((x) => (place.has(x.id) && x.order !== place.get(x.id) ? { ...x, order: place.get(x.id), updatedAt: stamp() } : x)) });
     },
     removeNode(id) {
       const gone = new Set([id]);

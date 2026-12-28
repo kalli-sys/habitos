@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowDown, ArrowUp, Trash2, X } from 'lucide-react-native';
-import { addDays, AREA_IDS, areaNames, canTime, formatDay, goalUnitFor, isDayKey, moveItem, type Goal, type MapNode, type Routine } from '@habitos/core';
+import { addDays, AREA_IDS, areaNames, branchesOf, canTime, formatDay, goalUnitFor, homesFor, isDayKey, moveItem, type Goal, type MapNode, type Routine } from '@habitos/core';
 import { Pages, ToTop, useToTop } from './Pages';
 import { IconButton } from './Routines';
 import { randomUUID, store } from './storage';
@@ -58,13 +58,16 @@ export function GoalForm({ goal, seed }: { goal?: Goal; seed?: string }) {
 export function NodeForm({ node }: { node: MapNode }) {
   const { state, c, toast } = useUi();
   const router = useRouter();
-  const [label, setLabel] = useState(node.label), [goalId, setGoalId] = useState(node.goalId ?? ''), [error, setError] = useState('');
+  const [label, setLabel] = useState(node.label), [goalId, setGoalId] = useState(node.goalId ?? ''), [parent, setParent] = useState(node.parent ?? ''), [error, setError] = useState('');
+  const homes = node.parent ? homesFor(state.map, node.id) : [], near = node.parent ? branchesOf(state.map, node.parent) : [], place = near.findIndex((n) => n.id === node.id);
   const kids = state.map.filter((n) => n.parent === node.id).length;
   return (
     <Form>
       <Field label="Nombre" value={label} onChangeText={setLabel} maxLength={60} selectTextOnFocus />
       <Group label="Meta vinculada"><Chip label="Ninguna" on={!goalId} onPress={() => setGoalId('')} /><Pages items={state.goals} label="metas" start={state.goals.findIndex((g) => g.id === goalId)}>{(shown) => <View style={s.wrap}>{shown.map((g) => <Chip key={g.id} label={g.name} on={g.id === goalId} onPress={() => setGoalId(g.id)} />)}</View>}</Pages></Group>
-      <Problem text={error} /><Button label="Guardar" color={c.glow} onPress={() => { try { store.saveNode({ ...node, label, goalId: goalId || undefined }); router.back(); } catch (e) { setError((e as Error).message); } }} />
+      {homes.length > 0 && <Group label="Sale de"><Pages items={homes} label="ideas" start={homes.findIndex((n) => n.id === parent)}>{(shown) => <View style={s.wrap}>{shown.map((n) => <Chip key={n.id} label={n.label} on={n.id === parent} onPress={() => setParent(n.id)} />)}</View>}</Pages></Group>}
+      {near.length > 1 && <View style={s.row}><Button label="Subir" disabled={place === 0} onPress={() => store.shiftNode(node.id, -1)} /><Button label="Bajar" disabled={place === near.length - 1} onPress={() => store.shiftNode(node.id, 1)} /></View>}
+      <Problem text={error} /><Button label="Guardar" color={c.glow} onPress={() => { try { store.saveNode({ ...store.getState().map.find((n) => n.id === node.id)!, label, goalId: goalId || undefined, ...(node.parent && parent !== node.parent && { parent, order: undefined }) }); router.back(); } catch (e) { setError((e as Error).message); } }} />
       <Remove label={node.parent ? 'Quitar del mapa' : 'Eliminar el mapa'} ask={kids ? 'También se quitarán todas sus ramas.' : '¿Quitar esta idea?'} onRemove={() => { const before = store.getState(); router.back(); store.removeNode(node.id); toast(`${node.label} quitada del mapa`, () => store.replace(before)); }} />
     </Form>
   );

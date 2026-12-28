@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  lineAs, lineOf, recount,
+  branchesOf, homesFor, mapProgress, lineAs, lineOf, recount,
   addDays, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, palettes, TABS, targetOn, weekday, withSchedule, activeDayStreak,
   plainText, textOf, placedIn, sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
@@ -186,7 +186,15 @@ describe('metas, rueda y mapa', () => {
     const s = mem(); s.setScore('2026-12-01', 'salud', 6); s.setScore(today, 'ocio', 12);
     expect(latestWheel(s.getState(), today)?.scores).toEqual({ salud: 6, ocio: 10 }); expect(s.getState().wheels).toHaveLength(2);
   });
-  it('quitar una burbuja quita sus ramas', () => {
+  it('las ideas del mapa se ordenan y no pueden salir de sí mismas', () => {
+    const s = mem(), [a, b, c, d] = [uuid(), uuid(), uuid(), uuid()], names = () => branchesOf(s.getState().map, a).map((n) => n.label);
+    for (const [id, parent, label] of [[a, undefined, 'a'], [b, a, 'b'], [c, a, 'c'], [d, b, 'd']] as const) s.saveNode({ id, parent, label, updatedAt: '' });
+    s.shiftNode(c, -1); expect(names()).toEqual(['c', 'b']); s.shiftNode(c, -1); expect(names()).toEqual(['c', 'b']);
+    s.saveNode({ id: uuid(), parent: a, label: 'e', updatedAt: '' }); expect(names()).toEqual(['c', 'b', 'e']);
+    expect(homesFor(s.getState().map, b).map((n) => n.label)).toEqual(['a', 'c', 'e']);
+    const m = sampleState(today); expect(mapProgress(m, indexLogs(m.logs), today).goals).toBe(4);
+  });
+  it('quitar una idea quita sus ramas', () => {
     const s = mem(); const [a, b, c] = [uuid(), uuid(), uuid()];
     s.saveNode({ id: a, label: 'a', updatedAt: '' }); s.saveNode({ id: b, parent: a, label: 'b', updatedAt: '' }); s.saveNode({ id: c, parent: b, label: 'c', updatedAt: '' });
     s.removeNode(b); expect(s.getState().map.map((n) => n.id)).toEqual([a]);

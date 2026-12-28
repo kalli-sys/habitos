@@ -114,8 +114,10 @@ export const goalSchema = z.object({
 }).refine((g) => !g.due || g.due >= g.start, { message: 'La fecha límite es anterior al inicio', path: ['due'] });
 export const mapNodeSchema = z.object({
   id: z.uuid(), parent: z.uuid().optional(), label: z.string().trim().min(1, 'Escribe un nombre').max(60),
-  /** Posición elegida a mano. Sin ella se acomoda sola. */
-  x: z.number().optional(), y: z.number().optional(), closed: z.boolean().optional(), goalId: z.uuid().optional(), updatedAt: stamp,
+  /** Del mapa anterior, de burbujas; se conserva para poder leer copias viejas. */
+  x: z.number().optional(), y: z.number().optional(),
+  /** Lugar entre las ideas de la misma rama. */
+  order: z.number().int().optional(), closed: z.boolean().optional(), goalId: z.uuid().optional(), updatedAt: stamp,
 });
 
 export const routineSchema = z.object({

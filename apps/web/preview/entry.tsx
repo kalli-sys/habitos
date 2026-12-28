@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { createStore, dayOf, emptyState, sampleState, type Entry, type KeyValue } from '@habitos/core';
 import { App } from '../src/ui/App';
 import type { Host } from '../src/ui/context';
+import type { Desktop } from '../src/ui/desktop';
 import { putPhoto } from '../src/ui/photos';
 import { sampleBoard, sampleEntry, samplePage, sampleRoutines, sampleSheet, scenes } from './sample-board';
 
@@ -59,12 +60,22 @@ const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;
 const read = (): [string?, string?] => location.hash.slice(1).split('-') as [string?, string?];
 
 // La página publicada solo puede entregar archivos por medio de quien la muestra.
+// Instalada como app desde Claude en la computadora, puede además usar la carpeta de Obsidian.
 interface Downloads { save(f: { filename: string; data: Blob }): Promise<unknown> }
-const claude = (window as unknown as { claude?: { use(n: 'downloads'): Promise<Downloads | null> } }).claude;
+const claude = (window as unknown as { claude?: { use(n: 'downloads'): Promise<Downloads | null>; use(n: 'desktop'): Promise<Desktop | null> } }).claude;
+/** Icono de la app instalada, con los mismos puntos del logotipo. */
+function appIcon(): string {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 256; g.scale(6.4, 6.4); g.fillStyle = '#121A16'; g.fillRect(0, 0, 40, 40);
+  for (const [x, y] of [[12, 28], [20, 28], [20, 20], [28, 28], [28, 20], [28, 12]] as const) { g.fillStyle = y === 12 ? '#D9C08C' : '#F3F1EA'; g.beginPath(); g.arc(x, y, 2.7, 0, 7); g.fill(); }
+  return c.toDataURL('image/png');
+}
+const blank = () => store.replace({ ...emptyState(), settings: store.getState().settings });
 
 function Preview() {
   const [downloads, setDownloads] = useState<Downloads | null>(null);
   useEffect(() => { void claude?.use('downloads').then((d) => setDownloads(() => d)).catch(() => {}); }, []);
+  const [desktop, setDesktop] = useState<Desktop | null>(null);
+  useEffect(() => { void claude?.use('desktop').then((d) => { setDesktop(() => d); void d?.app?.dock.setIcon(appIcon()).catch(() => {}); }).catch(() => {}); }, []);
   const [route, setRoute] = useState(read);
   const [sample, setSample] = useState(isSample);
   useEffect(() => {
@@ -74,10 +85,10 @@ function Preview() {
     return () => { off(); removeEventListener('hashchange', on); };
   }, []);
   const host = useMemo<Host>(() => ({
-    getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, account: null, streets: false, locateNote: 'La vista previa no puede leer tu ubicación; la app sí podrá. Aquí toca el mapa para elegir el lugar.', save: downloads ? async (filename, data) => { try { await downloads.save({ filename, data }); } catch { throw new Error('No se guardó el archivo.'); } } : undefined,
+    getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, desktop, blank: sample ? blank : undefined, account: null, streets: false, locateNote: 'La vista previa no puede leer tu ubicación; la app sí podrá. Aquí toca el mapa para elegir el lugar.', save: downloads ? async (filename, data) => { try { await downloads.save({ filename, data }); } catch { throw new Error('No se guardó el archivo.'); } } : undefined,
     notice: sample && <p className="banner"><span>Datos de ejemplo</span>
-      <button className="btn small" onClick={() => store.replace({ ...emptyState(), settings: store.getState().settings })}>Empezar en blanco</button></p>,
-  }), [sample, downloads]);
+      <button className="btn small" onClick={blank}>Empezar en blanco</button></p>,
+  }), [sample, downloads, desktop]);
   return <App host={host} route={route} />;
 }
 createRoot(document.getElementById('root')!).render(<Preview />);
