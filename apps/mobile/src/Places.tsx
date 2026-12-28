@@ -2,23 +2,25 @@ import { useContext, useEffect, useImperativeHandle, useRef, useState, type Ref 
 import { Linking, Pressable, ScrollView, Switch, Text as RNText, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FileText, Heart, LocateFixed, Maximize, Minus, Plus, X, type LucideIcon } from 'lucide-react-native';
-import { entryName, findEntries, formatDay, placesOf, roundGeo, type Entry, type Geo, type MapPin } from '@habitos/core';
+import { entryName, findEntries, formatDay, placesOf, roundGeo, shownEntries, type Entry, type Geo, type MapPin } from '@habitos/core';
 import type { Camera, ToMap } from '@habitos/map';
 import { locate, nameOf } from './locate';
+import { saveImage } from './photos';
 import { mapPage } from './map-page';
 import { WebPage, type FrameHandle } from './WebPage';
 import { Hold, Pages } from './Pages';
 import { Fold } from './panels';
-import { Sheet } from './Sheet';
+import { Sheet, useCloseSheet } from './Sheet';
 import { store } from './storage';
-import { Chip, Field, Inset, InsetRow, s, Small, Text, Title, useUi } from './ui';
+import { Chip, Field, Inset, InsetRow, Pad, s, Small, Text, Title, useUi } from './ui';
 
 type Kind = 'all' | 'notes' | 'trips';
-interface MapHandle { goTo: (at: Geo) => void }
+interface Snap { url: string; w: number; h: number }
+interface MapHandle { goTo: (at: Geo) => void; snap: () => Promise<Snap | null> }
 
-function MapView({ pins = [], pick, height, onPins, onArea, onPick, ref }: { pins?: MapPin[]; pick?: Geo | null; height: number; onPins?: (ids: string[]) => void; onArea?: (ids: string[]) => void; onPick?: (at: Geo) => void; ref?: Ref<MapHandle> }) {
+function MapView({ pins = [], pick, height, start, onPins, onArea, onPick, ref }: { /** Dónde empieza. */ start?: Camera; pins?: MapPin[]; pick?: Geo | null; height: number; onPins?: (ids: string[]) => void; onArea?: (ids: string[]) => void; onPick?: (at: Geo) => void; ref?: Ref<MapHandle> }) {
   const { c, state, still, toast } = useUi(), hold = useContext(Hold), theme = state.settings.theme, choosing = pick !== undefined;
-  const frame = useRef<FrameHandle>(null), camera = useRef<Camera>(undefined), [status, setStatus] = useState<'' | 'ready' | 'failed'>(''), [plain, setPlain] = useState(true), [busy, setBusy] = useState(false);
+  const frame = useRef<FrameHandle>(null), camera = useRef<Camera>(start), taken = useRef<((v: Snap | null) => void) | null>(null), [status, setStatus] = useState<'' | 'ready' | 'failed'>(''), [plain, setPlain] = useState(true), [busy, setBusy] = useState(false);
   const send = (m: ToMap) => frame.current?.send(m), ready = status === 'ready';
   useEffect(() => () => hold(false), [hold]);
   function hear(text: string) {
@@ -30,6 +32,7 @@ function MapView({ pins = [], pick, height, onPins, onArea, onPick, ref }: { pin
     else if (m.map === 'hold') hold(Boolean(m.value));
     else if (m.map === 'pins') onPins?.(m.value as string[]);
     else if (m.map === 'area') { camera.current = m.extra as Camera; onArea?.(m.value as string[]); }
+    else if (m.map === 'snap') { taken.current?.(m.value as Snap | null); taken.current = null; }
     else if (m.map === 'pick') onPick?.(roundGeo(m.value as Geo));
   }
   const key = pins.map((p) => `${p.id}${p.lat},${p.lng}${p.trip}`).join(), latest = useRef({ pins, pick });
@@ -37,7 +40,7 @@ function MapView({ pins = [], pick, height, onPins, onArea, onPick, ref }: { pin
   useEffect(() => { if (ready) frame.current?.send({ do: 'pins', pins: latest.current.pins }); }, [key, ready]);
   useEffect(() => { if (ready && choosing) frame.current?.send({ do: 'pick', at: latest.current.pick ?? null }); }, [choosing, ready, pick?.lat, pick?.lng]);
   useEffect(() => { if (ready) frame.current?.send({ do: 'theme', theme }); }, [theme, ready]);
-  useImperativeHandle(ref, () => ({ goTo: (at) => frame.current?.send({ do: 'go', at }) }), []);
+  useImperativeHandle(ref, () => ({ goTo: (at) => frame.current?.send({ do: 'go', at }), snap: () => new Promise((ok) => { taken.current = ok; frame.current?.send({ do: 'snap' }); setTimeout(() => ok(null), 8000); }) }), []);
   async function here() { setBusy(true); try { send({ do: 'here', at: (await locate()).geo }); } catch (e) { toast((e as Error).message); } setBusy(false); }
   const tool = (I: LucideIcon, label: string, onPress: () => void, off = false) => <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={off} onPress={onPress} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}><I size={19} strokeWidth={1.7} color={c.ink} /></Pressable>;
   const credit = (label: string, url: string) => <Small size={11.5} accessibilityRole="link" style={{ color: c.ink2 }} onPress={() => void Linking.openURL(url).catch(() => {})}>{label}</Small>;
@@ -64,7 +67,7 @@ export function Places() {
   const [kind, setKind] = useState<Kind>('all'), [area, setArea] = useState<string[] | null>(null), [some, setSome] = useState<string[]>([]);
   const { pins, loose } = placesOf(state), both = pins.some((p) => p.trip) && pins.some((p) => !p.trip), mode = both ? kind : 'all';
   const shown = pins.filter((p) => mode === 'all' || p.trip === (mode === 'trips')), here = new Set(shown.map((p) => p.id)), ids = new Set(some.length ? some : area ?? here);
-  const list = findEntries(state.entries).filter((e) => ids.has(e.id) && here.has(e.id));
+  const list = findEntries(shownEntries(state)).filter((e) => ids.has(e.id) && here.has(e.id));
   return (
     <>{both && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>{([['all', 'Todo'], ['notes', 'Anotaciones'], ['trips', 'Salidas']] as const).map(([k, l]) => <Chip key={k} label={l} on={mode === k} onPress={() => { setKind(k); setSome([]); }}>{k !== 'all' && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: k === 'trips' ? c.label : c.glow }} />}<Text size={15} dim={mode !== k}>{l}</Text></Chip>)}</ScrollView>}
       <MapView pins={shown} height={Math.min(560, Math.max(300, height * 0.5))} onPins={setSome} onArea={setArea} />
@@ -103,3 +106,10 @@ export function PlaceSheet({ e, set, onClose }: { e: Entry; set: (p: Partial<Ent
     </Sheet>
   );
 }
+
+/** Elegir la zona del mapa que se pega en una hoja. */
+export function MapPicker({ at, onDone }: { at?: Geo; onDone: (v: { id: string; w: number; h: number } | null) => void }) {
+  const map = useRef<MapHandle>(null), got = useRef<{ id: string; w: number; h: number } | null>(null), [error, setError] = useState('');
+  return <Sheet title="Pegar un mapa" onClose={() => onDone(got.current)}><Text dim>Acércalo hasta ver lo que quieres pegar. Después podrás dibujar encima.</Text><MapView ref={map} height={320} start={at && { ...at, zoom: 12 }} />{error !== '' && <Text accessibilityRole="alert">{error}</Text>}<TakeMap run={async () => { const v = await map.current?.snap(); if (!v) { setError('El mapa todavía no está listo.'); return false; } got.current = { id: await saveImage(v.url), w: v.w, h: v.h }; return true; }} /></Sheet>;
+}
+function TakeMap({ run }: { run: () => Promise<boolean> }) { const close = useCloseSheet(); return <Pad lit label="Pegar en la hoja" onPress={() => void run().then((ok) => { if (ok) close(); })} />; }

@@ -1,4 +1,5 @@
 import { tripEntryId } from './cloud';
+import { shownEntries } from './journal';
 import type { Entry, Geo } from './schema';
 import type { AppState } from './store';
 
@@ -12,15 +13,15 @@ export function parseGeo(s?: string): Geo | undefined {
 
 const OUTING = /^(salidas?|viajes?|paseos?|excursi[oó]n(es)?)$/i;
 /** Un viaje de la app de familia, o una entrada que la persona etiquetó como salida, viaje o paseo. */
-export function outings(s: Pick<AppState, 'entries' | 'trips'>): Set<string> {
+export function outings(s: Pick<AppState, 'entries' | 'trips' | 'notebooks'>): Set<string> {
   const trips = new Set(s.trips.map((t) => tripEntryId(t.id)));
-  return new Set(s.entries.filter((e) => trips.has(e.id) || e.tags.some((t) => OUTING.test(t.trim()))).map((e) => e.id));
+  return new Set(shownEntries(s).filter((e) => trips.has(e.id) || e.tags.some((t) => OUTING.test(t.trim()))).map((e) => e.id));
 }
 export interface MapPin extends Geo { id: string; trip: boolean }
 /** Lo que se dibuja en el mapa y lo que tiene lugar escrito pero todavía no un punto. */
-export function placesOf(s: Pick<AppState, 'entries' | 'trips'>): { pins: MapPin[]; loose: Entry[]; trips: Set<string> } {
+export function placesOf(s: Pick<AppState, 'entries' | 'trips' | 'notebooks'>): { pins: MapPin[]; loose: Entry[]; trips: Set<string> } {
   const trips = outings(s);
-  return { trips, pins: s.entries.flatMap((e) => (e.geo ? [{ id: e.id, ...e.geo, trip: trips.has(e.id) }] : [])), loose: s.entries.filter((e) => !e.geo && e.place?.trim()) };
+  return { trips, pins: shownEntries(s).flatMap((e) => (e.geo ? [{ id: e.id, ...e.geo, trip: trips.has(e.id) }] : [])), loose: shownEntries(s).filter((e) => !e.geo && e.place?.trim()) };
 }
 /** Dirección corta a partir de lo que devuelve el teléfono. */
 export function placeName(a: { name?: string | null; street?: string | null; district?: string | null; city?: string | null; subregion?: string | null; region?: string | null } | undefined): string | undefined {

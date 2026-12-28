@@ -432,3 +432,22 @@ textarea.page-title.page-title{width:100%;min-height:0;margin:4px 0 6px;padding:
 @media(max-width:374px){.hero .dial{width:104px!important;height:104px!important}.hero .dial strong{font-size:2rem}.hero h2{font-size:1.15rem}.hero .run{white-space:normal}}
 /* Cuadernos */
 .books{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:2px 18px;scroll-padding:0 60px}.books .chip{min-height:40px;padding:0 14px}.books .page-icon{font-size:1.05rem}.notebook-name{display:flex;gap:10px}.notebook-name button{flex:none;width:52px;height:52px;border-radius:16px;font-size:1.6rem;background:color-mix(in srgb,var(--ink) 7%,transparent)}.notebook-name input{flex:1;min-width:0}
+
+/* Cuadernos: portada y PIN */
+.book-cover{--book:#2F5D4C;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-end;gap:12px;min-height:128px;padding:16px 14px 14px 26px;border-radius:14px 22px 22px 14px;color:#FBF8F0;background:linear-gradient(90deg,color-mix(in srgb,var(--book) 72%,#000) 0 11px,color-mix(in srgb,var(--book) 55%,#000) 11px 12px,transparent 12px),linear-gradient(130deg,var(--book),color-mix(in srgb,var(--book) 82%,#000))}
+.book-cover>span{position:absolute;inset:0 0 0 12px;z-index:-1;background:center/cover}.book-cover>span::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 20%,rgb(8 12 10/.74))}
+.book-cover>div{flex:1;min-width:0;display:grid;gap:4px}.book-cover .page-icon{font-size:1.3rem;width:auto;justify-self:start}.book-cover b{font-size:1.45rem;font-weight:460;line-height:1.15;overflow-wrap:anywhere}.book-cover small{font-size:.88rem;opacity:.86;white-space:nowrap;padding-bottom:12px}
+.book-cover button{min-height:44px;padding:0 15px;border-radius:22px;background:rgb(255 255 255/.17);color:inherit;font-size:.9rem}
+.notebook-form .book-cover{min-height:104px}
+.book-colors{display:flex;flex-wrap:wrap;gap:2px;align-items:center}.book-colors>button:not(.book-photo){width:40px;height:44px;border-radius:50%;background-clip:content-box!important;padding:8px 6px;position:relative}.book-colors>[aria-pressed=true]::before{content:'';position:absolute;inset:4px 2px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.book-photo{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 10px;margin-left:auto;font-size:.92rem;color:var(--ink2)}
+.books .chip svg{color:var(--ink3)}
+.pin{display:grid;justify-items:center;gap:6px;padding:14px 0 10px;text-align:center}.pin>svg{color:var(--ink3)}.pin h3{font-size:1.2rem;font-weight:480}.pin p{min-height:1.4em;max-width:300px}
+.pin-dots{display:flex;gap:18px;padding:8px 0 14px}.pin-dots i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink2)}.pin-dots i[data-on=true]{background:var(--ink)}
+.pin-keys{display:grid;grid-template-columns:repeat(3,66px);gap:9px 24px;padding-bottom:12px}.pin-keys button{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;font-size:1.7rem;font-weight:380;background:color-mix(in srgb,var(--ink) 8%,transparent)}.pin-keys button:active{background:color-mix(in srgb,var(--ink) 22%,transparent)}.pin-keys button:disabled{opacity:.35}.pin-keys button:last-child{background:none}
+.pin-ask{display:grid;gap:12px;justify-items:center}
+/* Papel a la medida */
+.ink-tabs{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:22px;background:color-mix(in srgb,var(--ink) 7%,transparent)}.ink-tabs button{min-height:40px;border-radius:19px;font-size:.92rem;color:var(--ink2)}.ink-tabs [aria-pressed=true]{background:color-mix(in srgb,var(--ink) 15%,transparent);color:var(--ink)}
+.ink-choice[aria-label=Papel]{grid-template-columns:repeat(3,1fr)}.notebook-form .switch small{display:block}.ink-add{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.ink-add .btn{display:flex;align-items:center;justify-content:center;gap:9px}
+.ink-own{display:grid;gap:2px}.ink-own li{display:flex}.ink-own button{min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;gap:11px;color:var(--ink2)}.ink-own button:first-child{flex:1;justify-content:flex-start;color:var(--ink)}.ink-own i{width:21px;height:28px;border-radius:4px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 24%,transparent)}
+.ink-name{display:flex;gap:8px}.ink-name input{flex:1;min-width:0;user-select:text;-webkit-user-select:text}

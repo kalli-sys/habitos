@@ -1,5 +1,5 @@
 import type { DayKey } from './dates';
-import { blocksOf, entryName, isBlank, newEntry, parseTags, placedIn, withVersion } from './journal';
+import { blocksOf, entryName, isBlank, isHidden, newEntry, parseTags, placedIn, withVersion } from './journal';
 import { parseGeo } from './places';
 import type { Entry, Geo } from './schema';
 import type { Store } from './store';
@@ -207,7 +207,8 @@ export async function syncVault(store: Store, vault: Vault, mem: VaultMemory, uu
     await send(entry(id)!, n.path, raw);
   }
   for (const e of store.getState().entries) {
-    if (seen.has(e.id)) continue;
+    // Lo privado no sale a la carpeta, que cualquiera puede abrir.
+    if (seen.has(e.id) || isHidden(store.getState(), e.notebook)) continue;
     const link = mem.links[e.id];
     // Si la nota se quitó de Obsidian, solo se vuelve a crear cuando la entrada cambia aquí.
     if (link && !link.off && link.entry === (await printOf(e))) { link.gone = true; continue; }

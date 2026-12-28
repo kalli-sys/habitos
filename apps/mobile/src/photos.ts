@@ -21,6 +21,8 @@ async function keep(list: Parameters<typeof shrink>[0][]): Promise<Imported[]> {
   return out;
 }
 export const importPhotos = async (limit: number) => keep(await pick(limit));
+/** Guarda la imagen de un mapa como si fuera una foto. */
+export async function saveImage(url: string): Promise<string> { const id = randomUUID(); await file(id).write(url.slice(url.indexOf(',') + 1), { encoding: 'base64' }); return id; }
 /** null si no hay permiso para usar la cámara. */
 export async function takePhoto(): Promise<Imported[] | null> { const a = await shoot(); return a && keep(a); }
 

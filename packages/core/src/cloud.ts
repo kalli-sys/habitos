@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { formatDay, type DayKey, addDays, dayOf } from './dates';
 import { newEntry, usedFiles, withVersion } from './journal';
 import { digest, openEntries } from './obsidian';
-import { boardSchema, checkinSchema, entrySchema, goalSchema, habitSchema, logSchema, mapNodeSchema, notebookSchema, routineSchema, sleepSchema, stateSchema, tripMarkSchema, wheelSchema, type Entry, type Geo } from './schema';
+import { boardSchema, checkinSchema, entrySchema, goalSchema, habitSchema, logSchema, mapNodeSchema, notebookSchema, ownPaperSchema, routineSchema, sleepSchema, stateSchema, tripMarkSchema, wheelSchema, type Entry, type Geo } from './schema';
 import type { AppState, Store } from './store';
 
 // Lo que guarda la nube -----------------------------------------------------------
@@ -35,12 +35,12 @@ export interface Media {
 }
 
 // Del estado a registros y de regreso -------------------------------------------------
-type ListKey = 'habits' | 'logs' | 'sleep' | 'checkins' | 'entries' | 'wheels' | 'goals' | 'map' | 'routines' | 'boards' | 'trips' | 'notebooks';
+type ListKey = 'habits' | 'logs' | 'sleep' | 'checkins' | 'entries' | 'wheels' | 'goals' | 'map' | 'routines' | 'boards' | 'trips' | 'notebooks' | 'papers';
 const lists: Record<string, { list: ListKey; key: 'id' | 'day'; schema: z.ZodType }> = {
   habit: { list: 'habits', key: 'id', schema: habitSchema }, log: { list: 'logs', key: 'id', schema: logSchema }, sleep: { list: 'sleep', key: 'day', schema: sleepSchema }, checkin: { list: 'checkins', key: 'day', schema: checkinSchema },
   entry: { list: 'entries', key: 'id', schema: entrySchema }, wheel: { list: 'wheels', key: 'day', schema: wheelSchema }, goal: { list: 'goals', key: 'id', schema: goalSchema }, node: { list: 'map', key: 'id', schema: mapNodeSchema },
   routine: { list: 'routines', key: 'id', schema: routineSchema }, board: { list: 'boards', key: 'id', schema: boardSchema }, trip: { list: 'trips', key: 'id', schema: tripMarkSchema },
-  notebook: { list: 'notebooks', key: 'id', schema: notebookSchema },
+  notebook: { list: 'notebooks', key: 'id', schema: notebookSchema }, paper: { list: 'papers', key: 'id', schema: ownPaperSchema },
 };
 const singles = ['settings', 'areas', 'widgets'] as const;
 type Single = (typeof singles)[number];
@@ -81,6 +81,7 @@ function filesOf(s: AppState): Map<string, MediaKind> {
   const out = new Map<string, MediaKind>();
   for (const id of usedFiles(s)) out.set(id, 'photo');
   for (const e of s.entries) { e.audios.forEach((a) => out.set(a.id, 'audio')); e.files.forEach((f) => out.set(f.id, 'file')); e.pages.forEach((p) => { if (p.ink) out.set(p.ink, 'ink'); p.old?.forEach((o) => out.set(o.ink, 'ink')); }); }
+  for (const p of s.papers) if (p.ink) out.set(p.ink, 'ink');
   return out;
 }
 

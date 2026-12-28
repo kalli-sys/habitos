@@ -62,6 +62,8 @@ export function usePhoto(id?: string): string | null {
 export const loadImage = (url: string) => new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('No se pudo abrir esa imagen. Prueba con una JPG o PNG.')); i.src = url; });
 
 /** Copia reducida de la foto. Al redibujarla se pierden la ubicación y demás datos ocultos del archivo original. */
+/** Guarda un mapa como si fuera una foto. */
+export async function keepImage(url: string): Promise<{ id: string; w: number; h: number }> { const i = await loadImage(url); return { id: await putPhoto(url), w: i.naturalWidth, h: i.naturalHeight }; }
 export async function importPhoto(file: Blob): Promise<{ id: string; w: number; h: number }> {
   const src = URL.createObjectURL(file);
   try {

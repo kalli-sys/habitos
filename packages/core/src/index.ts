@@ -19,3 +19,4 @@ export * from './obsidian';
 export * from './cloud';
 export * from './cloud-supabase';
 export * from './stickers';
+export * from './lock';

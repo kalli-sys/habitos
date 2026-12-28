@@ -4,6 +4,7 @@ import { Activity, Angry, BookOpen, Check, ChevronDown, Droplet, Flame, Frown, H
 import { shownWidgets,
   activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, logIndex, progressOn, ruleText, scheduleOn, stepText, streakOf,
   targetOn, valueOn, weekStart, widgetHabit, type Habit,
+  shownEntries,
 } from '@habitos/core';
 import { areaVar, Dial, PctRing, YearMap } from './charts';
 import { Link, useUi } from './context';
@@ -211,7 +212,7 @@ export function Streaks({ habits }: { habits: Habit[] }) {
 export function OneLine() {
   const { state, store, today } = useUi();
   const text = state.entries.find((l) => l.line && l.day === today)?.text ?? '';
-  const past = state.entries.filter((l) => l.line && l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
+  const past = shownEntries(state).filter((l) => l.line && l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
   return (
     <Panel title="Una línea al día" icon={PenLine} className="line" meta={text ? 'guardada' : undefined}>
       <textarea id="line-today" rows={2} maxLength={2000} value={text} onChange={(e) => store.setLine(today, e.target.value)} placeholder="¿Qué vale la pena recordar de hoy?" aria-label="¿Qué vale la pena recordar de hoy?" />

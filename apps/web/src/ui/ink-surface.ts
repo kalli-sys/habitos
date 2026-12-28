@@ -1,12 +1,12 @@
 import {
-  emptySheet, eraseAt, frameOf, hitOn, inkOrder, lasso, LINE, PAGE, paperPath, paperText, paperTones, photosOf, placeIn, selectionFrame, shapePoints, stickerOf, stickerParts, straighten, strokeBox, strokePath, textBox, tiltOf, touches, transform, within,
-  type Box, type InkPage, type InkSheet, type InkTool, type Paste, type PenStroke, type PenText, type Shape, type Shift, type Tilted,
+  emptySheet, eraseAt, frameOf, hitOn, inkOrder, lasso, LINE, lookOf, pageSize, paperColors, paperPath, paperText, photosOf, placeIn, selectionFrame, shapePoints, stickerOf, stickerParts, straighten, strokeBox, strokePath, textBox, tiltOf, touches, transform, within,
+  type Box, type InkSheet, type InkTool, type PaperLook, type Paste, type PenStroke, type PenText, type Shape, type Shift, type Tilted,
 } from '@habitos/core';
 
 export const INK_FONT = "'Newsreader Variable', 'Newsreader', Georgia, serif";
 export type InkMode = 'pen' | 'eraser' | 'lasso' | 'shape' | 'text';
 export interface InkConfig { mode: InkMode; tool: InkTool; color: string; width: number; alpha: number; shape: Shape; whole: boolean; reach: number; size: number; penOnly: boolean }
-type Look = Pick<InkPage, 'paper' | 'tone'>;
+type Look = PaperLook;
 interface View { k: number; x: number; y: number }
 
 const paths = new WeakMap<PenStroke, Path2D>();
@@ -51,12 +51,12 @@ function drawText(c: CanvasRenderingContext2D, t: PenText) {
 }
 /** Dibuja la hoja en sus propias unidades. El lienzo ya debe tener la escala puesta. */
 export function paintSheet(c: CanvasRenderingContext2D, sheet: InkSheet, look: Look, o: { skip?: Set<string>; near?: Box } = {}) {
-  const tone = paperTones[look.tone];
-  c.save(); c.beginPath(); c.rect(0, 0, PAGE.w, PAGE.h); c.fillStyle = tone.fill; c.fill(); c.clip();
+  const tone = paperColors(look), { w, h } = pageSize(look);
+  c.save(); c.beginPath(); c.rect(0, 0, w, h); c.fillStyle = tone.fill; c.fill(); c.clip();
   if (look.paper !== 'blank') {
-    let p = papers.get(look.paper); if (!p) { p = new Path2D(paperPath(look.paper)); papers.set(look.paper, p); }
+    const key = [look.paper, look.size, look.wide, look.gap].join(); let p = papers.get(key); if (!p) { if (papers.size > 40) papers.clear(); p = new Path2D(paperPath(look)); papers.set(key, p); }
     c.strokeStyle = tone.rule; c.lineCap = 'round'; c.lineWidth = look.paper === 'dots' ? 5 : 1.5; c.stroke(p);
-    c.fillStyle = tone.soft; c.textBaseline = 'alphabetic'; for (const t of paperText(look.paper)) { c.font = `${t.size}px ${INK_FONT}`; c.fillText(t.text, t.x, t.y); }
+    c.fillStyle = tone.soft; c.textBaseline = 'alphabetic'; for (const t of paperText(look)) { c.font = `${t.size}px ${INK_FONT}`; c.fillText(t.text, t.x, t.y); }
   }
   const reach = (b: Tilted): Box => { const d = b.r ? Math.hypot(b.w, b.h) / 2 : 0; return d ? { x: b.x + b.w / 2 - d, y: b.y + b.h / 2 - d, w: 2 * d, h: 2 * d } : b; };
   const seen = (b: Box) => !o.near || meets(b, o.near);
@@ -85,8 +85,9 @@ export function wrapText(text: string, w: number, size: number): string[] {
 }
 /** Reparte el texto en renglones y mide el más largo. */
 export function layText(t: PenText): PenText { const lines = wrapText(t.text, t.w, t.size); return { ...t, lines, wide: Math.min(t.w, Math.max(t.size / 2, ...lines.map((l) => gauge!.measureText(l).width))) }; }
+/** `width` es lo que mide el lado corto de la hoja. */
 export function sheetCanvas(sheet: InkSheet, look: Look, width: number): HTMLCanvasElement {
-  const c = document.createElement('canvas'), k = width / PAGE.w; c.width = width; c.height = Math.round(PAGE.h * k);
+  const c = document.createElement('canvas'), k = width / 1000, { w, h } = pageSize(look); c.width = Math.round(w * k); c.height = Math.round(h * k);
   const x = c.getContext('2d')!; x.scale(k, k); paintSheet(x, sheet, look);
   return c;
 }
@@ -117,6 +118,7 @@ export class InkSurface {
   view: View = { k: 1, x: 0, y: 0 };
   selected = new Set<string>();
   locked = false;
+  private get page() { return pageSize(this.look); }
   private look: Look = { paper: 'dots', tone: 'light' };
   private hidden = new Set<string>();
   private base = document.createElement('canvas');
@@ -146,12 +148,12 @@ export class InkSurface {
   }
   destroy() { this.off.abort(); this.watch.disconnect(); clearTimeout(this.hold); cancelAnimationFrame(this.frame); this.base.remove(); this.live.remove(); }
   configure(c: InkConfig) { this.cfg = c; if (c.mode !== 'lasso') this.pick(new Set()); this.live.style.cursor = c.mode === 'eraser' ? 'none' : c.mode === 'text' ? 'text' : 'crosshair'; this.draw(); }
-  show(sheet: InkSheet, look: Look, keep = false) { this.sheet = sheet; this.look = look; if (!keep) this.selected = new Set(); else this.selected = new Set([...this.selected].filter((id) => sheet.strokes.some((s) => s.id === id) || sheet.texts.some((t) => t.id === id) || sheet.items.some((t) => t.id === id))); this.on.select(this.selected.size); this.draw(true); if (sheet.items.some((i) => i.photo && !images.has(i.photo))) void loadPhotos(sheet, this.on.photo).then(() => this.draw(true)); }
+  show(sheet: InkSheet, look: Look, keep = false) { const was = this.page; this.sheet = sheet; this.look = lookOf(look); if (this.w && (was.w !== this.page.w || was.h !== this.page.h)) this.fit(); if (!keep) this.selected = new Set(); else this.selected = new Set([...this.selected].filter((id) => sheet.strokes.some((s) => s.id === id) || sheet.texts.some((t) => t.id === id) || sheet.items.some((t) => t.id === id))); this.on.select(this.selected.size); this.draw(true); if (sheet.items.some((i) => i.photo && !images.has(i.photo))) void loadPhotos(sheet, this.on.photo).then(() => this.draw(true)); }
   hide(ids: string[]) { this.hidden = new Set(ids); this.draw(true); }
   pick(ids: Set<string>) { if (!ids.size && !this.selected.size) return; this.selected = ids; this.on.select(ids.size); this.draw(true); }
   toScreen(x: number, y: number): [number, number] { return [x * this.view.k + this.view.x, y * this.view.k + this.view.y]; }
   get zoom() { return this.view.k / this.fitScale(); }
-  fit() { this.fitted = true; const k = this.fitScale(); this.view = { k, x: (this.w - PAGE.w * k) / 2, y: Math.max(12, (this.h - PAGE.h * k) / 2) }; this.on.view(); this.draw(true); }
+  fit() { this.fitted = true; const k = this.fitScale(); this.view = { k, x: (this.w - this.page.w * k) / 2, y: Math.max(12, (this.h - this.page.h * k) / 2) }; this.on.view(); this.draw(true); }
   /** Sube la hoja para que el teclado no tape lo que se escribe. */
   reveal(y: number) { if (this.mouse) return; const top = this.h * 0.18, at = this.toScreen(0, y)[1]; if (at > this.h * 0.4) { this.before = { ...this.view }; this.view = { ...this.view, y: this.view.y - (at - top) }; this.on.view(); this.draw(true); } }
   /** Al terminar el texto, la hoja vuelve a donde estaba. */
@@ -159,7 +161,7 @@ export class InkSurface {
   zoomBy(f: number) { this.zoomAt(this.w / 2, this.h / 2, f); }
 
   /** El centro de lo que se ve, en medidas de la hoja y sin salirse de ella. */
-  center(): [number, number] { const { k, x, y } = this.view, hold = (v: number, max: number) => Math.min(max - 150, Math.max(150, v)); return [hold((this.w / 2 - x) / k, PAGE.w), hold((this.h * 0.42 - y) / k, PAGE.h)]; }
+  center(): [number, number] { const { k, x, y } = this.view, hold = (v: number, max: number) => Math.min(max - 150, Math.max(150, v)); return [hold((this.w / 2 - x) / k, this.page.w), hold((this.h * 0.42 - y) / k, this.page.h)]; }
   /** Cambia lo elegido desde el teclado. */
   nudge(m: Shift) { const f = selectionFrame(this.sheet, this.selected); if (f && !this.act) this.finish(f, { ox: f.x + f.w / 2, oy: f.y + f.h / 2, ...m }); }
 
@@ -170,7 +172,7 @@ export class InkSurface {
   /** El centro de lo que se mueve no sale de la hoja: así nunca se pierde. */
   private inPage(f: Tilted, m: Shift): Shift {
     const { dx = 0, dy = 0, k = 1, a = 0, ox = 0, oy = 0 } = m, px = f.x + f.w / 2 - ox, py = f.y + f.h / 2 - oy, c = Math.cos(a) * k, s = Math.sin(a) * k, x = ox + px * c - py * s, y = oy + px * s + py * c;
-    return { ...m, dx: Math.min(PAGE.w - x, Math.max(-x, dx)), dy: Math.min(PAGE.h - y, Math.max(-y, dy)) };
+    return { ...m, dx: Math.min(this.page.w - x, Math.max(-x, dx)), dy: Math.min(this.page.h - y, Math.max(-y, dy)) };
   }
   /** Los dos puntos del marco: girar (arriba, o abajo si no cabe) y cambiar de tamaño (esquina). */
   private grips(f: Tilted) {
@@ -186,7 +188,7 @@ export class InkSurface {
     if (!over) return null;
     this.pick(new Set([over.id])); return act('move', tiltOf(over));
   }
-  private fitScale() { return Math.min((this.w - 24) / PAGE.w, 1.15) || 1; }
+  private fitScale() { return Math.min((this.w - 24) / this.page.w, 1.15) || 1; }
   private resize() {
     const r = this.root.getBoundingClientRect(); if (!r.width || !r.height) return;
     this.w = r.width; this.h = r.height; this.dpr = Math.min(2.5, devicePixelRatio || 1);
@@ -201,7 +203,7 @@ export class InkSurface {
   }
   /** La hoja nunca se pierde de vista. */
   private settle() {
-    const { k } = this.view, w = PAGE.w * k, h = PAGE.h * k, m = 12, hold = (v: number, size: number, room: number, tail: number) => (size + 2 * m <= room ? (room - size) / 2 : Math.min(m, Math.max(room - size - m - tail, v)));
+    const { k } = this.view, w = this.page.w * k, h = this.page.h * k, m = 12, hold = (v: number, size: number, room: number, tail: number) => (size + 2 * m <= room ? (room - size) / 2 : Math.min(m, Math.max(room - size - m - tail, v)));
     this.view = { k, x: hold(this.view.x, w, this.w, 0), y: hold(this.view.y, h, this.h, 90) };
   }
   private at(e: { clientX: number; clientY: number }): [number, number] { const r = this.live.getBoundingClientRect(); return [(e.clientX - r.left - this.view.x) / this.view.k, (e.clientY - r.top - this.view.y) / this.view.k]; }
@@ -325,9 +327,9 @@ export class InkSurface {
   }
   private write([x, y]: [number, number]) {
     const old = [...this.sheet.texts].reverse().find((t) => within(tiltOf(t), x, y, 14));
-    if (!old && (x < 0 || y < 0 || x > PAGE.w || y > PAGE.h)) return;
-    const { size, color } = this.cfg, left = Math.min(PAGE.w - 240, Math.max(20, x));
-    this.on.text(old ?? { id: crypto.randomUUID(), x: Math.round(left), y: Math.round(y - size * 0.7), w: Math.round(Math.min(720, PAGE.w - left - 30)), size, color, text: '', lines: [] });
+    if (!old && (x < 0 || y < 0 || x > this.page.w || y > this.page.h)) return;
+    const { size, color } = this.cfg, left = Math.min(this.page.w - 240, Math.max(20, x));
+    this.on.text(old ?? { id: crypto.randomUUID(), x: Math.round(left), y: Math.round(y - size * 0.7), w: Math.round(Math.min(720, this.page.w - left - 30)), size, color, text: '', lines: [] });
   }
 
   // Dibujo -----------------------------------------------------------------------
@@ -342,7 +344,7 @@ export class InkSurface {
     }
     const c = this.live.getContext('2d')!; this.set(c); c.save();
     if (a?.kind === 'ink' || a?.kind === 'shape') {
-      c.beginPath(); c.rect(0, 0, PAGE.w, PAGE.h); c.clip(); const pts = a.kind === 'ink' ? a.pts : shapePoints(this.cfg.shape, ...a.a, ...a.b);
+      c.beginPath(); c.rect(0, 0, this.page.w, this.page.h); c.clip(); const pts = a.kind === 'ink' ? a.pts : shapePoints(this.cfg.shape, ...a.a, ...a.b);
       if (pts.length >= 4) drawStroke(c, this.stroke(pts));
     }
     c.restore();
@@ -356,8 +358,10 @@ export class InkSurface {
       const m = wide(8), g = this.grips(box); c.lineWidth = wide(1.5); c.strokeStyle = line; c.setLineDash([]);
       tilted(c, box, () => { c.beginPath(); c.roundRect(box.x - m, box.y - m, box.w + 2 * m, box.h + 2 * m, wide(6)); c.stroke(); });
       if (!drag) for (const [i, q] of [g.turn, g.size].entries()) {
+        c.strokeStyle = line;
         if (!i) { c.beginPath(); c.moveTo(...g.foot); c.lineTo(...g.turn); c.stroke(); }
         c.beginPath(); c.arc(...q, wide(9), 0, 7); c.fillStyle = '#FFFFFF'; c.fill(); c.stroke();
+        c.strokeStyle = '#7A6331';
         // Una flecha curva dice que ese punto gira; en la esquina, una diagonal.
         c.beginPath(); if (!i) { c.arc(...q, wide(4), -2.4, 2); c.moveTo(q[0] - wide(5.5), q[1] - wide(3)); c.lineTo(q[0] - wide(2.6), q[1] - wide(2.6)); c.lineTo(q[0] - wide(2.6), q[1] - wide(5.8)); } else { const u = Math.cos(box.r + Math.PI / 4) * wide(4), v = Math.sin(box.r + Math.PI / 4) * wide(4); c.moveTo(q[0] - u, q[1] - v); c.lineTo(q[0] + u, q[1] + v); } c.stroke();
       }

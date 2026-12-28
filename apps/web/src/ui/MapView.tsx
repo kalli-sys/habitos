@@ -8,7 +8,7 @@ import { useLocate } from './locate';
 
 /** Recuerda la zona mientras el mapa no está en pantalla. */
 export interface View { camera?: Camera }
-export interface MapHandle { goTo: (at: Geo) => void }
+export interface MapHandle { goTo: (at: Geo) => void; snap: () => Promise<string | undefined> }
 
 export function MapView({ pins = [], pick, view, onPins, onArea, onPick, ref }: { pins?: MapPin[]; pick?: Geo | null; view?: View; onPins?: (ids: string[]) => void; onArea?: (ids: string[]) => void; onPick?: (at: Geo) => void; ref?: Ref<MapHandle> }) {
   const { state, host } = useUi(), locate = useLocate(), theme = state.settings.theme, choosing = pick !== undefined, streets = host.streets !== false;
@@ -32,7 +32,7 @@ export function MapView({ pins = [], pick, view, onPins, onArea, onPick, ref }: 
   const key = pins.map((p) => `${p.id}${p.lat},${p.lng}${p.trip}`).join();
   useEffect(() => { map.current?.setPins(now.current.pins); }, [key]);
   useEffect(() => { if (choosing) map.current?.setPick(now.current.pick ?? null); }, [choosing, pick?.lat, pick?.lng]);
-  useImperativeHandle(ref, () => ({ goTo: (at) => map.current?.goTo(at) }), []);
+  useImperativeHandle(ref, () => ({ goTo: (at) => map.current?.goTo(at), snap: async () => (await map.current?.snap())?.url }), []);
   async function here() { setBusy(true); const at = await locate(); setBusy(false); if (at) map.current?.showHere(at); }
   return (
     <figure className="map" data-choose={choosing}><div ref={box} />

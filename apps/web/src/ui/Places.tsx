@@ -1,8 +1,9 @@
 'use client';
 import { useRef, useState } from 'react';
 import { LocateFixed, MapPin as PinIcon, X } from 'lucide-react';
-import { findEntries, placesOf, type Entry, type Geo } from '@habitos/core';
+import { findEntries, shownEntries, placesOf, type Entry, type Geo } from '@habitos/core';
 import { useUi } from './context';
+import { keepImage } from './photos';
 import { Sheet } from './HabitDialogs';
 import { Line } from './Journal';
 import { useLocate } from './locate';
@@ -19,7 +20,7 @@ export function Places({ view, onOpen }: { view: PlacesView; onOpen: (id: string
   const [kind, setKind] = useState<Kind>(view.kind ?? 'all'), [area, setArea] = useState<string[] | null>(null), [some, setSome] = useState<string[]>([]);
   const { pins, loose, trips } = placesOf(state), both = pins.some((p) => p.trip) && pins.some((p) => !p.trip), mode = both ? kind : 'all';
   const shown = pins.filter((p) => mode === 'all' || p.trip === (mode === 'trips')), ids = new Set(some.length ? some : area ?? shown.map((p) => p.id)), here = new Set(shown.map((p) => p.id));
-  const list = findEntries(state.entries).filter((e) => ids.has(e.id) && here.has(e.id));
+  const list = findEntries(shownEntries(state)).filter((e) => ids.has(e.id) && here.has(e.id));
   const choose = (k: Kind) => { view.kind = k; setKind(k); setSome([]); };
   return (
     <div className="journal wide places-map">
@@ -57,4 +58,12 @@ export function PlaceSheet({ e, set, onClose }: { e: Entry; set: (p: Partial<Ent
       {!e.geo && <p className="inset-note"><PinIcon size={14} strokeWidth={1.7} aria-hidden /> Toca el mapa para marcar el punto.</p>}
     </div></Sheet>
   );
+}
+
+/** Elegir la zona del mapa que se pega en una hoja. */
+export function MapPicker({ at, onDone }: { at?: Geo; onDone: (v: { id: string; w: number; h: number } | null) => void }) {
+  const map = useRef<MapHandle>(null), sent = useRef(false), [error, setError] = useState(''), [view] = useState(() => (at ? { camera: { ...at, zoom: 12 } } : {}));
+  const end = (v: Parameters<typeof onDone>[0]) => { if (!sent.current) { sent.current = true; onDone(v); } };
+  async function take() { try { const url = await map.current?.snap(); if (!url) throw new Error('El mapa todavía no está listo.'); end(await keepImage(url)); } catch (x) { setError((x as Error).message); } }
+  return <Sheet title="Pegar un mapa" onClose={() => end(null)}><div className="inset-stack"><p className="muted">Acércalo hasta ver lo que quieres pegar. Después podrás dibujar encima.</p><MapView ref={map} view={view} />{error && <p className="error" role="alert">{error}</p>}<button className="btn accent" onClick={() => void take()}>Pegar en la hoja</button></div></Sheet>;
 }

@@ -34,7 +34,7 @@ Las fotos (copias reducidas y sin ubicación) y los audios se guardan aparte del
 Sin probar o pendiente:
 
 - La app móvil se comprobó con `tsc`, su compilación y su versión de navegador, no en un iPhone o Android.
-- El diario todavía no tiene bloqueo con PIN o biometría, ni admite videos o documentos.
+- El PIN protege los cuadernos privados, no todo el diario.
 - El horario de una rutina ordena la lista; todavía no envía recordatorios.
 - Las cuentas y la nube están escritas en web y móvil, pero apagadas: el proyecto de Supabase todavía no existe. Se probaron con un servidor simulado sobre PostgreSQL, no con Supabase real. En móvil faltan Apple y Google; solo hay correo.
 - Faltan las secciones marcadas con `phase` en `packages/core/src/nav.ts`.
@@ -51,11 +51,15 @@ En Diario › Mapa se ven las entradas que tienen lugar. Las de la app de famili
 
 ### Cuadernos
 
-Los cuadernos separan las entradas dentro del Diario. Cada uno tiene nombre, icono, la plantilla con la que empiezan sus entradas y el papel para escribir a mano. Una entrada está en un solo cuaderno o en ninguno. Al eliminar un cuaderno, sus entradas se conservan. Papeles: en blanco, rayado, cuadriculado, punteado, Cornell, gratitud, reflexión, viaje y creativo (`paperPath` y `paperText` en `packages/core/src/ink.ts`). Faltan portada, color y privacidad por cuaderno y los papeles propios.
+Los cuadernos separan las entradas dentro del Diario. Cada uno tiene nombre, icono, la plantilla con la que empiezan sus entradas y el papel para escribir a mano. Una entrada está en un solo cuaderno o en ninguno. Al eliminar un cuaderno, sus entradas se conservan. Papeles: en blanco, rayado, cuadriculado, punteado, Cornell, gratitud, reflexión, viaje y creativo (`paperPath` y `paperText` en `packages/core/src/ink.ts`). La portada lleva un color o una foto.
+
+El papel se cambia por hoja: color, espacio entre líneas, tamaño (A4, carta, cuadrada) y orientación. «Guardar esta hoja como papel» la agrega a «Mis papeles», con todo lo que tenga, para usarla de nuevo.
+
+Un cuaderno privado pide un PIN de cuatro números (`packages/core/src/lock.ts`); en el teléfono también abre con Face ID o huella. Sus entradas solo se ven dentro del cuaderno y no pasan a Obsidian; las notas que ya estaban allá se quedan. El PIN oculta las entradas, no las cifra, y la copia de seguridad las incluye. Quien olvida el PIN puede pedir uno nuevo y esperar 24 horas.
 
 ### Hoja libre
 
-En cualquier hoja se pueden pegar fotos y stickers (`packages/core/src/stickers.ts`, dibujos propios). Con la herramienta de seleccionar se mueven, giran y cambian de tamaño, igual que el texto y los trazos; también con dos dedos. Las fotos y los stickers van debajo de la tinta, para escribir encima. Teclado: flechas para mover, `+` y `-` para el tamaño, `[` y `]` para girar. Cada foto se guarda aparte y la hoja anota sus fotos en `pages[].photos`. Falta dibujar sobre mapas.
+En cualquier hoja se pueden pegar fotos y stickers (`packages/core/src/stickers.ts`, dibujos propios). Con la herramienta de seleccionar se mueven, giran y cambian de tamaño, igual que el texto y los trazos; también con dos dedos. Las fotos y los stickers van debajo de la tinta, para escribir encima. Teclado: flechas para mover, `+` y `-` para el tamaño, `[` y `]` para girar. Cada foto se guarda aparte y la hoja anota sus fotos en `pages[].photos`. En el mismo botón, «Mapa» pega en la hoja la parte del mapa que se elija, como imagen y con el crédito de OpenStreetMap, para dibujar encima.
 
 ## Escritura a mano
 

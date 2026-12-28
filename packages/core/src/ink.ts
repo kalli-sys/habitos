@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { paperSchema, type Entry } from './schema';
+import { paperSchema, type Entry, type OwnPaper } from './schema';
 
 /** La escritura a mano se muestra cuando esté terminada. */
 export const INK_READY = true;
@@ -26,21 +26,45 @@ export type InkSheet = z.infer<typeof sheetSchema>;
 export type InkPage = Entry['pages'][number];
 
 /** Cómo empieza la pantalla de escribir en la app móvil, y lo que la app le dice. */
-export interface InkStart { pages: InkPage[]; at: number; theme: 'dark' | 'light'; still: boolean; prefs: string | null; /** Verdadero si al terminar hace falta la imagen de cada hoja, para Obsidian. */ pictures: boolean; /** Papel de la primera hoja. */ paper?: InkPage['paper'] }
+export interface InkStart { pages: InkPage[]; at: number; theme: 'dark' | 'light'; still: boolean; prefs: string | null; /** Verdadero si al terminar hace falta la imagen de cada hoja, para Obsidian. */ pictures: boolean; /** Cómo empieza la primera hoja. */ first?: FirstPage; /** Papeles propios. */ own: OwnPaper[] }
+/** Con qué empieza una hoja nueva: un papel, o uno propio con todo y contenido. */
+export type FirstPage = Partial<PaperLook> & { ink?: string };
 export type ToInk = { do: 'start'; start: InkStart } | { do: 'answer'; n: number; value?: string; error?: string } | { do: 'save' } | { do: 'done' };
 
 export const PAPERS = paperSchema.options;
 export const paperNames: Record<(typeof PAPERS)[number], string> = { blank: 'En blanco', lined: 'Rayado', grid: 'Cuadriculado', dots: 'Punteado', cornell: 'Cornell', gratitude: 'Gratitud', reflect: 'Reflexión', travel: 'Viaje', creative: 'Creativo' };
 export const paperTones = { light: { name: 'Claro', fill: '#FAF8F1', rule: '#D6D5CB', soft: '#8B8B80' }, dark: { name: 'Oscuro', fill: '#141917', rule: '#2C3430', soft: '#7E877F' } } as const;
+/** Cómo es una hoja: fondo, color, tamaño y espacio entre líneas. */
+export type PaperLook = Pick<InkPage, 'paper' | 'tone' | 'tint' | 'size' | 'wide' | 'gap'>;
+export const lookOf = ({ paper, tone, tint, size, wide, gap }: PaperLook): PaperLook => ({ paper, tone, tint, size, wide, gap });
+/** Colores de papel. Los oscuros cambian también el tono de la tinta. */
+export const PAPER_TINTS: { name: string; tone: InkPage['tone']; tint?: string }[] = [
+  { name: 'Marfil', tone: 'light' }, { name: 'Blanco', tone: 'light', tint: '#FFFFFF' }, { name: 'Arena', tone: 'light', tint: '#F0E4CC' }, { name: 'Rosa', tone: 'light', tint: '#F6E3E2' }, { name: 'Salvia', tone: 'light', tint: '#E0EADD' }, { name: 'Cielo', tone: 'light', tint: '#DFE9F1' },
+  { name: 'Noche', tone: 'dark' }, { name: 'Negro', tone: 'dark', tint: '#0B0D0C' }, { name: 'Azul noche', tone: 'dark', tint: '#172033' }, { name: 'Vino', tone: 'dark', tint: '#2C1921' }, { name: 'Bosque', tone: 'dark', tint: '#14271D' }, { name: 'Pizarra', tone: 'dark', tint: '#2A2E33' },
+];
+const mix = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+export function paperColors(l: Pick<PaperLook, 'tone' | 'tint'>): { fill: string; rule: string; soft: string } {
+  const t = paperTones[l.tone]; if (!l.tint) return t;
+  const ink = l.tone === 'dark' ? '#F3F1EA' : '#1B201D'; return { fill: l.tint, rule: mix(l.tint, ink, 0.16), soft: mix(l.tint, ink, 0.5) };
+}
+export const PAPER_SIZES = ['a4', 'letter', 'square'] as const;
+export const paperSizeNames: Record<(typeof PAPER_SIZES)[number], string> = { a4: 'A4', letter: 'Carta', square: 'Cuadrada' };
+/** Medidas de una hoja: el lado corto siempre mide 1000. */
+export function pageSize(l: Pick<PaperLook, 'size' | 'wide'>): { w: number; h: number } {
+  const long = l.size === 'letter' ? 1294 : l.size === 'square' ? 1000 : PAGE.h; return l.wide ? { w: long, h: 1000 } : { w: 1000, h: long };
+}
+export const GAP = 48;
 /** Líneas o puntos de la hoja como un solo trazo. Los puntos son líneas de largo cero con punta redonda. */
-export function paperPath(paper: InkPage['paper']): string {
-  const gap = 48, top = 96; let d = '';
-  if (paper === 'lined') for (let y = top + gap; y < PAGE.h - 20; y += gap) d += `M0 ${y}H${PAGE.w}`;
-  if (paper === 'grid') { for (let y = gap; y < PAGE.h; y += gap) d += `M0 ${y}H${PAGE.w}`; for (let x = 20 + gap; x < PAGE.w; x += gap) d += `M${x} 0V${PAGE.h}`; }
-  if (paper === 'dots') for (let y = gap; y < PAGE.h; y += gap) for (let x = 20; x < PAGE.w; x += gap) d += `M${x} ${y}h0`;
-  const line = (y: number, x = 70, to = PAGE.w - 70) => `M${x} ${y}H${to}`, lines = (from: number, to: number, x?: number, end?: number) => { let l = ''; for (let y = from; y <= to; y += 58) l += line(y, x, end); return l; };
-  const box = (x: number, y: number, w: number, h: number) => `M${x + 16} ${y}h${w - 32}a16 16 0 0 1 16 16v${h - 32}a16 16 0 0 1 -16 16h${32 - w}a16 16 0 0 1 -16 -16v${32 - h}a16 16 0 0 1 16 -16Z`;
-  if (paper === 'cornell') d = `${line(150, 0, PAGE.w)}${line(1130, 0, PAGE.w)}M300 150V1130${lines(270, 1100, 330)}${lines(1240, 1380)}`;
+export function paperPath(l: Pick<PaperLook, 'paper' | 'size' | 'wide' | 'gap'>): string {
+  const { paper } = l, gap = l.gap ?? GAP, { w: W, h: H } = pageSize(l), top = 96; let d = '';
+  if (paper === 'lined') for (let y = top + gap; y < H - 20; y += gap) d += `M0 ${y}H${W}`;
+  if (paper === 'grid') { for (let y = gap; y < H; y += gap) d += `M0 ${y}H${W}`; for (let x = 20 + gap; x < W; x += gap) d += `M${x} 0V${H}`; }
+  if (paper === 'dots') for (let y = gap; y < H; y += gap) for (let x = 20; x < W; x += gap) d += `M${x} ${y}h0`;
+  // Los demás están trazados sobre una hoja A4 y se acomodan al tamaño elegido.
+  const X = (x: number) => Math.round((x * W) / PAGE.w), Y = (y: number) => Math.round((y * H) / PAGE.h), step = gap * 1.2;
+  const line = (y: number, x = 70, to = PAGE.w - 70) => `M${X(x)} ${Y(y)}H${X(to)}`, lines = (from: number, to: number, x = 70, end = PAGE.w - 70) => { let q = ''; for (let y = Y(from); y <= Y(to) + 1; y += step) q += `M${X(x)} ${Math.round(y)}H${X(end)}`; return q; };
+  const box = (x0: number, y0: number, w0: number, h0: number) => { const x = X(x0), y = Y(y0), w = X(w0), h = Y(h0); return `M${x + 16} ${y}h${w - 32}a16 16 0 0 1 16 16v${h - 32}a16 16 0 0 1 -16 16h${32 - w}a16 16 0 0 1 -16 -16v${32 - h}a16 16 0 0 1 16 -16Z`; };
+  if (paper === 'cornell') d = `${line(150, 0, PAGE.w)}${line(1130, 0, PAGE.w)}M${X(300)} ${Y(150)}V${Y(1130)}${lines(270, 1100, 330)}${lines(1240, 1380)}`;
   if (paper === 'gratitude') d = `${[250, 460, 670].map((y) => lines(y, y + 60, 130)).join('')}${lines(930, 1050)}${lines(1210, 1330)}`;
   if (paper === 'reflect') d = [190, 490, 790, 1090].map((y) => lines(y, y + 180)).join('');
   if (paper === 'travel') d = `${line(150, 70, 560)}${line(150, 620)}${box(70, 200, 860, 520)}${lines(860, 1000, 70, 470)}${lines(860, 1000, 530)}${lines(1160, 1340)}`;
@@ -48,9 +72,9 @@ export function paperPath(paper: InkPage['paper']): string {
   return d;
 }
 /** Palabras impresas en la hoja: `y` es la línea donde se apoyan. */
-export function paperText(paper: InkPage['paper']): { x: number; y: number; size: number; text: string }[] {
-  const t = (x: number, y: number, text: string, size = 30) => ({ x, y, size, text });
-  switch (paper) {
+export function paperText(l: Pick<PaperLook, 'paper' | 'size' | 'wide'>): { x: number; y: number; size: number; text: string }[] {
+  const { w: W, h: H } = pageSize(l), t = (x: number, y: number, text: string, size = 30) => ({ x: Math.round((x * W) / PAGE.w), y: Math.round((y * H) / PAGE.h), size, text });
+  switch (l.paper) {
     case 'cornell': return [t(70, 105, 'Tema'), t(70, 205, 'Ideas clave'), t(330, 205, 'Notas'), t(70, 1185, 'Resumen')];
     case 'gratitude': return [t(70, 130, 'Hoy agradezco', 46), t(70, 250, '1'), t(70, 460, '2'), t(70, 670, '3'), t(70, 865, 'Lo mejor del día'), t(70, 1145, 'Alguien que me hizo bien')];
     case 'reflect': return [t(70, 125, 'Lo que pasó'), t(70, 425, 'Cómo me sentí'), t(70, 725, 'Lo que aprendí'), t(70, 1025, 'Lo que me llevo')];
@@ -61,6 +85,8 @@ export function paperText(paper: InkPage['paper']): { x: number; y: number; size
 
 export const PEN_COLORS = ['#1B201D', '#2F4A7D', '#A83F4C', '#2E7354', '#A8792F', '#6B5490', '#F3F1EA', '#A3AEDD', '#DDA0B0', '#8CCBAA', '#D9C08C'];
 export const penColorNames = ['Tinta', 'Azul', 'Vino', 'Verde', 'Ocre', 'Ciruela', 'Marfil', 'Lavanda', 'Rosa', 'Jade', 'Dorado'];
+/** Colores para la portada de un cuaderno. */
+export const BOOK_COLORS = [{ name: 'Verde', hex: '#2F5D4C' }, { name: 'Azul', hex: '#34507A' }, { name: 'Vino', hex: '#7D3843' }, { name: 'Ocre', hex: '#8A6A35' }, { name: 'Ciruela', hex: '#5B4A78' }, { name: 'Pizarra', hex: '#4A5557' }, { name: 'Terracota', hex: '#94573F' }];
 /** Grosor mínimo, máximo e inicial de cada punta, y qué tan opaca empieza. */
 export const inkSizes: Record<InkTool, { min: number; max: number; start: number; alpha: number }> = {
   pen: { min: 1.5, max: 14, start: 3.5, alpha: 1 }, pencil: { min: 2, max: 18, start: 4, alpha: 0.75 }, fountain: { min: 3, max: 26, start: 7, alpha: 1 },
@@ -229,6 +255,12 @@ export function transform(sheet: InkSheet, ids: Set<string>, m: Shift): InkSheet
       const z = hold(k, 24 / Math.min(t.w, t.h), 4000 / Math.max(t.w, t.h)), w = t.w * z, h = t.h * z, cx = t.x + t.w / 2, cy = t.y + t.h / 2;
       return { ...t, w, h, x: two(X(cx, cy) - w / 2), y: two(Y(cx, cy) - h / 2), r: spin(t.r) };
     }) };
+}
+
+/** Si la hoja cambia de tamaño, lo que ya tenía se reduce parejo hasta caber. */
+export function fitSheet(s: InkSheet, l: Pick<PaperLook, 'size' | 'wide'>): InkSheet {
+  const all = new Set([...s.strokes, ...s.texts, ...s.items].map((x) => x.id)), b = selectionBox(s, all), { w, h } = pageSize(l); if (!b) return s;
+  const k = Math.min(1, w / Math.max(1, b.x + b.w), h / Math.max(1, b.y + b.h)); return k > 0.999 ? s : transform(s, all, { k });
 }
 
 // Figuras ------------------------------------------------------------------------

@@ -5,7 +5,7 @@ import { Angry, Frown, Laugh, Meh, Smile, Check, ChevronDown, Flame, Plus, X } f
 import { shownWidgets,
   activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, parseQuick, progressOn, ruleText, scheduleOn, stepText, streakOf, targetOn, timeText, valueOn, weekStart, widgetHabit,
   type Habit, type QuickItem,
-} from '@habitos/core';
+  shownEntries, } from '@habitos/core';
 import { TimeField } from './TimeField';
 import { Dial, PctRing, YearMap } from './marks';
 import { RoutinesCard } from './Routines';
@@ -235,7 +235,7 @@ function Streaks({ habits }: { habits: Habit[] }) {
 
 export function OneLine() {
   const { state, today, c } = useUi();
-  const text = state.entries.find((l) => l.line && l.day === today)?.text ?? '', past = state.entries.filter((l) => l.line && l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
+  const text = state.entries.find((l) => l.line && l.day === today)?.text ?? '', past = shownEntries(state).filter((l) => l.line && l.day < today).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 3);
   return <Panel title="Una línea al día" meta={text ? 'guardada' : undefined}><Area value={text} onChange={(t) => store.setLine(today, t)} label="¿Qué vale la pena recordar de hoy?" placeholder="¿Qué vale la pena recordar de hoy?" />
     {past.map((l) => <Text key={l.id} dim size={15}><Small style={{ color: c.label }}>{formatDay(l.day, { weekday: 'short', day: 'numeric' })}</Small> {l.text}</Text>)}</Panel>;
 }

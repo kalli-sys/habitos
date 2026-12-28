@@ -3,7 +3,7 @@ import { AppState as Lifecycle, KeyboardAvoidingView, Platform, Pressable, Scrol
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowDown, ArrowUp, Bold, CalendarDays, Camera, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, Map as MapIcon, MapPin, Mic, Minus, Music, NotebookText, Paperclip, Plus, Quote, Signature, Smile, SmilePlus, Sparkles, Tag, Trash2, Type, X, type LucideIcon } from 'lucide-react-native';
-import { applyFormat, blockNames, blocksOf, dayLabel, fileInfo, formatDay, isBlank, lineAs, lineOf, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, recount, sourceAt, tagsOf, TEMPLATES, withVersion, type BlockType, type Entry, type Notebook } from '@habitos/core';
+import { applyFormat, blockNames, blocksOf, dayLabel, fileInfo, firstPage, formatDay, isBlank, isHidden, lineAs, lineOf, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, recount, sourceAt, tagsOf, TEMPLATES, withVersion, type BlockType, type Entry, type Notebook } from '@habitos/core';
 import { book, Calendar, Clip, cover as fill, More, Mosaic, Photo, Recorder, Serif, Viewer } from './Journal';
 import { capital, MOODS } from './panels';
 import { link, openNote } from './obsidian';
@@ -15,6 +15,7 @@ import { Chip, Inset, Small, s, success, Text, typeface, useUi } from './ui';
 import { InkScreen, Leaf } from './Ink';
 import { NotebookSheet } from './Notebooks';
 import { Pages } from './Pages';
+import { usePrivate } from './Pin';
 import { locate, type Located } from './locate';
 import { PlaceSheet } from './Places';
 
@@ -32,6 +33,11 @@ export function EntryPage({ start, isNew = false, ink: inkFirst = false }: { sta
   const [e, setE] = useState(start), [spot, setSpot] = useState<Spot | null>(null), [titled, setTitled] = useState(false), [status, setStatus] = useState(''), [error, setError] = useState('');
   const [sheet, setSheet] = useState<'' | 'icon' | 'insert' | 'media' | 'cover' | 'more' | 'versions' | 'sure' | 'place' | 'book'>(''), [menu, setMenu] = useState<number | null>(null), [recording, setRecording] = useState(false), [busy, setBusy] = useState(false), [shot, setShot] = useState<number | null>(null), [ink, setInk] = useState<number | null>(inkFirst ? 0 : null);
   const now = useRef(start), base = useRef(start), timer = useRef<ReturnType<typeof setTimeout>>(undefined), kept = useRef(isNew), sel = useRef({ start: 0, end: 0 }), keys = useRef(0), gone = useRef(false);
+
+  // Al cerrarse lo privado, la entrada se guarda y se cierra.
+  const open = usePrivate(), was = useRef(open), shut = !open && isHidden(state, e.notebook), leave = useRef(() => {});
+  useEffect(() => { leave.current = () => { flush(); back(); }; });
+  useEffect(() => { const closed = was.current && !open; was.current = open; if (closed && shut) leave.current(); }, [open, shut]);
 
   function flush(): boolean {
     if (timer.current === undefined) return !error;
@@ -200,7 +206,7 @@ export function EntryPage({ start, isNew = false, ink: inkFirst = false }: { sta
         <Inset><SheetRow bad icon={Trash2} label="Eliminar entrada" run={() => setSheet('sure')} /></Inset></Sheet>}
       {sheet === 'sure' && <Sheet title="¿Eliminar esta entrada?" onClose={() => setSheet('')}><Inset><SheetRow bad icon={Trash2} label="Sí, eliminar esta entrada" run={drop} /><SheetRow label="Cancelar" run={() => {}} /></Inset></Sheet>}
       {sheet === 'versions' && <Sheet title="Versiones anteriores" onClose={() => setSheet('')}>{e.versions.map((v, i) => <Inset key={v.at + i} title={new Date(v.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}><View style={{ padding: 16 }}><Text dim numberOfLines={3}>{[v.title, plainText(v.text)].filter(Boolean).join('. ')}</Text></View><SheetRow label="Recuperar" run={() => { const o = now.current; kept.current = true; set(withVersion({ ...o, title: v.title, text: v.text.split('\n').filter((l) => { const id = lineOf(l).id; return !id || o.photos.includes(id) || o.files.some((f) => f.id === id); }).join('\n') }, o)); toast('Versión recuperada', () => set({ title: o.title, text: o.text, versions: o.versions })); }} /></Inset>)}</Sheet>}
-      {ink !== null && <InkScreen paper={state.notebooks.find((n) => n.id === e.notebook)?.paper} pages={e.pages} at={ink} onPages={(pages) => { set({ pages }); flush(); }} onDone={inkDone} />}
+      {ink !== null && <InkScreen first={firstPage(state, e.notebook)} place={e.geo} pages={e.pages} at={ink} onPages={(pages) => { set({ pages }); flush(); }} onDone={inkDone} />}
       {menu !== null && <Sheet title={blockNames[lineOf(rows[menu] ?? '').type]} onClose={() => setMenu(null)}><Inset><SheetRow icon={ArrowUp} label="Subir" run={() => move(menu, -1)} /><SheetRow icon={ArrowDown} label="Bajar" run={() => move(menu, 1)} /><SheetRow icon={Plus} label="Escribir debajo" run={() => { const all = lines(); all.splice(menu + 1, 0, ''); write(all); focus(menu + 1, 0); }} /></Inset><Inset><SheetRow bad icon={Trash2} label="Eliminar" run={() => remove(menu)} /></Inset></Sheet>}
       {shot !== null && shot >= 0 && <Viewer photos={e.photos} at={shot} onClose={() => setShot(null)} />}
     </KeyboardAvoidingView>

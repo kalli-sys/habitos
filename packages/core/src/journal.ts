@@ -1,4 +1,5 @@
 import { addDays, diffDays, monthStart, type DayKey } from './dates';
+import { lookOf, type FirstPage } from './ink';
 import type { Entry, Notebook } from './schema';
 import type { AppState } from './store';
 import { boardPhotos } from './vision';
@@ -9,8 +10,10 @@ export const newEntry = (id: string, day: DayKey, patch: Partial<Entry> = {}): E
 export const isBlank = (e: Entry) => !e.title.trim() && !e.text.trim() && !e.photos.length && !e.audios.length && !e.files.length && !e.pages.length && !e.place?.trim() && !e.song?.title.trim();
 
 /** Fotos, audios y hojas en uso. Todo lo demás se puede borrar del dispositivo. */
-export function usedFiles(s: Pick<AppState, 'boards' | 'entries'>): Set<string> {
+export function usedFiles(s: Pick<AppState, 'boards' | 'entries'> & Partial<Pick<AppState, 'notebooks' | 'papers'>>): Set<string> {
   const used = boardPhotos(s.boards);
+  for (const n of s.notebooks ?? []) if (n.cover) used.add(n.cover);
+  for (const p of s.papers ?? []) { if (p.ink) used.add(p.ink); p.photos?.forEach((x) => used.add(x)); }
   for (const e of s.entries) { e.photos.forEach((p) => used.add(p)); e.audios.forEach((a) => used.add(a.id)); e.files.forEach((f) => used.add(f.id)); e.pages.forEach((p) => { if (p.ink) used.add(p.ink); p.photos?.forEach((x) => used.add(x)); p.old?.forEach((o) => used.add(o.ink)); }); }
   return used;
 }
@@ -147,6 +150,17 @@ export const TEMPLATES: { name: string; icon: string; title: string; text: strin
   { name: 'Idea', icon: '💡', title: '', text: '> Lo que se me ocurrió\n\n## Por qué me gusta\n' },
 ];
 /** Cómo empieza una entrada nueva de un cuaderno. */
+/** Las entradas que se pueden mostrar en cualquier parte: las de cuadernos privados solo se ven dentro de ellos. */
+export function shownEntries(s: Pick<AppState, 'entries' | 'notebooks'>): Entry[] {
+  const hidden = new Set(s.notebooks.filter((n) => n.hidden).map((n) => n.id));
+  return hidden.size ? s.entries.filter((e) => !e.notebook || !hidden.has(e.notebook)) : s.entries;
+}
+/** Cómo empieza la primera hoja a mano de un cuaderno. */
+export function firstPage(s: Pick<AppState, 'notebooks' | 'papers'>, notebook?: string): FirstPage | undefined {
+  const n = s.notebooks.find((x) => x.id === notebook), own = s.papers.find((p) => p.id === n?.own);
+  return own ? { ...lookOf(own), ink: own.ink } : n?.paper && { paper: n.paper };
+}
+export const isHidden = (s: Pick<AppState, 'notebooks'>, notebook?: string) => Boolean(notebook && s.notebooks.some((n) => n.id === notebook && n.hidden));
 export function notebookStart(n?: Notebook): Partial<Entry> {
   const t = TEMPLATES.find((x) => x.name === n?.template);
   return n ? { notebook: n.id, ...(t && { title: t.title, icon: t.icon, text: t.text }) } : {};

@@ -91,5 +91,15 @@ export class MapSurface {
   showHere(at: Geo) { (this.here ??= this.dot('here')).setLngLat([at.lng, at.lat]).addTo(this.map); this.goTo(at); }
   goTo(at: Geo) { this.map.easeTo({ center: [at.lng, at.lat], zoom: Math.max(this.map.getZoom(), this.streets ? 14 : 7), duration: this.o.still ? 0 : 500 }); }
   zoom(by: number) { this.map.easeTo({ zoom: this.map.getZoom() + by, duration: this.o.still ? 0 : 250 }); }
+  /** Una imagen de lo que se ve, con el crédito que piden los datos de las calles. */
+  async snap(): Promise<{ url: string; w: number; h: number }> {
+    const c = await new Promise<HTMLCanvasElement>((ok) => {
+      const take = () => { const src = this.map.getCanvas(), k = Math.min(1, 1400 / Math.max(src.width, src.height)), out = document.createElement('canvas'); out.width = Math.round(src.width * k); out.height = Math.round(src.height * k); out.getContext('2d')!.drawImage(src, 0, 0, out.width, out.height); ok(out); };
+      // El lienzo del mapa solo tiene contenido en el instante en que se dibuja.
+      this.map.once('render', take); this.map.triggerRepaint();
+    });
+    if (this.streets) { const x = c.getContext('2d')!, z = Math.max(11, c.width / 60), text = '© OpenStreetMap © OpenMapTiles'; x.font = `${z}px sans-serif`; const w = x.measureText(text).width; x.fillStyle = this.o.theme === 'dark' ? 'rgba(18,22,20,.75)' : 'rgba(255,255,255,.75)'; x.fillRect(c.width - w - z, c.height - z * 1.7, w + z, z * 1.7); x.fillStyle = this.o.theme === 'dark' ? '#C9CEC9' : '#3A423D'; x.fillText(text, c.width - w - z / 2, c.height - z * 0.55); }
+    return { url: c.toDataURL('image/jpeg', 0.88), w: c.width, h: c.height };
+  }
   destroy() { this.gone = true; removeEventListener('online', this.retry); this.map.remove(); }
 }

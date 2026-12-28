@@ -1,9 +1,9 @@
 import { dayOf, type DayKey } from './dates';
-import { isBlank, newEntry } from './journal';
+import { isBlank, isHidden, newEntry } from './journal';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
 import { z } from 'zod';
 import { sleptHours } from './day';
-import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, notebookSchema, routineSchema, sleepSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type MapNode, type Notebook, type Routine, type Settings, type WidgetPlace } from './schema';
+import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, notebookSchema, ownPaperSchema, routineSchema, sleepSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type MapNode, type Notebook, type OwnPaper, type Routine, type Settings, type WidgetPlace } from './schema';
 
 export type AppState = Omit<z.infer<typeof stateSchema>, 'habits' | 'logs'> & { habits: Habit[]; logs: Log[] };
 
@@ -12,7 +12,7 @@ export interface KeyValue { get(key: string): string | null; set(key: string, va
 
 export const emptyState = (): AppState => ({
   version: 1, settings: { name: '', theme: 'dark', motion: 'system' }, habits: [], logs: [],
-  sleep: [], checkins: [], lines: [], entries: [], notebooks: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [], trips: [],
+  sleep: [], checkins: [], lines: [], entries: [], notebooks: [], papers: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [], trips: [],
 });
 
 const KEY = 'habitos.state';
@@ -37,6 +37,8 @@ export interface Store {
   /** Guarda la entrada; en blanco, la quita. Una entrada nueva marca el hábito de escritura vinculado. */
   saveEntry(e: Entry): void;
   removeEntry(id: string): void;
+  savePaper(p: OwnPaper): void;
+  removePaper(id: string): void;
   saveNotebook(n: Notebook): void;
   /** Quita el cuaderno. Sus entradas se quedan en el diario, sin cuaderno. */
   removeNotebook(id: string): void;
@@ -148,7 +150,7 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
     saveEntry(e) {
       const old = state.entries.find((x) => x.id === e.id);
       if (isBlank(e)) { if (old) store.removeEntry(e.id); return; }
-      const next: Entry = { ...e, at: e.at || stamp(), updatedAt: stamp(), logId: old?.logId };
+      const next: Entry = { ...e, at: e.at || stamp(), updatedAt: stamp(), logId: old?.logId, ...(isHidden(state, e.notebook) && { line: undefined }) };
       check(entrySchema, next);
       let s = state;
       // Cambiar la fecha equivale a quitar la entrada de un día y escribirla en otro.
@@ -176,8 +178,17 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
       check(notebookSchema, next);
       if (state.notebooks.some((x) => x.id !== n.id && x.name.toLocaleLowerCase('es') === next.name.toLocaleLowerCase('es'))) throw new Error('Ya tienes un cuaderno con ese nombre');
       if (state.notebooks.length >= 40 && !state.notebooks.some((x) => x.id === n.id)) throw new Error('Puedes tener hasta 40 cuadernos');
-      commit({ ...state, notebooks: put(state.notebooks, next, (x) => x.id === n.id) });
+      // Lo privado tampoco se asoma en «Una línea al día».
+      commit({ ...state, notebooks: put(state.notebooks, next, (x) => x.id === n.id), entries: next.hidden ? state.entries.map((e) => (e.notebook === n.id && e.line ? { ...e, line: undefined, updatedAt: stamp() } : e)) : state.entries });
     },
+    savePaper(p) {
+      const next = { ...p, name: p.name.trim(), updatedAt: stamp() };
+      check(ownPaperSchema, next);
+      if (state.papers.some((x) => x.id !== p.id && x.name.toLocaleLowerCase('es') === next.name.toLocaleLowerCase('es'))) throw new Error('Ya tienes un papel con ese nombre');
+      if (state.papers.length >= 40 && !state.papers.some((x) => x.id === p.id)) throw new Error('Puedes tener hasta 40 papeles propios');
+      commit({ ...state, papers: put(state.papers, next, (x) => x.id === p.id) });
+    },
+    removePaper: (id) => commit({ ...state, papers: state.papers.filter((p) => p.id !== id) }),
     removeNotebook: (id) => commit({ ...state, notebooks: state.notebooks.filter((n) => n.id !== id), entries: state.entries.map((e) => (e.notebook === id ? { ...e, notebook: undefined, updatedAt: stamp() } : e)) }),
     setScore(day, area, score) {
       // La primera calificación del día parte de la evaluación anterior.

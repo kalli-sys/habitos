@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ALargeSmall, ArrowDown, ArrowUp, Bold, CalendarDays, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, Map as MapIcon, MapPin, Mic, Minus, Music, NotebookText as NotebookIcon, Paperclip, Plus, Quote, Signature, Smile, SmilePlus, Sparkles, Square, Tag, Text, Trash2, X, type LucideIcon } from 'lucide-react';
-import { blockNames, clock, dayLabel, entryName, fileInfo, formatDay, INK_READY, isBlank, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, tagsOf, TEMPLATES, VAULT_DIR, withVersion, type BlockType, type Entry, type Notebook, type TextBlock } from '@habitos/core';
+import { blockNames, clock, dayLabel, entryName, fileInfo, firstPage, formatDay, INK_READY, isBlank, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, tagsOf, TEMPLATES, VAULT_DIR, withVersion, type BlockType, type Entry, type Notebook, type TextBlock } from '@habitos/core';
 import { importAudio, useRecorder } from './audio';
 import { BlockEditor, type Active } from './block-editor';
 import { useUi } from './context';
@@ -15,7 +15,7 @@ import { MOODS } from './panels';
 import { getPhoto } from './photos';
 import { Pages } from './Pages';
 import { useLocate } from './locate';
-import { PlaceSheet } from './Places';
+import { MapPicker, PlaceSheet } from './Places';
 
 const kinds: [BlockType, LucideIcon, string][] = [['text', Text, 'Escribe sin formato'], ['title', Heading1, 'Encabezado grande'], ['sub', Heading2, 'Encabezado de sección'], ['item', List, 'Puntos'], ['num', ListOrdered, 'Pasos en orden'], ['quote', Quote, 'Una frase o pregunta'], ['note', Sparkles, 'Un recuadro que resalta'], ['rule', Minus, 'Una línea entre secciones']];
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -30,6 +30,8 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
   const [sheet, setSheet] = useState<'' | 'icon' | 'more' | 'versions' | 'place' | 'book'>(''), [props, setProps] = useState(false), [ink, setInk] = useState<number | null>(leaf ?? null), [shot, setShot] = useState<number | null>(null), [doc, setDoc] = useState<string | null>(null), [sure, setSure] = useState(false);
   const root = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null), title = useRef<HTMLTextAreaElement>(null), pick = useRef<HTMLInputElement>(null), sound = useRef<HTMLInputElement>(null), editor = useRef<BlockEditor | null>(null);
   const now = useRef(start), timer = useRef<ReturnType<typeof setTimeout>>(undefined), kept = useRef(isNew), docs = useRef(new Map(start.files.map((f) => [f.id, f]))), target = useRef<'body' | 'cover'>('body');
+
+  const [mapping, setMapping] = useState<{ done: (v: { id: string; w: number; h: number } | null) => void } | null>(null), [files] = useState(() => ({ ...inkFiles, map: () => new Promise<{ id: string; w: number; h: number } | null>((done) => setMapping({ done })) }));
 
   function flush(): boolean {
     if (timer.current === undefined) return !error;
@@ -148,7 +150,8 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
       <input ref={pick} type="file" multiple hidden onChange={(x) => { const f = [...(x.target.files ?? [])]; x.target.value = ''; if (f.length) void add(f, target.current); }} />
       <input ref={sound} type="file" accept="audio/*" hidden onChange={(x) => { const f = x.target.files?.[0]; x.target.value = ''; if (f) void importAudio(f).then((c) => set({ audios: [...now.current.audios, c] })).catch((y: Error) => toast(y.message)); }} />
       {sheet === 'book' && <NotebookSheet notebook={null} onSaved={(notebook) => set({ notebook })} onClose={() => setSheet('')} />}
-      {ink !== null && <Ink paper={state.notebooks.find((n) => n.id === e.notebook)?.paper} start={e.pages} at={ink} files={inkFiles} onPages={onPages} onDone={inkDone} notify={toast} />}
+      {ink !== null && <Ink first={firstPage(state, e.notebook)} own={{ list: state.papers, save: (p) => store.savePaper(p), remove: store.removePaper }} start={e.pages} at={ink} files={files} onPages={onPages} onDone={inkDone} notify={toast} />}
+      {mapping && <MapPicker at={e.geo} onDone={(v) => { mapping.done(v); setMapping(null); }} />}
       {sheet === 'icon' && <Sheet title="Icono de la página" onClose={() => setSheet('')}><div className="emoji-grid">{PAGE_ICONS.map((i) => <button key={i} aria-label={i} aria-pressed={e.icon === i} onClick={() => { set({ icon: i }); setSheet(''); }}>{i}</button>)}</div>
         <label className="field">O escribe otro emoji<input maxLength={16} value={e.icon ?? ''} onChange={(x) => { const all = [...new Intl.Segmenter('es', { granularity: 'grapheme' }).segment(x.target.value.trim())].map((s) => s.segment); set({ icon: all.at(-1) }); }} /></label>{e.icon && <button className="linkish" onClick={() => { set({ icon: undefined }); setSheet(''); }}>Quitar icono</button>}</Sheet>}
       {sheet === 'place' && <PlaceSheet e={e} set={set} onClose={() => setSheet('')} />}

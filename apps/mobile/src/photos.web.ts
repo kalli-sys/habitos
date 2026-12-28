@@ -11,6 +11,7 @@ async function keep(list: Parameters<typeof shrink>[0][]): Promise<Imported[]> {
   return out;
 }
 export const importPhotos = async (limit: number) => keep(await pick(limit));
+export async function saveImage(url: string): Promise<string> { const id = crypto.randomUUID(); memory.set(id, url); return id; }
 export async function takePhoto(): Promise<Imported[] | null> { const a = await shoot(); return a && keep(a); }
 export const audioUri = (id: string): string | null => memory.get(id) ?? null;
 export async function saveAudio(uri: string): Promise<string> { const id = crypto.randomUUID(); memory.set(id, uri); return id; }

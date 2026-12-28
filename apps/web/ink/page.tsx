@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { InkPage, InkStart, ToInk } from '@habitos/core';
+import type { InkPage, InkStart, OwnPaper, ToInk } from '@habitos/core';
 import { Ink, type InkFiles } from '../src/ui/Ink';
 import { pdfOf } from '../src/ui/pdf';
 
@@ -21,6 +21,7 @@ const files: InkFiles = {
   put: (json, id) => ask('put', { id, json }),
   photo: (id) => ask('photo', id),
   pick: async (limit) => JSON.parse((await ask('pick', limit)) ?? '[]') as { id: string; w: number; h: number }[],
+  map: async () => JSON.parse((await ask('map', null)) ?? 'null') as { id: string; w: number; h: number } | null,
   share: async (pages, kind) => { await ask('share', { kind, data: kind === 'pdf' ? await base64(await pdfOf(pages)) : await png(pages[0]!) }); },
 };
 
@@ -32,7 +33,8 @@ function Page({ start }: { start: InkStart }) {
   const [msg, setMsg] = useState<{ text: string; undo?: () => void } | null>(null);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);
   const [notify] = useState(() => (text: string, undo?: () => void) => setMsg({ text, undo })), [pages] = useState(() => (p: InkPage[]) => send('pages', p));
-  return <><Ink start={start.pages} at={start.at} paper={start.paper} files={files} onPages={pages} onDone={() => send('done')} notify={notify} />
+  const [mine, setMine] = useState(start.own), own = { list: mine, save: async (p: OwnPaper) => { await ask('own', p); setMine((l) => [...l.filter((x) => x.id !== p.id), p]); }, remove: (id: string) => { send('disown', id); setMine((l) => l.filter((x) => x.id !== id)); } };
+  return <><Ink start={start.pages} at={start.at} first={start.first} own={own} files={files} onPages={pages} onDone={() => send('done')} notify={notify} />
     <div className="toast-area"><div role="status">{msg && <div className="toast"><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Deshacer</button>}</div>}</div></div></>;
 }
 

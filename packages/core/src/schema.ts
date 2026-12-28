@@ -46,6 +46,8 @@ export const settingsSchema = z.object({
   writingHabit: z.uuid().optional(),
   /** Agrega la ubicación del dispositivo a cada entrada nueva. Apagado hasta que la persona lo pida. */
   placeNew: z.boolean().optional(),
+  /** PIN de los cuadernos privados: solo su huella, nunca el número. */
+  lock: z.object({ salt: z.string().max(80), hash: z.string().max(200), tries: z.number().int().min(0).optional(), until: z.number().optional(), reset: z.number().optional() }).optional(),
 });
 const stamp = z.string();
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -58,11 +60,19 @@ const file = z.string().min(1).max(80);
 export const geoSchema = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 /** Fondos de las hojas para escribir a mano. */
 export const paperSchema = z.enum(['blank', 'lined', 'grid', 'dots', 'cornell', 'gratitude', 'reflect', 'travel', 'creative']);
+const tint = z.string().regex(/^#[0-9A-F]{6}$/i);
+/** Cómo es una hoja. Sin `tint`, `size` o `gap` usa los de siempre: color del tono, A4 y 48. */
+const look = { paper: paperSchema, tone: z.enum(['light', 'dark']), tint: tint.optional(), size: z.enum(['a4', 'letter', 'square']).optional(), wide: z.boolean().optional(), gap: z.number().min(24).max(110).optional() };
+/** Un papel propio. Con `ink` incluye también lo que tenía escrito o pegado. */
+export const ownPaperSchema = z.object({ id: z.uuid(), name: z.string().trim().min(1, 'Escribe un nombre').max(40), ...look, ink: file.optional(), photos: z.array(file).max(200).optional(), updatedAt: stamp });
 /** Un cuaderno reúne entradas. Al eliminarlo, sus entradas se quedan en el diario. */
 export const notebookSchema = z.object({
   id: z.uuid(), name: z.string().trim().min(1, 'Escribe un nombre').max(40), icon: z.string().max(16),
   /** Con qué empiezan sus entradas nuevas y sus hojas a mano. */
-  template: z.string().max(40).optional(), paper: paperSchema.optional(), updatedAt: stamp,
+  template: z.string().max(40).optional(), paper: paperSchema.optional(), /** Papel propio con el que empiezan; tiene prioridad sobre `paper`. */ own: z.uuid().optional(),
+  color: tint.optional(), cover: file.optional(),
+  /** Privado: sus entradas solo se ven dentro de él y pide el PIN. */
+  hidden: z.boolean().optional(), updatedAt: stamp,
 });
 export const entrySchema = z.object({
   id: z.uuid(), day, title: z.string().max(120, 'Usa un título de 120 caracteres o menos'), text: z.string().max(50_000, 'Esta entrada ya es muy larga. Continúa en otra.'),
@@ -71,7 +81,7 @@ export const entrySchema = z.object({
   /** PDF, documentos y demás archivos, tal como se agregaron. */
   files: z.array(z.object({ id: file, name: z.string().min(1).max(200), type: z.string().max(120), size: z.number().min(0) })).max(20, 'Cada entrada admite 20 archivos').default([]),
   /** Hojas manuscritas en orden. Los trazos van en el archivo `ink`; `old` guarda cómo estaba la hoja en sesiones anteriores. */
-  pages: z.array(z.object({ id: z.uuid(), paper: paperSchema, tone: z.enum(['light', 'dark']), ink: file.optional(), /** Fotos pegadas en la hoja o en sus versiones anteriores. */ photos: z.array(file).max(200).optional(), old: z.array(z.object({ at: z.string(), ink: file })).max(5).optional() })).max(60, 'Cada entrada admite 60 hojas').default([]),
+  pages: z.array(z.object({ id: z.uuid(), ...look, ink: file.optional(), /** Fotos pegadas en la hoja o en sus versiones anteriores. */ photos: z.array(file).max(200).optional(), old: z.array(z.object({ at: z.string(), ink: file })).max(5).optional() })).max(60, 'Cada entrada admite 60 hojas').default([]),
   /** Emoji que identifica la página. */
   icon: z.string().max(16).optional(),
   mood: z.number().int().min(1).max(5).optional(), place: z.string().max(120).optional(),
@@ -147,6 +157,7 @@ export const stateSchema = z.object({
   lines: z.array(lineSchema).default([]),
   entries: z.array(entrySchema).default([]),
   notebooks: z.array(notebookSchema).default([]),
+  papers: z.array(ownPaperSchema).default([]),
   areas: z.array(wheelAreaSchema).min(3, 'La rueda necesita al menos 3 áreas').max(12).default(DEFAULT_AREAS),
   wheels: z.array(wheelSchema).default([]),
   goals: z.array(goalSchema).default([]),
@@ -158,6 +169,8 @@ export const stateSchema = z.object({
   widgets: z.array(widgetSchema).optional(),
 });
 export type Geo = z.infer<typeof geoSchema>;
+export type OwnPaper = z.infer<typeof ownPaperSchema>;
+export type Lock = NonNullable<Settings['lock']>;
 export type Notebook = z.infer<typeof notebookSchema>;
 export type Entry = z.infer<typeof entrySchema>;
 export type Board = z.infer<typeof boardSchema>;
