@@ -10,6 +10,8 @@ export interface InkFiles {
   get: (id: string) => Promise<string | undefined>;
   put: (json: string, id: string) => Promise<unknown>;
   share: (pages: HTMLCanvasElement[], kind: 'png' | 'pdf') => Promise<void>;
+  /** Al terminar, la imagen de cada hoja que cambió. La usa la app móvil para Obsidian. */
+  picture?: (page: HTMLCanvasElement, id: string) => Promise<unknown>;
 }
 export const newPage = (like?: InkPage): InkPage => ({ id: crypto.randomUUID(), paper: like?.paper ?? 'dots', tone: like?.tone ?? 'light' });
 
@@ -156,6 +158,7 @@ export function Ink({ start, at = 0, files, onPages, onDone, notify }: { start: 
     // Las hojas que se quedaron en blanco no se guardan.
     const kept = live.current.pages.filter((p) => { const s = sheets.current.get(p.id); return p.old?.length || (s ? !isBlankSheet(s) : Boolean(p.ink)); });
     if (kept.length !== live.current.pages.length || kept.some((p, n) => p !== live.current.pages[n])) onPages(kept);
+    if (files.picture) for (const p of kept) { const file = session.current.get(p.id), s = sheets.current.get(p.id); if (file && s) await files.picture(sheetCanvas(s, p, 1600), file).catch(() => {}); }
     onDone();
   }
 

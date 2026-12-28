@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { ChevronLeft, ChevronRight, FileText, Heart, LayoutGrid, List, Mic, Paperclip, Pause, PenLine, Play, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { addDays, byMonth, clock, entryName, findEntries, formatDay, MAX_AUDIO_SECONDS, monthEnd, monthStart, plainText, promptFor, tagsOf, weekday, type Entry } from '@habitos/core';
+import { Leaf } from './Ink';
 import { Pages } from './Pages';
 import { capital, MOODS } from './panels';
 import { audioUri, photoUri, saveAudio, useArrivals } from './photos';
@@ -59,6 +60,7 @@ function Listing({ entries, filter, compact }: { entries: Entry[]; filter?: stri
     return (
       <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`${formatDay(e.day)}: ${entryName(e)}${e.favorite ? ', favorita' : ''}`} onPress={() => router.push({ pathname: '/entrada', params: { id: e.id } })} style={({ pressed }) => ({ borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: `${c.ink}10`, backgroundColor: pressed ? c.raised : c.card })}>
         <Mosaic photos={e.photos} ratio={1.6} render={(id, _, more) => <><Photo id={id} style={cover} /><More n={more} /></>} />
+        {!e.photos.length && e.pages[0] && <Leaf page={e.pages[0]} top />}
         <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 16, gap: 7 }}>{Boolean(e.icon || title || !text) && <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>{e.icon && <RNText style={{ fontSize: 20 }}>{e.icon}</RNText>}{Boolean(title || !text) && <Serif size={23} style={{ flex: 1 }}>{title || entryName(e)}</Serif>}</View>}{text !== '' && (title ? <Text dim numberOfLines={2} style={{ lineHeight: 24 }}>{text}</Text> : <Serif size={21} numberOfLines={4} style={{ lineHeight: 29 }}>{text}</Serif>)}
           <View style={[s.row, { gap: 10, marginTop: 5 }]}><Small style={{ flex: 1 }}>{capital(formatDay(e.day, { weekday: 'long', day: 'numeric' }))}{e.place ? `, ${e.place}` : ''}</Small>{e.files.length > 0 && <Paperclip size={15} strokeWidth={1.6} color={c.ink3} />}{e.audios.length > 0 && <Mic size={15} strokeWidth={1.6} color={c.ink3} />}{e.favorite && <Heart size={15} color={c.label} fill={c.label} />}</View></View></Pressable>
     );

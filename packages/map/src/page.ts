@@ -15,7 +15,7 @@ const act = (m: ToMap) => {
     try { map = new MapSurface(document.getElementById('map')!, m.options, { pins: (v) => send('pins', v), area: (v, camera) => send('area', v, camera), pick: (v) => send('pick', v), streets: (v) => send('streets', v) }); send('ready'); } catch { send('failed'); }
   } else if (m.do === 'pins') map?.setPins(m.pins); else if (m.do === 'pick') map?.setPick(m.at); else if (m.do === 'here') map?.showHere(m.at); else if (m.do === 'go') map?.goTo(m.at); else if (m.do === 'theme') map?.setTheme(m.theme); else if (m.do === 'zoom') map?.zoom(m.by); else map?.fit();
 };
-Object.assign(window, { habitosMap: act });
+Object.assign(window, { habitosPage: act });
 // En el navegador llega por mensajes; solo se atiende a quien contiene esta página.
 addEventListener('message', (e) => { if (parent !== window && e.source === parent) act(e.data as ToMap); });
 // Mientras un dedo mueve el mapa, la pantalla que lo contiene no debe desplazarse.

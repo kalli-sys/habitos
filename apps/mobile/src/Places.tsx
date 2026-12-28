@@ -3,9 +3,10 @@ import { Linking, Pressable, ScrollView, Switch, Text as RNText, useWindowDimens
 import { useRouter } from 'expo-router';
 import { FileText, Heart, LocateFixed, Maximize, Minus, Plus, X, type LucideIcon } from 'lucide-react-native';
 import { entryName, findEntries, formatDay, placesOf, roundGeo, type Entry, type Geo, type MapPin } from '@habitos/core';
-import type { Camera } from '@habitos/map';
+import type { Camera, ToMap } from '@habitos/map';
 import { locate, nameOf } from './locate';
-import { MapFrame, type FrameHandle } from './MapFrame';
+import { mapPage } from './map-page';
+import { WebPage, type FrameHandle } from './WebPage';
 import { Hold, Pages } from './Pages';
 import { Fold } from './panels';
 import { Sheet } from './Sheet';
@@ -18,7 +19,7 @@ interface MapHandle { goTo: (at: Geo) => void }
 function MapView({ pins = [], pick, height, onPins, onArea, onPick, ref }: { pins?: MapPin[]; pick?: Geo | null; height: number; onPins?: (ids: string[]) => void; onArea?: (ids: string[]) => void; onPick?: (at: Geo) => void; ref?: Ref<MapHandle> }) {
   const { c, state, still, toast } = useUi(), hold = useContext(Hold), theme = state.settings.theme, choosing = pick !== undefined;
   const frame = useRef<FrameHandle>(null), camera = useRef<Camera>(undefined), [status, setStatus] = useState<'' | 'ready' | 'failed'>(''), [plain, setPlain] = useState(true), [busy, setBusy] = useState(false);
-  const send: FrameHandle['send'] = (m) => frame.current?.send(m), ready = status === 'ready';
+  const send = (m: ToMap) => frame.current?.send(m), ready = status === 'ready';
   useEffect(() => () => hold(false), [hold]);
   function hear(text: string) {
     let m: { map?: string; value: unknown; extra: unknown }; try { m = JSON.parse(text) as typeof m; } catch { return; }
@@ -41,7 +42,7 @@ function MapView({ pins = [], pick, height, onPins, onArea, onPick, ref }: { pin
   const tool = (I: LucideIcon, label: string, onPress: () => void, off = false) => <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={off} onPress={onPress} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}><I size={19} strokeWidth={1.7} color={c.ink} /></Pressable>;
   const credit = (label: string, url: string) => <Small size={11.5} accessibilityRole="link" style={{ color: c.ink2 }} onPress={() => void Linking.openURL(url).catch(() => {})}>{label}</Small>;
   return (
-    <View style={{ height, borderRadius: 24, overflow: 'hidden', backgroundColor: c.card, borderWidth: 1, borderColor: `${c.ink}10` }}><MapFrame ref={frame} onText={hear} />
+    <View style={{ height, borderRadius: 24, overflow: 'hidden', backgroundColor: c.card, borderWidth: 1, borderColor: `${c.ink}10` }}><WebPage html={mapPage} title="Mapa" ref={frame} onText={hear} />
       {status === 'failed' && <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', padding: 24 }}><Text dim>Este dispositivo no puede mostrar el mapa.</Text></View>}
       {ready && <><View style={{ position: 'absolute', right: 10, top: 10, borderRadius: 22, backgroundColor: `${c.card}E6`, borderWidth: 1, borderColor: `${c.ink}14` }}>
         {!choosing && tool(LocateFixed, 'Ver dónde estoy', () => void here(), busy)}{pins.length > 1 && tool(Maximize, 'Ver todo en el mapa', () => send({ do: 'fit' }))}{tool(Plus, 'Acercar', () => send({ do: 'zoom', by: 1 }))}{tool(Minus, 'Alejar', () => send({ do: 'zoom', by: -1 }))}</View>

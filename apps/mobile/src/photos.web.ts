@@ -21,6 +21,10 @@ export async function importDocs(): Promise<{ photos: string[]; files: Doc[]; bi
   return out;
 }
 export async function openDoc(d: Doc): Promise<boolean> { return memory.has(d.id); }
+export async function readInk(id: string): Promise<string | undefined> { const u = memory.get(id); return u ? (await fetch(u)).text() : undefined; }
+export async function saveInk(id: string, json: string): Promise<void> { memory.set(id, URL.createObjectURL(new Blob([json], { type: 'application/json' }))); }
+export async function savePicture(id: string, data: string): Promise<void> { memory.set(`${id}.png`, data); }
+export async function sharePage(kind: 'png' | 'pdf', data: string): Promise<void> { Object.assign(document.createElement('a'), { href: `data:application/octet-stream;base64,${data}`, download: `diario.${kind}` }).click(); }
 export const cleanPhotos = (_used: Set<string>, _now = false): void => {};
 export const useArrivals = () => 0;
 export const media: Media = {

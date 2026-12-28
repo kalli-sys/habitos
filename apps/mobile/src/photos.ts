@@ -57,7 +57,7 @@ export function cleanPhotos(used: Set<string>, now = false): void {
 }
 
 // Obsidian -------------------------------------------------------------------------
-const place = { photo: file, audio: sound, file: paper };
+const place = { photo: file, audio: sound, file: paper, page: (id: string) => new File(folder(), `${id}.png`) };
 /** El archivo de una entrada, para copiarlo a la carpeta de Obsidian. */
 export async function readMedia(kind: keyof typeof place, id: string): Promise<Uint8Array | null> { const f = place[kind](id); return f.exists ? f.bytes() : null; }
 /** Trae un adjunto de Obsidian. null si pesa demasiado. */
@@ -74,11 +74,23 @@ export async function takeMedia(name: string, size: number, read: () => Promise<
   } finally { if (temp.exists) temp.delete(); }
 }
 
+// Escritura a mano -------------------------------------------------------------------
+const paperInk = (id: string) => new File(folder(), `${id}.hoja`), pictureOf = (id: string) => new File(folder(), `${id}.png`);
+/** La hoja como texto, o undefined si no está en este dispositivo. */
+export async function readInk(id: string): Promise<string | undefined> { try { const f = paperInk(id); return f.exists ? await f.text() : undefined; } catch { return undefined; } }
+export async function saveInk(id: string, json: string): Promise<void> { await paperInk(id).write(json); }
+/** La imagen de la hoja, para la nota de Obsidian. */
+export async function savePicture(id: string, data: string): Promise<void> { await pictureOf(id).write(data, { encoding: 'base64' }); }
+export async function sharePage(kind: 'png' | 'pdf', data: string): Promise<void> {
+  const f = new File(Paths.cache, `diario.${kind}`); await f.write(data, { encoding: 'base64' });
+  await shareAsync(f.uri, { mimeType: kind === 'pdf' ? 'application/pdf' : 'image/png', dialogTitle: 'Hoja del diario' });
+}
+
 // Nube -----------------------------------------------------------------------------
 const arrived = new Set<() => void>(); let arrivals = 0;
 /** Vuelve a dibujar cuando llega un archivo desde la nube. */
 export const useArrivals = () => useSyncExternalStore((f) => { arrived.add(f); return () => { arrived.delete(f); }; }, () => arrivals);
-const paperInk = (id: string) => new File(folder(), `${id}.hoja`), spot = { ...place, ink: paperInk }, types = { photo: 'image/jpeg', audio: 'audio/mp4', file: 'application/octet-stream', ink: 'application/json' };
+const spot = { ...place, ink: paperInk }, types = { photo: 'image/jpeg', audio: 'audio/mp4', file: 'application/octet-stream', ink: 'application/json' };
 export const media: Media = {
   has: async (id, kind) => spot[kind](id).exists,
   async read(id, kind) { const f = spot[kind](id); if (!f.exists) return null; const u = await f.bytes(); return { body: u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength), type: types[kind] }; },

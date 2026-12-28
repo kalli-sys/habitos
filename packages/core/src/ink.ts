@@ -22,6 +22,10 @@ export type PenText = z.infer<typeof penTextSchema>;
 export type InkSheet = z.infer<typeof sheetSchema>;
 export type InkPage = Entry['pages'][number];
 
+/** Cómo empieza la pantalla de escribir en la app móvil, y lo que la app le dice. */
+export interface InkStart { pages: InkPage[]; at: number; theme: 'dark' | 'light'; still: boolean; prefs: string | null; /** Verdadero si al terminar hace falta la imagen de cada hoja, para Obsidian. */ pictures: boolean }
+export type ToInk = { do: 'start'; start: InkStart } | { do: 'answer'; n: number; value?: string; error?: string } | { do: 'save' } | { do: 'done' };
+
 export const PAPERS = ['blank', 'lined', 'grid', 'dots'] as const;
 export const paperNames: Record<(typeof PAPERS)[number], string> = { blank: 'En blanco', lined: 'Rayado', grid: 'Cuadriculado', dots: 'Punteado' };
 export const paperTones = { light: { name: 'Claro', fill: '#FAF8F1', rule: '#D6D5CB' }, dark: { name: 'Oscuro', fill: '#141917', rule: '#2C3430' } } as const;
@@ -91,6 +95,13 @@ export function strokePath(s: PenStroke): string {
 }
 /** El resaltador va siempre debajo de lo escrito. */
 export const inkOrder = (strokes: PenStroke[]) => [...strokes.filter((s) => s.tool === 'marker'), ...strokes.filter((s) => s.tool !== 'marker')];
+
+/** Une los trazos seguidos del mismo color, para mostrar una hoja llena con pocas piezas. */
+export function inkShapes(strokes: PenStroke[]): { d: string; color: string; alpha: number }[] {
+  const out: { d: string; color: string; alpha: number }[] = [];
+  for (const s of inkOrder(strokes)) { const d = strokePath(s), last = out[out.length - 1]; if (last && s.alpha === 1 && last.alpha === 1 && last.color === s.color) last.d += d; else out.push({ d, color: s.color, alpha: s.alpha }); }
+  return out;
+}
 
 // Selección ----------------------------------------------------------------------
 export interface Box { x: number; y: number; w: number; h: number }

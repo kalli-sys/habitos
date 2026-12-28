@@ -49,6 +49,12 @@ En Diario › Mapa se ven las entradas que tienen lugar. Las de la app de famili
 - La vista previa no puede pedir la ubicación ni descargar calles: ahí se usa el mapa general y el lugar se elige tocando.
 - Sin probar: las calles reales de OpenFreeMap (se simularon), el mapa y el permiso en teléfonos reales, y los nombres de lugar que da el teléfono.
 
+## Escritura a mano
+
+La pantalla para escribir es `apps/web/src/ui/Ink.tsx`. La app móvil muestra la misma dentro de un WebView y guarda las hojas en el teléfono; fuera de ella las dibuja con SVG (`apps/mobile/src/Ink.tsx`). Tras cambiar `Ink.tsx`, `ink-surface.ts`, `globals.css` o `packages/core/src/ink.ts`, corre `npm run ink -w @habitos/web` para crear de nuevo `apps/mobile/src/ink-page.ts`.
+
+En móvil, Obsidian recibe la imagen de las hojas que se escriban con la conexión encendida, no la de las anteriores. Sin probar con un Apple Pencil ni en teléfonos o tabletas reales.
+
 ## Cuentas, nube y app de familia
 
 Habitos compartirá el proyecto de Supabase y la cuenta con la app de familia. Para encenderlo:

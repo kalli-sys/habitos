@@ -1,7 +1,7 @@
 import { ScrollView, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookHeart, Droplet, Repeat2, Target, type LucideIcon } from 'lucide-react-native';
+import { BookHeart, Droplet, Repeat2, Signature, Target, type LucideIcon } from 'lucide-react-native';
 import { formatNumber, inGlasses, widgetHabit } from '@habitos/core';
 import { MoodPicker, QuickForm, useLogging } from '../src/panels';
 import { Text, Title, useUi } from '../src/ui';
@@ -20,7 +20,7 @@ export default function Screen() {
       <View style={{ gap: 12 }}><Title size={18}>¿Cómo te sientes?</Title><MoodPicker /></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {water && act(Droplet, inGlasses(water) ? 'Un vaso de agua' : `${formatNumber(water.step)} ${water.unit} de agua`, () => { log(water); router.back(); })}
-        {act(BookHeart, 'Entrada del diario', () => router.replace('/escribir'))}{act(Repeat2, 'Nuevo hábito', () => router.replace('/nuevo'))}{act(Target, 'Nueva meta', () => router.replace('/meta'))}
+        {act(BookHeart, 'Entrada del diario', () => router.replace('/escribir'))}{act(Signature, 'Escribir a mano', () => router.replace({ pathname: '/escribir', params: { ink: '1' } }))}{act(Repeat2, 'Nuevo hábito', () => router.replace('/nuevo'))}{act(Target, 'Nueva meta', () => router.replace('/meta'))}
       </View>
     </ScrollView>
   );

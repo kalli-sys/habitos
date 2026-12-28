@@ -54,7 +54,7 @@ function open(root: Directory): Folder {
     },
     async files() { const d = child(home(), VAULT_FILES), out = new Set<string>(); if (d) await walk(d, (_, path) => out.add(path.replace(/^\.(.+)\.icloud$/, '$1'))); return out; },
     audioExt: async () => 'm4a',
-    async put(f) { if (f.kind === 'page') return; const data = await readMedia(f.kind, f.id); if (!data) return; const d = makeDir(home(), VAULT_FILES); await fill(d, makeFile(d, f.name), data); },
+    async put(f) { const data = await readMedia(f.kind, f.id); if (!data) return; const d = makeDir(home(), VAULT_FILES); await fill(d, makeFile(d, f.name), data); },
     async take(name, id) {
       if (!elsewhere) { const all = new Map<string, File>(); await walk(root, (f, path) => { const n = path.split('/').pop()!; if (!all.has(n) || path.includes(`${VAULT_FILES}/`)) all.set(n, f); }); elsewhere = all; }
       const f = elsewhere.get(name); return f ? takeMedia(name, f.size, () => f.bytes(), id) : null;

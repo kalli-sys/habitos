@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState as Lifecycle, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, TextInput, View, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowDown, ArrowUp, Bold, CalendarDays, Camera, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, Map as MapIcon, MapPin, Mic, Minus, Music, Paperclip, Plus, Quote, Smile, SmilePlus, Sparkles, Tag, Trash2, Type, X, type LucideIcon } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Bold, CalendarDays, Camera, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, Map as MapIcon, MapPin, Mic, Minus, Music, Paperclip, Plus, Quote, Signature, Smile, SmilePlus, Sparkles, Tag, Trash2, Type, X, type LucideIcon } from 'lucide-react-native';
 import { applyFormat, blockNames, blocksOf, dayLabel, fileInfo, formatDay, isBlank, lineAs, lineOf, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, recount, sourceAt, tagsOf, TEMPLATES, withVersion, type BlockType, type Entry } from '@habitos/core';
 import { book, Calendar, Clip, cover as fill, More, Mosaic, Photo, Recorder, Serif, Viewer } from './Journal';
 import { capital, MOODS } from './panels';
@@ -12,6 +12,8 @@ import { IconButton } from './Routines';
 import { Sheet, SheetRow, useCloseSheet } from './Sheet';
 import { store } from './storage';
 import { Chip, Inset, Small, s, success, Text, typeface, useUi } from './ui';
+import { InkScreen, Leaf } from './Ink';
+import { Pages } from './Pages';
 import { locate, type Located } from './locate';
 import { PlaceSheet } from './Places';
 
@@ -23,11 +25,11 @@ const search = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerC
 interface Spot { i: number; at: number; key: number }
 
 /** Una entrada del diario: se lee y se escribe en el mismo lugar, por bloques. */
-export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: boolean }) {
+export function EntryPage({ start, isNew = false, ink: inkFirst = false }: { start: Entry; isNew?: boolean; /** Verdadero si empieza escribiendo a mano. */ ink?: boolean }) {
   const { state, today, c, toast, area } = useUi();
   const router = useRouter(), inset = useSafeAreaInsets(), back = () => (router.canGoBack() ? router.back() : router.replace('/diario'));
   const [e, setE] = useState(start), [spot, setSpot] = useState<Spot | null>(null), [titled, setTitled] = useState(false), [status, setStatus] = useState(''), [error, setError] = useState('');
-  const [sheet, setSheet] = useState<'' | 'icon' | 'insert' | 'media' | 'cover' | 'more' | 'versions' | 'sure' | 'place'>(''), [menu, setMenu] = useState<number | null>(null), [recording, setRecording] = useState(false), [busy, setBusy] = useState(false), [shot, setShot] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<'' | 'icon' | 'insert' | 'media' | 'cover' | 'more' | 'versions' | 'sure' | 'place'>(''), [menu, setMenu] = useState<number | null>(null), [recording, setRecording] = useState(false), [busy, setBusy] = useState(false), [shot, setShot] = useState<number | null>(null), [ink, setInk] = useState<number | null>(inkFirst ? 0 : null);
   const now = useRef(start), base = useRef(start), timer = useRef<ReturnType<typeof setTimeout>>(undefined), kept = useRef(isNew), sel = useRef({ start: 0, end: 0 }), keys = useRef(0), gone = useRef(false);
 
   function flush(): boolean {
@@ -131,6 +133,8 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
     } catch { toast('No se pudo agregar. Revisa el espacio de tu dispositivo.'); }
     setBusy(false);
   }
+  const handwrite = (at = now.current.pages.length) => { setSpot(null); setTitled(false); setInk(at); };
+  function inkDone() { setInk(null); if (inkFirst && isBlank(now.current)) back(); }
   /** Deja de escribir. La próxima edición vuelve a guardar una versión. */
   function done() { if (!flush()) return; setSpot(null); setTitled(false); base.current = now.current; kept.current = isBlank(now.current); }
   function drop() { clearTimeout(timer.current); timer.current = undefined; const old = now.current; gone.current = true; back(); store.removeEntry(old.id); toast('Entrada eliminada', () => store.saveEntry(old)); }
@@ -138,8 +142,8 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
 
   const placed = placedIn(e.text), front = e.photos.filter((p) => !placed.has(p)), loose = e.files.filter((f) => !placed.has(f.id)), rows = e.text.split('\n'), typing = Boolean(spot) || titled;
   const here = spot ? lineOf(rows[spot.i] ?? '') : null, slash = here?.type === 'text' ? /^\/([\p{L} ]*)$/u.exec(here.body)?.[1] : undefined, found = slash === undefined ? [] : kinds.filter(([t, , about]) => search(`${blockNames[t]} ${about}`).includes(search(slash.trim())));
-  const fresh = isNew && !typing && !e.title && !plainText(e.text) && !e.photos.length && !e.audios.length && !e.files.length;
-  const options = (to: 'body' | 'cover') => <Inset><SheetRow label="Elegir fotos" icon={ImagePlus} run={() => void add('photos', to)} /><SheetRow label="Tomar foto" icon={Camera} run={() => void add('camera', to)} />{to === 'body' && <SheetRow label="Elegir archivos" icon={FileText} run={() => void add('files', to)} />}</Inset>;
+  const fresh = isNew && !typing && !e.title && !plainText(e.text) && !e.photos.length && !e.audios.length && !e.files.length && !e.pages.length;
+  const options = (to: 'body' | 'cover') => <Inset><SheetRow label="Elegir fotos" icon={ImagePlus} run={() => void add('photos', to)} /><SheetRow label="Tomar foto" icon={Camera} run={() => void add('camera', to)} />{to === 'body' && <SheetRow label="Elegir archivos" icon={FileText} run={() => void add('files', to)} />}{to === 'body' && <SheetRow label="Escribir a mano" icon={Signature} run={() => handwrite()} />}</Inset>;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.bg, paddingTop: inset.top }}>
       <View style={[s.row, { paddingLeft: 6, paddingRight: 10, minHeight: 50, width: '100%', maxWidth: 740, alignSelf: 'center', gap: 0 }]}>
@@ -170,6 +174,7 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
           })}</View>
           {slash !== undefined && found.length > 0 && <View style={{ marginTop: 8 }}><Inset>{found.slice(0, 5).map(([t, I]) => <InsertRow key={t} icon={I} label={blockNames[t]} onPress={() => turn(t)} />)}</Inset></View>}
           {recording && <View style={{ marginTop: 16 }}><Recorder onClose={() => setRecording(false)} onClip={(x) => set({ audios: [...now.current.audios, x] })} /></View>}
+          {ink === null && e.pages.length > 0 && <View style={{ marginTop: 18 }}><Pages items={e.pages} label="lo escrito a mano" follow>{(shown, from) => shown.map((p, k) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Abrir la hoja ${from + k + 1} de ${e.pages.length}`} onPress={() => handwrite(from + k)} style={{ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: `${c.ink}14`, marginBottom: 14 }}><Leaf page={p} /></Pressable>)}</Pages></View>}
           {(loose.length > 0 || e.audios.length > 0) && <View style={{ gap: 8, marginTop: 18 }}>{loose.map((f) => <FileBlock key={f.id} file={f} onRemove={() => { const old = now.current.files; set({ files: old.filter((x) => x.id !== f.id) }); toast('Archivo quitado', () => set({ files: old })); }} />)}{e.audios.map((a) => <Clip key={a.id} {...a} onRemove={() => { const old = now.current.audios; set({ audios: old.filter((x) => x.id !== a.id) }); toast('Audio quitado', () => set({ audios: old })); }} />)}</View>}
           {fresh && <View style={{ marginTop: 34 }}><Inset title="Empieza con">{TEMPLATES.map((t) => <InsertRow key={t.name} emoji={t.icon} label={t.name} onPress={() => { set({ icon: t.icon, title: t.title, text: t.text }); }} />)}</Inset></View>}
           <Pressable accessible={false} onPress={toEnd} style={{ flexGrow: 1, minHeight: 120 }} />
@@ -193,6 +198,7 @@ export function EntryPage({ start, isNew = false }: { start: Entry; isNew?: bool
         <Inset><SheetRow bad icon={Trash2} label="Eliminar entrada" run={() => setSheet('sure')} /></Inset></Sheet>}
       {sheet === 'sure' && <Sheet title="¿Eliminar esta entrada?" onClose={() => setSheet('')}><Inset><SheetRow bad icon={Trash2} label="Sí, eliminar esta entrada" run={drop} /><SheetRow label="Cancelar" run={() => {}} /></Inset></Sheet>}
       {sheet === 'versions' && <Sheet title="Versiones anteriores" onClose={() => setSheet('')}>{e.versions.map((v, i) => <Inset key={v.at + i} title={new Date(v.at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}><View style={{ padding: 16 }}><Text dim numberOfLines={3}>{[v.title, plainText(v.text)].filter(Boolean).join('. ')}</Text></View><SheetRow label="Recuperar" run={() => { const o = now.current; kept.current = true; set(withVersion({ ...o, title: v.title, text: v.text.split('\n').filter((l) => { const id = lineOf(l).id; return !id || o.photos.includes(id) || o.files.some((f) => f.id === id); }).join('\n') }, o)); toast('Versión recuperada', () => set({ title: o.title, text: o.text, versions: o.versions })); }} /></Inset>)}</Sheet>}
+      {ink !== null && <InkScreen pages={e.pages} at={ink} onPages={(pages) => { set({ pages }); flush(); }} onDone={inkDone} />}
       {menu !== null && <Sheet title={blockNames[lineOf(rows[menu] ?? '').type]} onClose={() => setMenu(null)}><Inset><SheetRow icon={ArrowUp} label="Subir" run={() => move(menu, -1)} /><SheetRow icon={ArrowDown} label="Bajar" run={() => move(menu, 1)} /><SheetRow icon={Plus} label="Escribir debajo" run={() => { const all = lines(); all.splice(menu + 1, 0, ''); write(all); focus(menu + 1, 0); }} /></Inset><Inset><SheetRow bad icon={Trash2} label="Eliminar" run={() => remove(menu)} /></Inset></Sheet>}
       {shot !== null && shot >= 0 && <Viewer photos={e.photos} at={shot} onClose={() => setShot(null)} />}
     </KeyboardAvoidingView>
