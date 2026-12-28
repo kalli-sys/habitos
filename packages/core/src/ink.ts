@@ -86,7 +86,7 @@ export function paperText(l: Pick<PaperLook, 'paper' | 'size' | 'wide'>): { x: n
 export const PEN_COLORS = ['#1B201D', '#2F4A7D', '#A83F4C', '#2E7354', '#A8792F', '#6B5490', '#F3F1EA', '#A3AEDD', '#DDA0B0', '#8CCBAA', '#D9C08C'];
 export const penColorNames = ['Tinta', 'Azul', 'Vino', 'Verde', 'Ocre', 'Ciruela', 'Marfil', 'Lavanda', 'Rosa', 'Jade', 'Dorado'];
 /** Colores para la portada de un cuaderno. */
-export const BOOK_COLORS = [{ name: 'Verde', hex: '#2F5D4C' }, { name: 'Azul', hex: '#34507A' }, { name: 'Vino', hex: '#7D3843' }, { name: 'Ocre', hex: '#8A6A35' }, { name: 'Ciruela', hex: '#5B4A78' }, { name: 'Pizarra', hex: '#4A5557' }, { name: 'Terracota', hex: '#94573F' }];
+export const BOOK_COLORS = [{ name: 'Negro', hex: '#1B1C21' }, { name: 'Verde', hex: '#2F5D4C' }, { name: 'Azul', hex: '#34507A' }, { name: 'Vino', hex: '#7D3843' }, { name: 'Ocre', hex: '#8A6A35' }, { name: 'Ciruela', hex: '#5B4A78' }, { name: 'Pizarra', hex: '#4A5557' }, { name: 'Terracota', hex: '#94573F' }];
 /** Grosor mínimo, máximo e inicial de cada punta, y qué tan opaca empieza. */
 export const inkSizes: Record<InkTool, { min: number; max: number; start: number; alpha: number }> = {
   pen: { min: 1.5, max: 14, start: 3.5, alpha: 1 }, pencil: { min: 2, max: 18, start: 4, alpha: 0.75 }, fountain: { min: 3, max: 26, start: 7, alpha: 1 },

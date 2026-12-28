@@ -9,7 +9,7 @@ type Step = 'enter' | 'create' | 'recover' | 'code';
 const copy: Record<Step, [string, string]> = { enter: ['Entra a tu espacio', 'Entrar'], create: ['Crea tu cuenta', 'Crear cuenta'], recover: ['Recupera tu acceso', 'Enviar enlace'], code: ['Escribe tu código', 'Verificar'] };
 
 export default function Account() {
-  const { c, area } = useUi(), router = useRouter();
+  const { c } = useUi(), router = useRouter();
   const [step, setStep] = useState<Step>('enter'), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sent, setSent] = useState('');
   const done = () => (router.canGoBack() ? router.back() : router.replace('/ajustes')), change = (s: Step) => { setStep(s); setError(''); setSent(''); };
   const second = async () => { const { data } = await sb!.auth.mfa.getAuthenticatorAssuranceLevel(); return data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2'; };
@@ -44,7 +44,7 @@ export default function Account() {
         {(step === 'enter' || step === 'create') && <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete={step === 'enter' ? 'current-password' : 'new-password'} textContentType={step === 'enter' ? 'password' : 'newPassword'} onSubmitEditing={() => void submit()} />}
         {step === 'create' && <Text dim size={14}>Usa al menos 10 caracteres. Una frase corta es fácil de recordar.</Text>}
         {step === 'code' && <Field label="Código de 6 dígitos" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode" />}
-        {error !== '' && <Text accessibilityRole="alert" style={{ color: area('health') }}>{error}</Text>}
+        {error !== '' && <Text accessibilityRole="alert" style={{ color: c.bad }}>{error}</Text>}
         <Button label={busy ? 'Un momento…' : copy[step][1]} disabled={busy} onPress={() => void submit()} /></>}
       <Inset>{step === 'enter' ? <InsetRow label="Crear cuenta" onPress={() => change('create')} /> : <InsetRow label="Ya tengo cuenta" onPress={() => { if (step === 'code') void sb!.auth.signOut({ scope: 'local' }); change('enter'); }} />}{step === 'enter' && <InsetRow label="Olvidé mi contraseña" onPress={() => change('recover')} />}</Inset>
     </ScrollView>

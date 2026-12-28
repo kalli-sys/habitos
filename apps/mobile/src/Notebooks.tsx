@@ -25,7 +25,7 @@ export function NotebookSheet({ notebook, onSaved, onClose }: { notebook: Notebo
   return <Sheet title={pin ? 'PIN' : notebook ? 'Cambiar cuaderno' : 'Nuevo cuaderno'} onClose={onClose}><Form notebook={notebook} onSaved={onSaved} onPin={setPin} /></Sheet>;
 }
 function Form({ notebook, onSaved, onPin }: { onPin: (on: boolean) => void; notebook: Notebook | null; onSaved?: (id: string) => void }) {
-  const { c, toast, area, state } = useUi(), close = useCloseSheet();
+  const { c, toast, state } = useUi(), close = useCloseSheet();
   const [n, setN] = useState<Notebook>(() => notebook ?? { id: randomUUID(), name: '', icon: '📝', color: BOOK_COLORS[state.notebooks.length % BOOK_COLORS.length]!.hex, updatedAt: '' }), [error, setError] = useState(''), [icons, setIcons] = useState(false), [pin, setPin] = useState<'' | 'save' | 'change'>(''), ask = (p: typeof pin) => { setPin(p); onPin(p !== ''); };
   const set = (p: Partial<Notebook>) => { setN({ ...n, ...p }); setError(''); };
   function save() { try { store.saveNotebook(n); onSaved?.(n.id); close(); } catch (x) { setError((x as Error).message); ask(''); } }
@@ -45,7 +45,7 @@ function Form({ notebook, onSaved, onPin }: { onPin: (on: boolean) => void; note
       <Group label="Sus entradas empiezan con"><Chip label="En blanco" on={!n.template} onPress={() => set({ template: undefined })} />{TEMPLATES.map((t) => <Chip key={t.name} label={t.name} on={n.template === t.name} onPress={() => set({ template: t.name })} />)}</Group>
       <Group label="Papel para escribir a mano">{PAPERS.map((p) => <Chip key={p} label={paperNames[p]} on={!state.papers.some((x) => x.id === n.own) && (n.paper ?? 'dots') === p} onPress={() => set({ paper: p, own: undefined })} />)}{state.papers.map((p) => <Chip key={p.id} label={p.name} on={n.own === p.id} onPress={() => set({ own: p.id })} />)}</Group>
       <Inset><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12 }}><View style={{ flex: 1, gap: 2 }}><Text>Privado</Text><Small>Pide un PIN, y sus entradas solo se ven aquí dentro. No pasan a Obsidian.</Small></View><Switch accessibilityLabel="Privado" value={Boolean(n.hidden)} onValueChange={(v) => set({ hidden: v || undefined })} trackColor={{ true: c.glow, false: c.track }} thumbColor="#fff" ios_backgroundColor={c.track} /></View>{n.hidden && state.settings.lock && <InsetRow icon={KeyRound} label="Cambiar PIN" onPress={() => ask('change')} />}</Inset>
-      {error !== '' && <Text accessibilityRole="alert" style={{ color: area('health') }}>{error}</Text>}
+      {error !== '' && <Text accessibilityRole="alert" style={{ color: c.bad }}>{error}</Text>}
       <Pad lit label="Guardar" onPress={() => { if (n.hidden && !state.settings.lock && n.name.trim()) ask('save'); else save(); }} />
       {notebook && <Inset><SheetRow bad icon={Trash2} label="Eliminar cuaderno" run={drop} /></Inset>}
     </>

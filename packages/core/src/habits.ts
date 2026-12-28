@@ -95,9 +95,9 @@ export function targetOn(h: Habit, day: DayKey): number {
 const isCeiling = (k: HabitKind) => k === 'limit' || k === 'reduction';
 /** Se registra con un toque y no lleva cantidad. */
 export const isBinary = (k: HabitKind) => k === 'check' || k === 'abstain' || k === 'frequency';
-const isPeriodic = (r: Rule): r is Extract<Rule, { times: number }> => r.type === 'perWeek' || r.type === 'perMonth';
-const isPaused = (h: Habit, day: DayKey) => h.pauses.some((p) => p.from <= day && day <= p.to);
-const isActive = (h: Habit, day: DayKey) => day >= h.start && (!h.end || day <= h.end);
+export const isPeriodic = (r: Rule): r is Extract<Rule, { times: number }> => r.type === 'perWeek' || r.type === 'perMonth';
+export const isPaused = (h: Habit, day: DayKey) => h.pauses.some((p) => p.from <= day && day <= p.to);
+export const isActive = (h: Habit, day: DayKey) => day >= h.start && (!h.end || day <= h.end);
 
 /** `undefined` si no hay registro. En los límites, 0 es un registro válido. */
 export function valueOn(h: Habit, idx: LogIndex, day: DayKey): number | undefined {

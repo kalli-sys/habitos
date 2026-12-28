@@ -23,7 +23,7 @@ export const openNote = async (id: string): Promise<boolean> => {
 
 /** Conexión del diario con Obsidian, dentro de Ajustes. */
 export function Obsidian() {
-  const { area } = useUi(), s = useSyncExternalStore(link.subscribe, () => link.status), [error, setError] = useState(''), [sure, setSure] = useState(false);
+  const { c } = useUi(), s = useSyncExternalStore(link.subscribe, () => link.status), [error, setError] = useState(''), [sure, setSure] = useState(false);
   async function choose() { setError(''); try { const f = await chooseFolder(); if (f) await link.connect(f.vault, f.name, true); } catch (x) { setError((x as Error).message || 'No se pudo abrir esa carpeta.'); } }
   const again = () => { const f = lastFolder(); return f ? link.connect(f.vault, f.name, false) : choose(); };
   const note = !s.on ? 'Elige la carpeta de tu bóveda. Habitos solo usa una carpeta «Habitos» dentro de ella. Las notas se guardan como texto normal, sin cifrar.'
@@ -35,6 +35,6 @@ export function Obsidian() {
         {s.paused ? <InsetRow label="Volver a conectar" onPress={() => void again()} /> : <InsetRow label="Sincronizar ahora" value={s.busy ? 'Sincronizando…' : s.at && new Date(s.at).toLocaleTimeString('es-MX', { timeStyle: 'short' })} onPress={() => void link.run()} />}
         <InsetRow label={sure ? 'Sí, desconectar. Mis notas se quedan' : 'Desconectar'} onPress={() => { if (!sure) { setSure(true); return; } setSure(false); link.disconnect(); forgetFolder(); }} /></>}
     </Inset>
-    {(error || s.error) && <Text accessibilityRole="alert" size={15} style={{ color: area('health') }}>{error || s.error}</Text>}
+    {(error || s.error) && <Text accessibilityRole="alert" size={15} style={{ color: c.bad }}>{error || s.error}</Text>}
   </>;
 }

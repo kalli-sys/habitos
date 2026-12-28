@@ -6,7 +6,7 @@ import {
   Apple, Bed, Bike, BookOpen, Brain, Brush, Check, CigaretteOff, Droplet, Dumbbell, Flower2, Footprints, Heart, Languages, Leaf, Music, PenLine,
   Smartphone, Sparkles, Sun, type LucideIcon,
 } from 'lucide-react-native';
-import { areaColors, dayOf, logIndex, surfaces, type AppState, type AreaId, type Habit, type LogIndex, type Surface } from '@habitos/core';
+import { dayOf, logIndex, surfaces, type AppState, type Habit, type LogIndex, type Surface } from '@habitos/core';
 import { store } from './storage';
 
 export const icons: Record<string, LucideIcon> = {
@@ -15,10 +15,18 @@ export const icons: Record<string, LucideIcon> = {
 };
 
 interface Ui {
-  state: AppState; idx: LogIndex; today: string; c: Surface; area: (a: AreaId) => string; still: boolean;
+  state: AppState; idx: LogIndex; today: string; c: Skin; still: boolean;
   toast: (text: string, undo?: () => void) => void; message: { text: string; undo?: () => void } | null; clear: () => void;
   timer: { habitId: string; minutes: number; endsAt: number } | null; startTimer: (habitId: string, minutes: number) => void; stopTimer: () => void;
 }
+/** El relieve de cada modo, igual que en la web: `lift` levanta lo que se toca, `well` hunde lo que se escribe o se elige. */
+const relief = {
+  dark: { top: '#1C1F24', key: '#2A2D34', sunk: '#101114', keys: ['#FFFFFF', '#DFE1E6'], lift: 'inset 0px 1px 0px rgba(255,255,255,0.07), 0px 8px 16px -10px rgba(0,0,0,0.8)', panel: 'inset 0px 1px 0px rgba(255,255,255,0.05), 0px 20px 40px -28px rgba(0,0,0,1)', well: 'inset 0px 1px 3px rgba(0,0,0,0.5)' },
+  light: { top: '#FFFFFF', key: '#FFFFFF', sunk: '#DBDDE4', keys: ['#33353C', '#0E0F12'], lift: '0px 1px 2px rgba(30,34,50,0.1), 0px 8px 16px -9px rgba(30,34,50,0.32)', panel: '0px 2px 4px rgba(30,34,50,0.05), 0px 24px 40px -28px rgba(30,34,50,0.42)', well: 'inset 0px 1px 3px rgba(30,34,50,0.13)' },
+};
+export type Skin = Surface & (typeof relief)['dark'];
+const skins = { dark: { ...surfaces.dark, ...relief.dark }, light: { ...surfaces.light, ...relief.light } } satisfies Record<string, Skin>;
+export const fade = (a: string, b: string, at = 100) => ({ experimental_backgroundImage: `linear-gradient(180deg, ${a}, ${b} ${at}%)` });
 const Ctx = createContext<Ui | null>(null);
 export const useUi = () => useContext(Ctx)!;
 
@@ -39,7 +47,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (!message) return; const t = setTimeout(() => setMessage(null), 6000); return () => clearTimeout(t); }, [message]);
   const { theme, motion } = state.settings;
   const ui = useMemo<Ui>(() => ({
-    state, today, message, idx: logIndex(state), c: surfaces[theme], area: (a) => areaColors[theme][a], still: motion === 'reduced' || systemStill,
+    state, today, message, idx: logIndex(state), c: skins[theme], still: motion === 'reduced' || systemStill,
     toast: (text, undo) => setMessage({ text, undo }), clear: () => setMessage(null),
     timer, startTimer: (habitId, minutes) => setTimer({ habitId, minutes, endsAt: Date.now() + minutes * 60_000 }), stopTimer: () => setTimer(null),
   }), [state, today, message, timer, theme, motion, systemStill]);
@@ -49,13 +57,14 @@ export function UiProvider({ children }: { children: ReactNode }) {
 export const tap = () => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
 export const success = () => { void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
 
-const faces = { '300': 'HankenGrotesk_300Light', '400': 'HankenGrotesk_400Regular', '500': 'HankenGrotesk_500Medium', '600': 'HankenGrotesk_600SemiBold' } as const;
-/** En iPhone y iPad se usa la letra del sistema. En lo demás, cada grosor es un archivo aparte. */
+const faces = { '200': 'Outfit_200ExtraLight', '300': 'Outfit_300Light', '400': 'Outfit_400Regular', '500': 'Outfit_500Medium', '600': 'Outfit_600SemiBold' } as const;
+/** Cada grosor es un archivo aparte. */
 export function typeface(...styles: StyleProp<TextStyle>[]): TextStyle {
   const { fontWeight = '400', ...rest } = StyleSheet.flatten(styles) as TextStyle;
-  if (Platform.OS === 'ios') return { fontWeight, ...rest };
   return { fontFamily: faces[String(fontWeight) as keyof typeof faces] ?? faces['600'], ...rest };
 }
+/** Letra de máquina para datos, fechas y etiquetas. */
+export const MONO = 'GeistMono_400Regular';
 export function Text({ style, dim, size = 16.5, bold, ...p }: TextProps & { dim?: boolean; size?: number; bold?: boolean }) {
   const { c } = useUi();
   return <RNText {...p} style={typeface({ color: dim ? c.ink2 : c.ink, fontSize: size, fontWeight: bold ? '500' : '400', letterSpacing: -size * 0.008, fontVariant: ['tabular-nums'] }, style)} />;
@@ -63,48 +72,53 @@ export function Text({ style, dim, size = 16.5, bold, ...p }: TextProps & { dim?
 /** Cifras grandes, delgadas. */
 export function Big({ style, size = 52, ...p }: TextProps & { size?: number }) {
   const { c } = useUi();
-  return <RNText {...p} style={typeface({ color: c.ink, fontWeight: size >= 34 ? '300' : '400', fontSize: size, lineHeight: size * 1.1, letterSpacing: -size * 0.045, fontVariant: ['tabular-nums'] }, style)} />;
+  return <RNText {...p} style={typeface({ color: c.ink, fontWeight: size >= 34 ? '200' : '300', fontSize: size, lineHeight: size * 1.1, letterSpacing: -size * 0.045, fontVariant: ['tabular-nums'] }, style)} />;
 }
 /** Título de sección o de pantalla vacía. */
 export function Title({ style, size = 22, ...p }: TextProps & { size?: number }) {
   const { c } = useUi();
-  return <RNText accessibilityRole="header" {...p} style={typeface({ color: c.ink, fontWeight: '500', fontSize: size, lineHeight: size * 1.2, letterSpacing: -size * 0.024 }, style)} />;
+  return <RNText accessibilityRole="header" {...p} style={typeface({ color: c.ink, fontWeight: size > 28 ? '400' : '500', fontSize: size, lineHeight: size * 1.2, letterSpacing: -size * (size > 28 ? 0.035 : 0.012) }, style)} />;
 }
-/** Datos secundarios. */
-export function Small({ style, size = 14.5, ...p }: TextProps & { size?: number }) {
+/** Datos secundarios, en letra de máquina. */
+export function Small({ style, size = 13, ...p }: TextProps & { size?: number }) {
   const { c } = useUi();
-  return <RNText {...p} style={typeface({ color: c.ink3, fontSize: size, fontVariant: ['tabular-nums'] }, style)} />;
+  return <RNText {...p} style={[{ color: c.ink3, fontSize: size, letterSpacing: -size * 0.02 }, style, { fontFamily: MONO, fontWeight: undefined }]} />;
+}
+/** Etiqueta corta en mayúsculas. */
+export function Label({ style, children }: { style?: StyleProp<TextStyle>; children: ReactNode }) {
+  const { c } = useUi();
+  return <RNText style={[{ fontFamily: MONO, fontSize: 11.5, letterSpacing: 0.7, textTransform: 'uppercase', color: c.ink3 }, style]}>{children}</RNText>;
 }
 export function Card({ style, ...p }: ViewProps) {
   const { c } = useUi();
-  return <View {...p} style={[{ backgroundColor: c.card, borderRadius: 24, borderWidth: 1, borderColor: `${c.ink}10`, padding: 20, gap: 14 }, style]} />;
+  return <View {...p} style={[{ backgroundColor: c.card, borderRadius: 26, padding: 20, gap: 14, boxShadow: c.panel }, fade(c.top, c.card, 46), style]} />;
 }
 export function Panel({ title, meta, children, style }: { title: string; meta?: string; children: ReactNode; style?: ViewProps['style'] }) {
   return <Card style={style}><View style={s.row}><Title size={17.5} style={{ flex: 1 }}>{title}</Title>{meta && <Small>{meta}</Small>}</View>{children}</Card>;
 }
-export function Bar({ value, color, height = 3 }: { value: number; color?: string; height?: number }) {
-  const { c } = useUi();
-  return <View style={{ height, borderRadius: 5, backgroundColor: c.track, overflow: 'hidden' }}><View style={{ height, borderRadius: 5, backgroundColor: color ?? c.glow, width: `${Math.min(100, value * 100)}%` }} /></View>;
+/** Avance en rayitas, como en la web. */
+export function Bar({ value, height = 16 }: { value: number; height?: number }) {
+  const { c } = useUi(), [wide, setWide] = useState(0), n = Math.floor((wide + 3) / 7), lit = value > 0 ? Math.max(1, Math.round(Math.min(1, value) * n)) : 0;
+  return <View onLayout={(e) => setWide(e.nativeEvent.layout.width)} style={{ height, flexDirection: 'row', gap: 3, overflow: 'hidden' }}>{Array.from({ length: n }, (_, i) => <View key={i} style={{ width: 4, height, backgroundColor: i < lit ? c.glow : c.track }} />)}</View>;
 }
 /** Botón redondeado de los paneles; `lit` es la acción principal. */
 export function Pad({ label, name, lit, style, ...p }: Omit<PressableProps, 'style'> & { label: string; name?: string; lit?: boolean; style?: ViewProps['style'] }) {
   const { c } = useUi();
-  return <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} {...p} style={({ pressed }) => [{ minHeight: 44, minWidth: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: lit ? c.pill : `${c.ink}26`, backgroundColor: lit ? c.pill : 'transparent', opacity: p.disabled ? 0.38 : pressed ? 0.7 : 1 }, style]}><Text bold style={{ color: lit ? c.onPill : c.ink }}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} {...p} style={({ pressed }) => [{ minHeight: 44, minWidth: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, backgroundColor: lit ? c.pill : c.key, boxShadow: c.lift, opacity: p.disabled ? 0.38 : pressed ? 0.7 : 1 }, lit && fade(...(c.keys as [string, string])), style]}><Text bold style={{ color: lit ? c.onPill : c.ink }}>{label}</Text></Pressable>;
 }
 export function Button({ label, color, danger, style, ...p }: Omit<PressableProps, 'style'> & { label: string; color?: string; danger?: boolean; style?: ViewProps['style'] }) {
-  const { c, area } = useUi();
+  const { c } = useUi();
   return (
-    <Pressable accessibilityRole="button" {...p} style={({ pressed }) => [s.button, { backgroundColor: color ? c.pill : 'transparent', borderColor: color ? c.pill : `${c.ink}26`, opacity: p.disabled ? 0.4 : pressed ? 0.7 : 1 }, style]}>
-      <Text bold style={{ color: color ? c.onPill : danger ? area('health') : c.ink, textAlign: 'center' }}>{label}</Text>
+    <Pressable accessibilityRole="button" {...p} style={({ pressed }) => [s.button, { backgroundColor: color ? c.pill : c.key, boxShadow: c.lift, opacity: p.disabled ? 0.4 : pressed ? 0.7 : 1 }, Boolean(color) && fade(...(c.keys as [string, string])), style]}>
+      <Text bold style={{ color: color ? c.onPill : danger ? c.bad : c.ink, textAlign: 'center' }}>{label}</Text>
     </Pressable>
   );
 }
-export function Chip({ label, on, color, dot, children, ...p }: PressableProps & { label: string; on: boolean; color?: string; dot?: boolean; children?: ReactNode }) {
+export function Chip({ label, on, color, children, ...p }: PressableProps & { label: string; on: boolean; color?: string; children?: ReactNode }) {
   const { c } = useUi();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} {...p} style={[s.chip, { backgroundColor: on ? c.raised : 'transparent', borderColor: on ? color ?? c.ink : `${c.ink}22`, borderWidth: 1 }]}>
-      {dot && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />}
-      {children ?? <Text size={15} dim={!on}>{label}</Text>}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} {...p} style={[s.chip, { backgroundColor: on ? c.pill : c.key, boxShadow: on ? undefined : c.lift }]}>
+      {children ?? <Text size={15} style={on && { color: c.onPill }}>{label}</Text>}
     </Pressable>
   );
 }
@@ -113,7 +127,7 @@ export function Field({ label, ...p }: TextInputProps & { label: string }) {
   return (
     <View style={{ gap: 7, flexGrow: 1, flexBasis: 110 }}>
       <Text dim size={14}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.ink3} {...p} style={{ minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: `${c.ink}18`, backgroundColor: `${c.ink}0A`, color: c.ink, ...typeface({ fontSize: 16 }), paddingHorizontal: 14, paddingVertical: 11 }} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={c.ink3} {...p} style={{ minHeight: 48, borderRadius: 14, backgroundColor: c.sunk, boxShadow: c.well, color: c.ink, ...typeface({ fontSize: 16 }), paddingHorizontal: 14, paddingVertical: 11 }} />
     </View>
   );
 }
@@ -124,36 +138,36 @@ export function Glass() {
 }
 /** Control segmentado: una sola opción a la vez. */
 export function Segment<T extends string>({ options, value, onPick, label, tabs, style }: { options: [T, string][]; value: T; onPick: (v: T) => void; label?: string; tabs?: boolean; style?: ViewProps['style'] }) {
-  const { c, state } = useUi(), light = state.settings.theme === 'light';
+  const { c } = useUi();
   return (
-    <View accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={label} style={[{ flexDirection: 'row', padding: 3, borderRadius: 13, backgroundColor: `${c.ink}14` }, style]}>{options.map(([v, l]) => {
+    <View accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={label} style={[{ flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: c.sunk, boxShadow: c.well }, style]}>{options.map(([v, l]) => {
       const on = v === value;
-      return <Pressable key={v} accessibilityRole={tabs ? 'tab' : 'button'} accessibilityLabel={l} accessibilityState={{ selected: on }} hitSlop={{ top: 5, bottom: 5 }} onPress={() => { if (!on) { tap(); onPick(v); } }} style={{ flex: tabs ? 1 : undefined, minHeight: 36, paddingHorizontal: tabs ? 4 : 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? (light ? '#fff' : `${c.ink}26`) : 'transparent' }}><Text size={15} bold={on} numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: on ? c.ink : c.ink2 }}>{l}</Text></Pressable>;
+      return <Pressable key={v} accessibilityRole={tabs ? 'tab' : 'button'} accessibilityLabel={l} accessibilityState={{ selected: on }} hitSlop={{ top: 5, bottom: 5 }} onPress={() => { if (!on) { tap(); onPick(v); } }} style={{ flex: tabs ? 1 : undefined, minHeight: 36, paddingHorizontal: tabs ? 4 : 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.key : 'transparent', boxShadow: on ? c.lift : undefined }}><Text size={15} bold={on} numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: on ? c.ink : c.ink2 }}>{l}</Text></Pressable>;
     })}</View>
   );
 }
 /** Lista agrupada con separadores, como los ajustes del sistema. */
 export function Inset({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
   const { c } = useUi(), rows = Children.toArray(children);
-  return <View style={{ gap: 7 }}>{title && <Small style={{ paddingLeft: 16 }}>{title}</Small>}<View style={{ borderRadius: 20, overflow: 'hidden', backgroundColor: `${c.ink}0B` }}>{rows.map((r, i) => <View key={i}>{i > 0 && <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 16, backgroundColor: `${c.ink}30` }} />}{r}</View>)}</View>{note && <Small style={{ paddingHorizontal: 16, lineHeight: 20 }}>{note}</Small>}</View>;
+  return <View style={{ gap: 7 }}>{title && <Label style={{ paddingLeft: 16 }}>{title}</Label>}<View style={{ borderRadius: 20, backgroundColor: c.card, boxShadow: c.panel }}>{rows.map((r, i) => <View key={i}>{i > 0 && <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 16, backgroundColor: `${c.ink}30` }} />}{r}</View>)}</View>{note && <Text size={14} style={{ paddingHorizontal: 16, lineHeight: 20, color: c.ink3 }}>{note}</Text>}</View>;
 }
 export function InsetRow({ label, icon: I, bad, on, value, children, onPress }: { label: string; icon?: LucideIcon; bad?: boolean; on?: boolean; value?: string; children?: ReactNode; onPress?: () => void }) {
-  const { c, area } = useUi(), color = bad ? area('health') : c.ink;
+  const { c } = useUi(), color = bad ? c.bad : c.ink;
   const body = <>{I && <I size={20} strokeWidth={1.6} color={bad ? color : c.ink2} />}<Text style={{ color, flex: children ? undefined : 1, flexShrink: 1 }}>{label}</Text>{value && <Small>{value}</Small>}{on && <Check size={19} strokeWidth={2} color={c.glow} />}{children && <View style={{ flex: 1, alignItems: 'flex-end' }}>{children}</View>}</>, box = { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 16, paddingVertical: 6 } as const;
   return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { selected: on }} onPress={onPress} style={({ pressed }) => [box, pressed && { backgroundColor: `${c.ink}12` }]}>{body}</Pressable> : <View style={box}>{body}</View>;
 }
 export function Group({ label, children }: { label: string; children: ReactNode }) {
-  return <View style={{ gap: 9 }}><Text dim size={14}>{label}</Text><View style={s.wrap}>{children}</View></View>;
+  return <View style={{ gap: 9 }}><Label>{label}</Label><View style={s.wrap}>{children}</View></View>;
 }
 export function Tile({ h, done }: { h: Habit; done?: boolean }) {
-  const { area, c } = useUi();
-  const I = icons[h.icon] ?? Check, color = area(h.area);
-  return <View style={[s.tile, { borderWidth: done ? 0 : 1.4, borderColor: c.track, backgroundColor: done ? color : 'transparent' }]}><I size={20} strokeWidth={1.6} color={done ? c.onAccent : color} /></View>;
+  const { c } = useUi();
+  const I = icons[h.icon] ?? Check;
+  return <View style={[s.tile, { backgroundColor: done ? c.lime : c.key, boxShadow: c.lift }]}><I size={20} strokeWidth={1.6} color={done ? c.onLime : c.ink} /></View>;
 }
 export const s = StyleSheet.create({
-  button: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 23, borderWidth: 1 },
+  button: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 23 },
   chip: { minHeight: 44, minWidth: 44, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  tile: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
 });

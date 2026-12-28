@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Plus, Settings as Gear } from 'lucide-react';
-import { formatDay, greeting, openSubs, resolveRoute, TABS, usedFiles, type Goal, type Habit, type Store } from '@habitos/core';
+import { dayProgress, formatDay, greeting, openSubs, resolveRoute, TABS, usedFiles, type Goal, type Habit, type Store } from '@habitos/core';
 import { Link, logIndex, UiContext, useStoreState, useToday, type Host, type Ui } from './context';
 import { HabitForm, HabitSheet } from './HabitDialogs';
 import { tabIcons } from './icons';
@@ -71,7 +71,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     toast: (text, undo) => setMsg({ text, undo, n: Date.now() }),
   }), [host, store, state, today]);
 
-  const key = `${tab.id}/${sub.id}`;
+  const key = `${tab.id}/${sub.id}`, now = dayProgress(state.habits, ui.idx, today, today);
   const screens: Record<string, React.ReactNode> = {
     'inicio/resumen': <Home />,
     'habitos/hoy': <MyHabits />, 'habitos/estadisticas': <Stats />,
@@ -87,15 +87,16 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
       <div className="shell">
         <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Ir al contenido</a>
         <aside className="side">
-          <Link tab="inicio" className="brand" aria-label="Habitos, inicio"><Mark /><span>Habitos</span></Link>
+          <Link tab="inicio" className="brand" aria-label="Habitos, inicio"><Mark /><span><b>Habitos</b><small>Tu día, a la vista</small></span></Link>
           <nav aria-label="Principal">{TABS.map((t) => { const I = tabIcons[t.id]; return <Link key={t.id} tab={t.id} title={t.label} aria-current={!settings && t.id === tab.id ? 'page' : undefined}><I size={20} strokeWidth={1.6} aria-hidden /><span>{t.label}</span></Link>; })}</nav>
           <button className="btn accent" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={18} /><span>Registrar</span></button>
-          <Link tab="ajustes" title="Ajustes" aria-current={settings ? 'page' : undefined}><Gear size={20} strokeWidth={1.6} aria-hidden /><span>Ajustes</span></Link>
+          {state.habits.length > 0 && <dl className="live"><dt>Hoy</dt><dd><i data-k="done" />Completados<b>{now.done}</b></dd><dd><i />Pendientes<b>{now.due.length - now.done}</b></dd></dl>}
+          <Link tab="ajustes" title="Ajustes" aria-label="Ajustes" aria-current={settings ? 'page' : undefined}><i aria-hidden>{state.settings.name.trim() ? state.settings.name.trim().slice(0, 2).toUpperCase() : <Gear size={18} strokeWidth={1.6} />}</i><span><b>{state.settings.name.trim() || 'Ajustes'}</b>{state.settings.name.trim() && <small>Ajustes</small>}</span></Link>
         </aside>
         <main id="main" tabIndex={-1}>
           {error && <p className="banner" role="alert">{error}</p>}
           <div className="navbar" data-on={small} aria-hidden>{heading}</div>
-          <div className="top"><div><h1 ref={top}>{settings ? 'Ajustes' : key === 'inicio/resumen' ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</h1>
+          <div className="top"><div><p className="crumb" aria-hidden>Habitos / {settings ? 'Ajustes' : openSubs(tab).length > 1 ? `${tab.label} / ${sub.label}` : tab.label}</p><h1 ref={top}>{settings ? 'Ajustes' : key === 'inicio/resumen' ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</h1>
             <p className="muted">{settings ? 'Tu perfil, la apariencia y tus datos.' : key === 'inicio/resumen' ? <span className="cap">{formatDay(today)}</span> : sub.hint}</p></div>
             <Link tab="ajustes" className="gear" aria-label="Ajustes"><Gear size={21} strokeWidth={1.6} /></Link>
             {!settings && openSubs(tab).length > 1 && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{openSubs(tab).map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>
@@ -115,7 +116,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   );
 }
 
-/** Una esfera con las primeras marcas encendidas. */
-export function Mark({ size = 30 }: { size?: number }) {
-  return <svg className="logo" width={size} height={size} viewBox="0 0 40 40" aria-hidden><g strokeWidth="2.6" strokeLinecap="round">{Array.from({ length: 12 }, (_, i) => <line key={i} x1="20" x2="20" y1="3" y2={i < 8 ? 11 : 8} stroke={i < 8 ? 'var(--glow)' : 'var(--ink3)'} transform={`rotate(${i * 30} 20 20)`} />)}</g></svg>;
+/** Tres columnas de puntos que suben, como la gráfica de Inicio. */
+export function Mark({ size = 36 }: { size?: number }) {
+  return <svg className="logo" width={size} height={size} viewBox="0 0 40 40" aria-hidden><rect width="40" height="40" rx="12" fill="var(--logo)" />{[1, 2, 3].flatMap((n, x) => Array.from({ length: n }, (_, y) => <circle key={`${x}${y}`} cx={12 + x * 8} cy={28 - y * 8} r="2.7" fill={x === 2 && y === 2 ? 'var(--lime)' : '#fff'} />))}</svg>;
 }

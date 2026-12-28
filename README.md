@@ -39,6 +39,10 @@ Sin probar o pendiente:
 - Las cuentas y la nube están escritas en web y móvil, pero apagadas: el proyecto de Supabase todavía no existe. Se probaron con un servidor simulado sobre PostgreSQL, no con Supabase real. En móvil faltan Apple y Google; solo hay correo.
 - Faltan las secciones marcadas con `phase` en `packages/core/src/nav.ts`.
 
+## Diseño
+
+Blanco, negro y grises fríos, con un solo acento lima para lo que va bien (`packages/core/src/tokens.ts`). Outfit para el texto y Geist Mono para etiquetas y datos, incluidas en la app. Abre en claro; el modo oscuro está en Ajustes. Las gráficas comunes (puntos por día, rayitas y arco de sueño) están en `apps/web/src/ui/charts.tsx` y `apps/mobile/src/marks.tsx`. Después de cambiar colores o estilos hay que regenerar las páginas que usa la app móvil: `npm run ink -w @habitos/web` y `npm run page -w @habitos/map`.
+
 ## Mapa y ubicación
 
 En Diario › Mapa se ven las entradas que tienen lugar. Las de la app de familia y las etiquetadas «salida», «viaje», «paseo» o «excursión» cuentan como salidas (ver `packages/core/src/places.ts`).

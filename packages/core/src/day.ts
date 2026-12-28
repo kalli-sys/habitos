@@ -1,13 +1,26 @@
 import type { DayKey } from './dates';
-import { diffDays } from './dates';
+import { addDays, diffDays, weekday } from './dates';
 import type { GoalProgress } from './goals';
-import { formatNumber, habitsFor, isMet, progressOn, type Habit, type LogIndex } from './habits';
+import { formatNumber, habitsFor, isActive, isMet, isPaused, isPeriodic, progressOn, scheduleOn, type Habit, type LogIndex } from './habits';
 import type { Goal } from './schema';
 
 /** Cómo va un día: hábitos que tocan, cuántos se cumplieron y el avance de 0 a 100. */
 export function dayProgress(habits: Habit[], idx: LogIndex, day: DayKey, today: DayKey) {
   const due = habitsFor(habits.filter((h) => !h.archived), idx, day, today);
   return { due, done: due.filter((h) => isMet(h, idx, day)).length, pct: due.length ? Math.round((due.reduce((a, h) => a + progressOn(h, idx, day), 0) / due.length) * 100) : 0 };
+}
+
+/** Un día en la gráfica de puntos: lo cumplido, lo que tocaba y, en los días que vienen, lo programado. */
+export interface DayColumn { day: DayKey; done: number; due: number; ahead: boolean }
+export function dayColumns(habits: Habit[], idx: LogIndex, from: DayKey, to: DayKey, today: DayKey): DayColumn[] {
+  const live = habits.filter((h) => !h.archived), out: DayColumn[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    if (d <= today) { const { due, done } = dayProgress(live, idx, d, today); out.push({ day: d, done, due: due.length, ahead: false }); continue; }
+    // Los hábitos por semana o por mes no tienen un día fijo, así que no se cuentan por adelantado.
+    const due = live.filter((h) => { if (!isActive(h, d) || isPaused(h, d)) return false; const { rule } = scheduleOn(h, d); return !isPeriodic(rule) && (rule.type !== 'weekdays' || rule.days.includes(weekday(d))); });
+    out.push({ day: d, done: 0, due: due.length, ahead: true });
+  }
+  return out;
 }
 
 /** Compara el avance con el tiempo transcurrido. Sin fecha límite no hay ritmo que medir. */

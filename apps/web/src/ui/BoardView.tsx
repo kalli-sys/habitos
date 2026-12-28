@@ -56,7 +56,7 @@ export async function boardImage(b: Board): Promise<string> {
     c.save(); c.translate(i.x, i.y); c.rotate((i.r * Math.PI) / 180);
     if (i.kind === 'photo') { await pic(i.real ?? i.photo, -i.w / 2, -i.h / 2, i.w, i.h, 18); if (i.real) { const x = -i.w / 2 + i.w * 0.05, y = i.h / 2 - i.h * 0.33, w = i.w * 0.28, h = i.h * 0.28; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(x - 5, y - 5, w + 10, h + 10, 14); c.fill(); await pic(i.photo, x, y, w, h, 10); } }
     else {
-      const note = i.kind === 'note', size = i.size ?? 80, pad = note ? size * NOTE.pad : 0, lh = size * (note ? 1.35 : 1.08), font = `${note ? 450 : 500} ${size}px "Hanken Grotesk Variable", "Hanken Grotesk", sans-serif`;
+      const note = i.kind === 'note', size = i.size ?? 80, pad = note ? size * NOTE.pad : 0, lh = size * (note ? 1.35 : 1.08), font = `${note ? 450 : 500} ${size}px "Outfit Variable", "Outfit", sans-serif`;
       if ('letterSpacing' in c) c.letterSpacing = note ? '0px' : `${-0.035 * size}px`;
       c.font = font;
       const lines = wrap(c, i.text ?? '', i.w - pad * 2), h = lines.length * lh + pad * 2;

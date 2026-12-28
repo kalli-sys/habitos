@@ -9,14 +9,14 @@ import { Button, Field, s, tap, Text, useUi } from '../../src/ui';
 
 export default function HabitDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { state, idx, today, c, area, toast } = useUi();
+  const { state, idx, today, c, toast } = useUi();
   const router = useRouter();
   const [day, setDay] = useState(today);
   const [text, setText] = useState('');
   const h = state.habits.find((x) => x.id === id);
   if (!h) return null;
   const st = streakOf(h, idx, today), rate = consistency(h, idx, addDays(today, -29), today, today);
-  const v = valueOn(h, idx, day), target = targetOn(h, day), first = addDays(weekStart(today), -28), color = area(h.area);
+  const v = valueOn(h, idx, day), target = targetOn(h, day), first = addDays(weekStart(today), -28), color = c.ink;
   const paused = h.pauses.find((p) => p.from <= today && today <= p.to);
   const n = Number(text.replace(',', '.')), ok = text !== '' && Number.isFinite(n) && n >= 0 && n <= 1_000_000;
   const set = (x: number | null) => { tap(); store.setDay(h.id, day, x); setText(''); };

@@ -16,8 +16,8 @@ function Form({ children }: { children: ReactNode }) {
   return <ToTop.Provider value={toTop}><ScrollView ref={box} onScroll={onScroll} scrollEventThrottle={16} style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView></ToTop.Provider>;
 }
 function Problem({ text }: { text: string }) {
-  const { area } = useUi();
-  return text ? <Text accessibilityRole="alert" style={{ color: area('health') }}>{text}</Text> : null;
+  const { c } = useUi();
+  return text ? <Text accessibilityRole="alert" style={{ color: c.bad }}>{text}</Text> : null;
 }
 /** Eliminar pide confirmar aquí mismo y después se puede deshacer. */
 function Remove({ ask, label, onRemove }: { ask: string; label: string; onRemove: () => void }) {
@@ -27,7 +27,7 @@ function Remove({ ask, label, onRemove }: { ask: string; label: string; onRemove
 const Bin = ({ label, ...p }: { label: string; onPress: () => void; disabled?: boolean }) => { const { c } = useUi(); return <Pressable accessibilityRole="button" accessibilityLabel={label} {...p} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: p.disabled ? 0.35 : 1 }}><Trash2 size={18} color={c.ink2} /></Pressable>; };
 
 export function GoalForm({ goal, seed }: { goal?: Goal; seed?: string }) {
-  const { state, today, c, area, toast } = useUi();
+  const { state, today, c, toast } = useUi();
   const router = useRouter();
   const year = Number(today.slice(0, 4)) + (today.slice(5) > '09' ? 1 : 0);
   const [g, setG] = useState<Goal>(() => goal ?? { id: randomUUID(), name: seed ?? '', area: 'goals', unit: '', target: 10, manual: 0, start: today, due: `${year}-12-31`, steps: [], archived: false, updatedAt: '' });
@@ -48,7 +48,7 @@ export function GoalForm({ goal, seed }: { goal?: Goal; seed?: string }) {
       <Field label={isDayKey(due) ? formatDay(due, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Otra fecha (año-mes-día)'} value={due} onChangeText={setDue} placeholder="2027-12-31" maxLength={10} />
       <Group label="Etapas"><View style={{ width: '100%', gap: 6 }}><Pages items={g.steps} label="etapas" follow gap={6}>{(shown) => shown.map((x) => <View key={x.id} style={s.row}><Pressable accessibilityRole="checkbox" accessibilityState={{ checked: x.done }} accessibilityLabel={x.name} onPress={() => set({ steps: g.steps.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) })} style={[s.row, { flex: 1, minHeight: 44 }]}><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: x.done ? c.glow : c.ink3, backgroundColor: x.done ? c.glow : 'transparent' }} /><Text dim={x.done} style={{ flex: 1 }}>{x.name}</Text></Pressable><Bin label={`Quitar ${x.name}`} onPress={() => set({ steps: g.steps.filter((y) => y.id !== x.id) })} /></View>)}</Pages>
         <Field label="Nueva etapa" value={step} maxLength={120} onChangeText={setStep} /><Button label="Agregar etapa" disabled={!step.trim()} onPress={() => { set({ steps: [...g.steps, { id: randomUUID(), name: step.trim(), done: false }] }); setStep(''); }} /></View></Group>
-      <Group label="Categoría">{AREA_IDS.map((a) => <Chip key={a} dot color={area(a)} label={areaNames[a]} on={a === g.area} onPress={() => set({ area: a })}><View style={[s.row]}><Text size={15}>{areaNames[a]}</Text></View></Chip>)}</Group>
+      <Group label="Categoría">{AREA_IDS.map((a) => <Chip key={a} label={areaNames[a]} on={a === g.area} onPress={() => set({ area: a })} />)}</Group>
       <Problem text={error} /><Button label={goal ? 'Guardar cambios' : 'Crear meta'} color={c.glow} onPress={save} />
       {goal && <Remove label="Eliminar meta" ask="¿Eliminar esta meta?" onRemove={() => { const before = store.getState(); store.removeGoal(goal.id); toast('Meta eliminada', () => store.replace(before)); router.back(); }} />}
     </Form>

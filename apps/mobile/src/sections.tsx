@@ -70,7 +70,7 @@ export function GoalMap() {
       <View key={n.id} style={{ marginLeft: depth ? 14 : 0, paddingLeft: depth ? 12 : 0, borderLeftWidth: depth ? 2 : 0, borderLeftColor: `${c.glow}70`, gap: 8 }}>
         <View style={[s.row, { gap: 6 }]}>
           {own.length > 0 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: !n.closed }} accessibilityLabel={`${n.closed ? 'Expandir' : 'Contraer'} ${n.label}`} onPress={() => store.saveNode({ ...n, closed: !n.closed })} style={{ width: 36, height: 44, alignItems: 'center', justifyContent: 'center' }}>{n.closed ? <ChevronRight size={18} color={c.ink2} /> : <ChevronDown size={18} color={c.ink2} />}</Pressable>}
-          <Pressable accessibilityRole="button" accessibilityLabel={`${n.label}. Editar`} onPress={() => go.node(n.id)} style={{ flex: 1, minHeight: 44, paddingVertical: 9, justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised, paddingHorizontal: 14 }}><Text bold={depth === 0}>{n.label}{g !== null && <Small style={{ color: c.label }}>  {g}%</Small>}</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${n.label}. Editar`} onPress={() => go.node(n.id)} style={{ flex: 1, minHeight: 44, paddingVertical: 9, justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.key, paddingHorizontal: 14 }}><Text bold={depth === 0}>{n.label}{g !== null && <Small style={{ color: c.label }}>  {g}%</Small>}</Text></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`Agregar a ${n.label}`} onPress={() => add(n)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Plus size={18} color={c.glow} /></Pressable>
         </View>
         {!n.closed && own.map((k) => branch(k, depth + 1))}
@@ -79,14 +79,14 @@ export function GoalMap() {
   };
   return (
     <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}><Chip label="Vista completa" on={!cur} onPress={() => setFocus('')} />{ideas.map((n) => <Chip key={n.id} label={n.label} on={cur === n} onPress={() => setFocus(n.id)} />)}</ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, margin: -10 }} contentContainerStyle={{ gap: 7, padding: 10 }}><Chip label="Vista completa" on={!cur} onPress={() => setFocus('')} />{ideas.map((n) => <Chip key={n.id} label={n.label} on={cur === n} onPress={() => setFocus(n.id)} />)}</ScrollView>
       {cur ? <Panel title={cur.label}>{branch(cur, 0)}<Small>Toca una idea para editarla.</Small></Panel>
         : <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: width ? H : 360 }}>{width > 0 && <>
           <Svg width={width} height={H} style={{ position: 'absolute' }}>{ideas.map((n, i) => { const p = at(i); return <Line key={n.id} x1={width / 2} y1={H / 2} x2={p.x} y2={p.y} stroke={c.ink} strokeOpacity={0.18} strokeWidth={1.2} />; })}</Svg>
           {ideas.map((n, i) => { const p = at(i), g = pct(n), k = kids(n.id).length; return (
-            <Pressable key={n.id} accessibilityRole="button" accessibilityLabel={`${n.label}. Abrir`} onPress={() => { tap(); setFocus(n.id); }} style={{ position: 'absolute', left: p.x - size / 2, top: p.y - size / 2, width: size, height: size, borderRadius: size / 2, borderWidth: 1, borderColor: `${c.ink}26`, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', padding: 7 }}>
+            <Pressable key={n.id} accessibilityRole="button" accessibilityLabel={`${n.label}. Abrir`} onPress={() => { tap(); setFocus(n.id); }} style={{ position: 'absolute', left: p.x - size / 2, top: p.y - size / 2, width: size, height: size, borderRadius: size / 2, boxShadow: c.lift, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', padding: 7 }}>
               <Text bold size={13} numberOfLines={2} adjustsFontSizeToFit style={{ textAlign: 'center' }}>{n.label}</Text><Small size={10.5}>{g !== null ? `${g}%` : k ? `${k} ${k === 1 ? 'rama' : 'ramas'}` : 'Ábrela'}</Small></Pressable>); })}
-          <Pressable accessibilityRole="button" accessibilityLabel={`${root.label}. Editar`} onPress={() => go.node(root.id)} style={{ position: 'absolute', left: width / 2 - sun / 2, top: H / 2 - sun / 2, width: sun, height: sun, borderRadius: sun / 2, backgroundColor: c.pill, alignItems: 'center', justifyContent: 'center', padding: 14 }}><Title size={18} numberOfLines={3} adjustsFontSizeToFit style={{ textAlign: 'center', color: c.onPill }}>{root.label}</Title></Pressable></>}
+          <Pressable accessibilityRole="button" accessibilityLabel={`${root.label}. Editar`} onPress={() => go.node(root.id)} style={{ position: 'absolute', left: width / 2 - sun / 2, top: H / 2 - sun / 2, width: sun, height: sun, borderRadius: sun / 2, backgroundColor: c.pill, boxShadow: c.lift, alignItems: 'center', justifyContent: 'center', padding: 14 }}><Title size={18} numberOfLines={3} adjustsFontSizeToFit style={{ textAlign: 'center', color: c.onPill }}>{root.label}</Title></Pressable></>}
         </View>}
       {!cur && <Pad lit label="Agregar una idea" onPress={() => add(root)} />}
     </>
@@ -119,21 +119,21 @@ export function Wheel() {
           onStartShouldSetResponder={() => true} onResponderRelease={touch} style={{ width: '100%', maxWidth: 560, alignSelf: 'center', aspectRatio: 330 / 284 }}>
           <Svg width="100%" height="100%" viewBox="-165 -142 330 284" pointerEvents="none">
             {areas.map((a, i) => <Path key={a.id} d={slice(i, R)} fill={c.track} stroke={c.card} strokeWidth={2} />)}
-            {areas.map((a, i) => { const v = now?.scores[a.id] ?? 0; return v > 0 && <Path key={a.id} d={slice(i, v * 10)} fill={a.id !== low?.id ? c.glow : c.label} stroke={c.card} strokeWidth={2} />; })}
+            {areas.map((a, i) => { const v = now?.scores[a.id] ?? 0; return v > 0 && <Path key={a.id} d={slice(i, v * 10)} fill={a.id !== low?.id ? c.glow : c.lime} stroke={c.card} strokeWidth={2} />; })}
             {[2, 4, 6, 8].map((k) => <Circle key={k} r={k * 10} fill="none" stroke={c.card} strokeOpacity={0.55} strokeWidth={0.8} />)}
             {old && areas.map((a, i) => { const v = old.scores[a.id] ?? 0; return v > 0 && <Path key={a.id} d={slice(i, v * 10, true)} fill="none" stroke={c.ink} strokeWidth={1.4} strokeDasharray={[4, 3]} />; })}
             {areas.map((a, i) => { const [lx, y] = at(i, R + 13), ly = y + (y < -60 ? -13 : y > 60 ? 6 : -2), side = Math.abs(lx) < 12 ? 'middle' : lx > 0 ? 'start' : 'end'; return <G key={a.id}>
-              <SvgText x={lx} y={ly} fontSize={11} fontFamily="HankenGrotesk_400Regular" fill={c.ink2} textAnchor={side}>{a.name.length > 14 ? `${a.name.slice(0, 13)}…` : a.name}</SvgText><SvgText x={lx} y={ly + 13} fontSize={13} fontFamily="HankenGrotesk_500Medium" fill={c.ink} textAnchor={side}>{now?.scores[a.id] ?? '–'}</SvgText></G>; })}
+              <SvgText x={lx} y={ly} fontSize={11} fontFamily="Outfit_400Regular" fill={c.ink2} textAnchor={side}>{a.name.length > 14 ? `${a.name.slice(0, 13)}…` : a.name}</SvgText><SvgText x={lx} y={ly + 13} fontSize={13} fontFamily="Outfit_500Medium" fill={c.ink} textAnchor={side}>{now?.scores[a.id] ?? '–'}</SvgText></G>; })}
           </Svg></View>
         {low ? <><Text>La más baja ahora: <Text bold>{low.name}</Text>. Empieza por ahí.</Text><Pad label="Crear una meta" onPress={() => go.goal(undefined, `Mejorar ${low.name.toLocaleLowerCase('es')}`)} /></> : <Text dim>Califica cada área del 1 al 10 para ver tu equilibrio.</Text>}
-        {past.length > 0 && <><Small>Comparar con</Small><Pages items={past} label="ruedas anteriores">{(shown) => <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>{shown.map((w) => <Chip key={w.day} label={formatDay(w.day, { day: 'numeric', month: 'short', year: 'numeric' })} on={w === old} onPress={() => setCompare(w === old ? '' : w.day)} />)}</ScrollView>}</Pages></>}
+        {past.length > 0 && <><Small>Comparar con</Small><Pages items={past} label="ruedas anteriores">{(shown) => <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, margin: -10 }} contentContainerStyle={{ gap: 7, padding: 10 }}>{shown.map((w) => <Chip key={w.day} label={formatDay(w.day, { day: 'numeric', month: 'short', year: 'numeric' })} on={w === old} onPress={() => setCompare(w === old ? '' : w.day)} />)}</ScrollView>}</Pages></>}
       </Panel>
       <Card><Fold label="Calificar con barras">
         {areas.map((a) => { const v = now?.scores[a.id] ?? 0; return (
           <View key={a.id}><View style={[s.row, { justifyContent: 'space-between' }]}><Text bold size={15}>{a.name}</Text><Big size={22}>{v || '–'}</Big></View>
             <View accessible accessibilityRole="adjustable" accessibilityLabel={a.name} accessibilityValue={{ min: 1, max: 10, now: v || undefined, text: v ? `${v} de 10` : 'sin calificar' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
               onAccessibilityAction={(e) => set(a.id, Math.min(10, Math.max(1, v + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))} style={{ flexDirection: 'row' }}>
-              {Array.from({ length: 10 }, (_, i) => <Pressable key={i} testID={`${a.id}-${i + 1}`} onPress={() => set(a.id, i + 1)} style={{ flex: 1, height: 44, justifyContent: 'center', paddingHorizontal: 2 }}><View style={{ height: 9, borderRadius: 4, backgroundColor: i < v ? c.glow : c.track }} /></Pressable>)}</View></View>); })}</Fold>
+              {Array.from({ length: 10 }, (_, i) => <Pressable key={i} testID={`${a.id}-${i + 1}`} onPress={() => set(a.id, i + 1)} style={{ flex: 1, height: 44, justifyContent: 'center', paddingHorizontal: 2 }}><View style={{ height: 22, borderRadius: 2, backgroundColor: i < v ? c.glow : c.track }} /></Pressable>)}</View></View>); })}</Fold>
         <Pad label="Cambiar áreas" onPress={go.areas} /></Card>
     </>
   );
@@ -203,7 +203,7 @@ export function Stats() {
 
 /** Cuadrícula del mes: los nombres quedan fijos y cada cuadro marca o desmarca ese día. */
 function MonthGrid({ habits, days, onName, onMark }: { habits: Habit[]; days: string[]; onName: (id: string) => void; onMark: (h: Habit, d: string) => void }) {
-  const { idx, today, c, area } = useUi();
+  const { idx, today, c } = useUi();
   const box = useRef<ComponentRef<typeof ScrollView>>(null), wide = useRef(0), first = days[0]!, W = 36, row = { height: 46, justifyContent: 'center' } as const;
   // Empieza mostrando los días más recientes.
   const recent = () => { const i = days.indexOf(today); box.current?.scrollTo({ x: i < 0 ? 0 : Math.max(0, (i + 1) * W - wide.current), animated: false }); };
@@ -214,7 +214,7 @@ function MonthGrid({ habits, days, onName, onMark }: { habits: Habit[]; days: st
         {days.map((d) => <View key={d} style={{ width: W }}><Small size={12.5} style={{ height: 24, textAlign: 'center', ...(d === today && { color: c.ink, fontWeight: '700' }) }}>{Number(d.slice(8))}</Small>
           {habits.map((h) => { const z = statusOn(h, idx, d, today), off = d > today || d < h.start, quiet = z === 'rest' || z === 'paused' || z === 'none'; return (
             <Pressable key={h.id} disabled={off} accessibilityRole="button" accessibilityLabel={`${h.name}, ${formatDay(d)}: ${statusNames[z]}`} onPress={() => onMark(h, d)} style={[row, { alignItems: 'center', opacity: off ? 0.35 : 1 }]}>
-              {quiet ? <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: c.track }} /> : <View style={{ width: 27, height: 27, borderRadius: 14, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: z === 'completed' ? area(h.area) : z === 'partial' ? c.track : 'transparent', borderWidth: z === 'completed' || z === 'partial' ? 0 : 1.5, borderColor: c.track }}>{z === 'partial' && <View style={{ height: '50%', backgroundColor: area(h.area) }} />}</View>}</Pressable>); })}</View>)}
+              {quiet ? <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: c.track }} /> : <View style={{ width: 25, height: 29, borderRadius: 7, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: z === 'completed' ? c.ink : c.track }}>{z === 'partial' && <View style={{ height: '50%', backgroundColor: c.ink }} />}</View>}</Pressable>); })}</View>)}
       </ScrollView>
     </View>
   );

@@ -6,7 +6,7 @@ export const mapCss = `
 .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan,.maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas{touch-action:none}
 .maplibregl-control-container{display:none}
 .maplibregl-marker{position:absolute;top:0;left:0;will-change:transform}
-.maplibregl-canvas:focus-visible{outline:2px solid var(--glow,#8CCBAA);outline-offset:-3px}
-.map-pick{width:26px;height:26px;border-radius:50%;background:var(--glow,#8CCBAA);border:4px solid var(--card,#121614);box-shadow:0 0 0 9px color-mix(in srgb,var(--glow,#8CCBAA) 26%,transparent),0 4px 14px rgb(0 0 0/.4);box-sizing:border-box;cursor:grab}
+.maplibregl-canvas:focus-visible{outline:2px solid var(--glow,#F0F1F4);outline-offset:-3px}
+.map-pick{width:26px;height:26px;border-radius:50%;background:var(--glow,#F0F1F4);border:4px solid var(--card,#16181C);box-shadow:0 0 0 9px color-mix(in srgb,var(--glow,#F0F1F4) 26%,transparent),0 4px 14px rgb(0 0 0/.4);box-sizing:border-box;cursor:grab}
 .map-here{width:18px;height:18px;border-radius:50%;background:#5B9BF0;border:3px solid #fff;box-shadow:0 0 0 8px rgb(91 155 240/.22);box-sizing:border-box}
 `;

@@ -4,10 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Heart, House, NotebookPen, Plus, Repeat2, Target } from 'lucide-react-native';
 import { TABS, type TabId } from '@habitos/core';
 import { WIDE } from '../../src/screens';
-import { Glass, tap, Text, useUi } from '../../src/ui';
+import { fade, tap, Text, useUi } from '../../src/ui';
 
 const glyph = { inicio: House, habitos: Repeat2, metas: Target, bienestar: Heart, diario: NotebookPen } satisfies Record<TabId, typeof House>;
 const route = (id: TabId) => (id === 'inicio' ? 'index' : id);
+
+/** La barra es negra en los dos modos. */
+const black = { backgroundColor: '#17181C', boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.12), 0px 18px 34px -16px rgba(0,0,0,0.65)', ...fade('#2A2C32', '#0E0F12') };
 
 /** Barra inferior en teléfonos y barra lateral en pantallas anchas. */
 export default function Layout() {
@@ -20,23 +23,21 @@ export default function Layout() {
       tabBar={({ state, navigateToTab }) => (
         <View pointerEvents="box-none" style={wide ? undefined : { position: 'absolute', left: 10, right: 10, bottom: inset.bottom + 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
         <View accessibilityRole="tablist" style={wide
-          ? { width: 208, flex: 1, paddingTop: inset.top + 24, paddingLeft: inset.left + 12, paddingRight: 12, gap: 2, backgroundColor: c.bg, borderRightWidth: 1, borderRightColor: `${c.ink}12` }
-          : { flex: 1, maxWidth: 400, flexDirection: 'row', paddingHorizontal: 6, borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: `${c.ink}14` }}>
-          {!wide && <Glass />}
+          ? { width: 76, flex: 1, marginTop: inset.top + 14, marginBottom: inset.bottom + 14, marginLeft: inset.left + 14, paddingVertical: 14, alignItems: 'center', gap: 6, borderRadius: 28, ...black }
+          : { flex: 1, maxWidth: 400, flexDirection: 'row', padding: 5, borderRadius: 30, ...black }}>
           {TABS.map((t) => {
             const r = state.routes.find((x) => x.name === route(t.id)), on = state.routes[state.index] === r, I = glyph[t.id];
             return (
               <Pressable key={t.id} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => { tap(); if (r) navigateToTab(r.key); }}
-                style={wide ? { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 46, paddingHorizontal: 12, borderRadius: 12, backgroundColor: on ? c.raised : 'transparent' }
-                  : { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, height: 58 }}>
-                <I size={22} strokeWidth={on && !wide ? 2.1 : 1.6} color={on ? c.ink : wide ? c.ink2 : c.ink3} />
-                <Text size={wide ? 16 : 11} bold style={{ color: on ? c.ink : wide ? c.ink2 : c.ink3 }} numberOfLines={1} adjustsFontSizeToFit={!wide} maxFontSizeMultiplier={wide ? undefined : 1.3}>{t.label}</Text>
+                style={{ ...(wide ? { width: 60 } : { flex: 1 }), alignItems: 'center', justifyContent: 'center', gap: 3, height: wide ? 58 : 50, borderRadius: wide ? 18 : 22, backgroundColor: on ? '#3C3F47' : 'transparent' }}>
+                <I size={22} strokeWidth={on ? 2 : 1.6} color={on ? '#FFFFFF' : '#A2A6B0'} />
+                <Text size={11} style={{ color: on ? '#FFFFFF' : '#A2A6B0' }} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>{t.label}</Text>
               </Pressable>
             );
           })}
-          {wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => router.push('/registrar')} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 48, paddingHorizontal: 12, borderRadius: 24, backgroundColor: c.pill }}><Plus size={20} color={c.onPill} /><Text bold style={{ color: c.onPill }}>Registrar</Text></Pressable>}
+          {wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => router.push('/registrar')} style={{ marginTop: 10, width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: c.lime }}><Plus size={22} color={c.onLime} /></Pressable>}
         </View>
-        {!wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => { tap(); router.push('/registrar'); }} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: c.pill }}><Plus size={21} strokeWidth={1.8} color={c.onPill} /></Pressable>}
+        {!wide && <Pressable accessibilityRole="button" accessibilityLabel="Registrar o crear" onPress={() => { tap(); router.push('/registrar'); }} style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: c.lime, boxShadow: c.lift }}><Plus size={23} strokeWidth={1.8} color={c.onLime} /></Pressable>}
         </View>
       )}>
       {TABS.map((t) => <Tabs.Screen key={t.id} name={route(t.id)} options={{ title: t.label }} />)}

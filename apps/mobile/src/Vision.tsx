@@ -146,7 +146,7 @@ function Swatch({ color, name, on, wide, onPress }: { color: string; name: strin
   return <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={onPress} style={{ width: wide ? 64 : 44, height: 44, borderRadius: 22, padding: 4, borderWidth: 1.5, borderColor: on ? c.ink : 'transparent' }}><View style={{ flex: 1, borderRadius: 18, backgroundColor: color, borderWidth: 1, borderColor: c.line }} /></Pressable>;
 }
 const Form = ({ children }: { children: React.ReactNode }) => { const { c } = useUi(); return <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>; };
-const Problem = ({ text }: { text: string }) => { const { area } = useUi(); return text ? <Text accessibilityRole="alert" style={{ color: area('health') }}>{text}</Text> : null; };
+const Problem = ({ text }: { text: string }) => { const { c } = useUi(); return text ? <Text accessibilityRole="alert" style={{ color: c.bad }}>{text}</Text> : null; };
 
 export function BoardForm({ board }: { board?: Board }) {
   const { today, c, toast } = useUi();

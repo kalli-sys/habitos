@@ -9,7 +9,7 @@ const num = (t: string) => Number(t.replace(',', '.'));
 const DAYS = [['L', 'Lunes'], ['M', 'Martes'], ['M', 'Miércoles'], ['J', 'Jueves'], ['V', 'Viernes'], ['S', 'Sábado'], ['D', 'Domingo']] as const;
 
 export function HabitForm({ habit }: { habit?: Habit }) {
-  const { c, area: color, today, toast } = useUi();
+  const { c, today, toast } = useUi();
   const router = useRouter();
   const cur = habit && scheduleOn(habit, today);
   const [kind, setKind] = useState<HabitKind>(habit?.kind ?? 'check');
@@ -53,20 +53,20 @@ export function HabitForm({ habit }: { habit?: Habit }) {
   return (
     <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Field label="Nombre" value={name} onChangeText={setName} maxLength={80} placeholder={kindInfo[kind].example} />
-      {!habit && <Group label="Tipo">{(Object.keys(kindInfo) as HabitKind[]).map((k) => <Chip key={k} label={kindInfo[k].label} on={k === kind} color={color(area)} onPress={() => pick(k)} />)}</Group>}
+      {!habit && <Group label="Tipo">{(Object.keys(kindInfo) as HabitKind[]).map((k) => <Chip key={k} label={kindInfo[k].label} on={k === kind} color={c.ink} onPress={() => pick(k)} />)}</Group>}
       {!binary && <View style={s.wrap}>
         <Field label={kind === 'limit' ? 'Máximo por día' : ramped ? 'Objetivo inicial' : 'Objetivo por día'} value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
         <Field label="Unidad" value={unit} onChangeText={setUnit} maxLength={20} /><Field label="Suma rápida" value={step} onChangeText={setStep} keyboardType="decimal-pad" /></View>}
       {ramped && <View style={s.wrap}><Field label={kind === 'progressive' ? 'Aumento por semana' : 'Reducción por semana'} value={delta} onChangeText={setDelta} keyboardType="decimal-pad" /><Field label="Objetivo final" value={until} onChangeText={setUntil} keyboardType="decimal-pad" /></View>}
-      <Group label="Frecuencia">{([['daily', 'Diaria'], ['weekdays', 'Días fijos'], ['perWeek', 'Por semana'], ['perMonth', 'Por mes']] as const).map(([k, l]) => <Chip key={k} label={l} on={k === freq} color={color(area)} onPress={() => setFreq(k)} />)}</Group>
-      {freq === 'weekdays' && <View style={s.wrap}>{DAYS.map(([d, full], i) => <Chip key={full} label={full} on={days.includes(i)} color={color(area)} onPress={() => setDays((x) => (x.includes(i) ? x.filter((y) => y !== i) : [...x, i]))}><Text>{d}</Text></Chip>)}</View>}
+      <Group label="Frecuencia">{([['daily', 'Diaria'], ['weekdays', 'Días fijos'], ['perWeek', 'Por semana'], ['perMonth', 'Por mes']] as const).map(([k, l]) => <Chip key={k} label={l} on={k === freq} color={c.ink} onPress={() => setFreq(k)} />)}</Group>
+      {freq === 'weekdays' && <View style={s.wrap}>{DAYS.map(([d, full], i) => <Chip key={full} label={full} on={days.includes(i)} color={c.ink} onPress={() => setDays((x) => (x.includes(i) ? x.filter((y) => y !== i) : [...x, i]))}><Text style={days.includes(i) && { color: c.onPill }}>{d}</Text></Chip>)}</View>}
       {(freq === 'perWeek' || freq === 'perMonth') && <View style={s.row}><Button label="−" accessibilityLabel="Menos veces" disabled={times <= 1} onPress={() => setTimes(times - 1)} /><Text bold>{ruleText({ type: freq, times: Math.min(times, max) })}</Text><Button label="+" accessibilityLabel="Más veces" disabled={times >= max} onPress={() => setTimes(times + 1)} /></View>}
       {habit && <Text dim size={14}>Los cambios de frecuencia y objetivo valen desde hoy. Tu historial se conserva.</Text>}
-      <Group label="Categoría">{AREA_IDS.map((a) => <Chip key={a} label={areaNames[a]} on={a === area} color={color(a)} onPress={() => setArea(a)}><View style={s.row}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color(a) }} /><Text size={15}>{areaNames[a]}</Text></View></Chip>)}</Group>
-      <Group label="Icono">{Object.entries(icons).map(([k, I]) => <Chip key={k} label={`Icono ${k}`} on={k === icon} color={color(area)} onPress={() => setIcon(k)}><I size={20} color={k === icon ? color(area) : c.ink2} /></Chip>)}</Group>
+      <Group label="Categoría">{AREA_IDS.map((a) => <Chip key={a} label={areaNames[a]} on={a === area} color={c.ink} onPress={() => setArea(a)} />)}</Group>
+      <Group label="Icono">{Object.entries(icons).map(([k, I]) => <Chip key={k} label={`Icono ${k}`} on={k === icon} color={c.ink} onPress={() => setIcon(k)}><I size={20} color={k === icon ? c.onPill : c.ink2} /></Chip>)}</Group>
       <Field label="¿Por qué te importa? (opcional)" value={why} onChangeText={setWhy} maxLength={500} multiline />
-      {!!error && <Text accessibilityRole="alert" style={{ color: color('health') }}>{error}</Text>}
-      <Button label={habit ? 'Guardar cambios' : 'Crear hábito'} color={color(area)} onPress={save} />
+      {!!error && <Text accessibilityRole="alert" style={{ color: c.bad }}>{error}</Text>}
+      <Button label={habit ? 'Guardar cambios' : 'Crear hábito'} color={c.ink} onPress={save} />
     </ScrollView>
   );
 }

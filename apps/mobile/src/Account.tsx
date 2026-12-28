@@ -5,7 +5,7 @@ import { Inset, InsetRow, Text, useUi } from './ui';
 
 /** Cuenta y sincronización, dentro de Ajustes. No aparece si no hay proyecto de Supabase. */
 export function Account() {
-  const { area, toast } = useUi(), router = useRouter(), s = useCloud(), [email, setEmail] = useState(''), [error, setError] = useState(''), [leaving, setLeaving] = useState(false);
+  const { toast, c } = useUi(), router = useRouter(), s = useCloud(), [email, setEmail] = useState(''), [error, setError] = useState(''), [leaving, setLeaving] = useState(false);
   useEffect(() => { void sb?.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? '')); }, [s.on]);
   if (!sb) return null;
   if (!s.on) return <Inset title="Cuenta" note="Con una cuenta, tus registros se guardan en la nube y aparecen en tus otros dispositivos. Solo tú puedes ver tu Diario."><InsetRow label="Entrar o crear cuenta" onPress={() => router.push('/cuenta')} /></Inset>;
@@ -17,6 +17,6 @@ export function Account() {
       <InsetRow label="Cerrar sesión" onPress={() => void sb!.auth.signOut({ scope: 'local' })} />
       {!s.foreign && <InsetRow bad label={leaving ? 'Guardando en tu cuenta…' : 'Cerrar sesión y quitar mis datos de aquí'} onPress={() => { if (!leaving) void leave(); }} />}
     </Inset>
-    {(error || s.error) && <Text accessibilityRole="alert" size={15} style={{ color: area('health') }}>{error || s.error}</Text>}
+    {(error || s.error) && <Text accessibilityRole="alert" size={15} style={{ color: c.bad }}>{error || s.error}</Text>}
   </>;
 }

@@ -24,7 +24,7 @@ export function Routines() {
     <Card style={{ gap: 4 }}><View style={[s.row, { marginVertical: -8, marginRight: -10 }]}><Title size={17} style={{ flex: 1 }}>Rutinas</Title><IconButton icon={Plus} label="Nueva rutina" onPress={() => router.push('/rutina')} /></View>
       {!state.routines.length && <Text dim style={{ marginTop: 6 }}>Pon varios hábitos en orden y síguelos uno por uno.</Text>}
       <Pages items={ordered(state.routines)} label="rutinas" gap={4}>{(shown) => shown.map((r, n) => { const t = routineToday(r, state.habits, idx, today), on = open === r.id, about = [r.at && timeText(r.at), !t.due.length && 'hoy descansa'].filter(Boolean).join(' · '); return (
-        <View key={r.id} style={{ borderTopWidth: n ? 1 : 0, borderColor: `${c.ink}10` }}>
+        <View key={r.id} style={{ borderTopWidth: n ? 1 : 0, borderColor: c.line }}>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={`${r.name}, ${t.done} de ${t.due.length}`} onPress={() => setOpen(on ? null : r.id)} style={[s.row, { minHeight: 72, gap: 13 }]}><PctRing size={46} width={4.4} value={(t.pct ?? 0) / 100}><Small size={12.5} style={{ color: c.ink }}>{t.due.length ? `${t.done}/${t.due.length}` : '–'}</Small></PctRing>
             <View style={{ flex: 1, gap: 3 }}><Text bold size={17}>{r.name}</Text>{about !== '' && <Small>{about}</Small>}</View><ChevronDown size={18} strokeWidth={1.7} color={c.ink3} style={{ transform: [{ rotate: on ? '180deg' : '0deg' }] }} /></Pressable>
           {on && <><Pages items={t.due} label={r.name} gap={0}>{(due) => due.map((h) => { const m = r.items.find((i) => i.habitId === h.id)?.minutes; return <HabitRow key={h.id} h={h} side={m && canTime(h) ? <Pressable accessibilityRole="button" accessibilityLabel={`Iniciar temporizador de ${m} minutos para ${h.name}`} onPress={() => { tap(); startTimer(h.id, m); }} style={[s.row, { minHeight: 44, paddingHorizontal: 13, borderRadius: 22, borderWidth: 1, borderColor: `${c.ink}26`, gap: 6 }]}><TimerIcon size={15} color={c.ink} />{!tight && <Text size={14}>{m} min</Text>}</Pressable> : undefined} />; })}</Pages>
@@ -63,7 +63,7 @@ export function EditView() {
   const list = (state.widgets ?? DEFAULT_WIDGETS).filter((w) => WIDGETS.some((x) => x.id === w.id)), set = store.setWidgets;
   const free = WIDGETS.filter((w) => !list.some((x) => x.id === w.id));
   const lacks = (id: string) => { const n = WIDGETS.find((x) => x.id === id)!.needs; return n && !widgetHabit(id, state.habits) ? `Aparecerá cuando tengas un hábito con cantidad en ${areaNames[n]}` : null; };
-  const line = { minHeight: 60, borderBottomWidth: 1, borderBottomColor: `${c.ink}12`, gap: 0 };
+  const line = { minHeight: 60, borderBottomWidth: 1, borderBottomColor: c.line, gap: 0 };
   return (
     <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, paddingBottom: 60, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
       {list.map((w, i) => { const name = WIDGETS.find((x) => x.id === w.id)!.name, need = lacks(w.id); return (

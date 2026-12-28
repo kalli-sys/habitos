@@ -1,11 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import {
-  addDays, dayIntensity, formatDay, statusNames, statusOn, weekStart, weekday,
-  type AreaId, type DayStatus, type Habit, type LogIndex,
+  addDays, dayColumns, dayIntensity, formatDay, statusNames, statusOn, weekStart, weekday,
+  type DayStatus, type Habit, type LogIndex,
 } from '@habitos/core';
-
-export const areaVar = (a: AreaId) => `var(--a-${a})`;
 
 /** Anillo de avance con la cifra al centro. */
 export function PctRing({ value, size = 104, width = 4, children }: { value: number; size?: number; width?: number; children?: React.ReactNode }) {
@@ -22,14 +20,27 @@ export function PctRing({ value, size = 104, width = 4, children }: { value: num
   );
 }
 
-/** Esfera del día: sesenta marcas, como las de un reloj, que se encienden con el avance. */
-export function Dial({ value, size = 148, children }: { value: number; size?: number; children?: React.ReactNode }) {
-  const lit = Math.round(Math.min(1, value) * 60);
+/** Gráfica de puntos: una columna por día y un punto por hábito. Tocar una columna elige el día. */
+export function DotChart({ habits, idx, today, day, onPick }: { habits: Habit[]; idx: LogIndex; today: string; day: string; onPick: (d: string) => void }) {
+  const cols = dayColumns(habits, idx, addDays(today, -20), addDays(today, 7), today), top = Math.max(1, ...cols.map((c) => c.due)), rows = Math.min(10, Math.max(5, top)), each = Math.max(1, top / 10);
   return (
-    <div className="ring dial" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 100 100" aria-hidden>{Array.from({ length: 60 }, (_, i) => <line key={i} data-on={i < lit} x1="50" x2="50" y1={i % 5 ? 4.5 : 2} y2="10.5" transform={`rotate(${i * 6} 50 50)`} style={{ transitionDelay: `${i * 8}ms` }} />)}</svg>
-      <div className="ring-text">{children}</div>
-    </div>
+    <div className="dotchart" role="group" aria-label="Elegir día">{cols.map((c, i) => {
+      const done = c.done ? Math.max(1, Math.round(c.done / each)) : 0, due = Math.max(done, Math.round(c.due / each)), on = c.day === day, label = c.day === today ? 'Hoy' : formatDay(c.day, { weekday: 'short', day: 'numeric' }).replace(/[.,]/g, '');
+      return <button key={c.day} data-far={i < 9 || i > 23 || undefined} data-side={i > 24 ? 'end' : undefined} aria-pressed={on} disabled={c.ahead} onClick={() => onPick(c.day)} aria-label={`${c.day === today ? 'Hoy, ' : ''}${formatDay(c.day)}, ${c.ahead ? `${c.due} programados` : `${c.done} de ${c.due}`}`}>
+        {on && <em aria-hidden>{label}</em>}<span aria-hidden>{Array.from({ length: rows }, (_, k) => <i key={k} data-d={k < done ? 'done' : k < due ? (c.ahead || c.day === today ? 'next' : 'left') : undefined} />)}</span><small aria-hidden>{(i - 20) % 3 === 0 ? Number(c.day.slice(8)) : ''}</small></button>;
+    })}</div>
+  );
+}
+
+/** Los últimos días de un hábito, una rayita por día. */
+export function Ticks({ h, idx, today, count = 14 }: { h: Habit; idx: LogIndex; today: string; count?: number }) {
+  return <span className="ticks" aria-hidden>{Array.from({ length: count }, (_, i) => addDays(today, i - count + 1)).map((d, i) => <i key={d} data-s={statusOn(h, idx, d, today)} data-far={i < count - 7 || undefined} data-today={d === today || undefined} />)}</span>;
+}
+
+/** Medio reloj de rayitas, de cero a doce horas. */
+export function Gauge({ value, children }: { value: number; children?: React.ReactNode }) {
+  return (
+    <div className="gauge"><svg viewBox="0 0 200 108" aria-hidden>{Array.from({ length: 49 }, (_, i) => <line key={i} x1="8" x2={i % 4 ? 20 : 25} y1="100" y2="100" data-on={i / 4 <= value && value > 0} transform={`rotate(${(i / 48) * 180} 100 100)`} />)}</svg><div>{children}</div></div>
   );
 }
 
@@ -62,7 +73,7 @@ export function StatusKey({ only }: { only: DayStatus[] }) {
 
 const WEEKS = 53;
 /** Últimos doce meses. Tocar un día muestra su detalle; con el teclado se avanza día por día. */
-export function YearMap({ habits, idx, today, area, onPick }: { habits: Habit[]; idx: LogIndex; today: string; area?: AreaId; onPick?: (day: string) => void }) {
+export function YearMap({ habits, idx, today, onPick }: { habits: Habit[]; idx: LogIndex; today: string; onPick?: (day: string) => void }) {
   const [sel, setSel] = useState(today);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (box.current) box.current.scrollLeft = box.current.scrollWidth; }, []);
@@ -91,7 +102,7 @@ export function YearMap({ habits, idx, today, area, onPick }: { habits: Habit[];
   const text = v === null ? 'nada programado' : `${done} ${done === 1 ? 'hábito completado' : 'hábitos completados'} (${Math.round(v * 100)}%)`;
   const move = (n: number) => setSel((s) => { const d = addDays(s, n); return d > today || d < first ? s : d; });
   return (
-    <div className="yearmap" style={{ '--map': area ? areaVar(area) : 'var(--glow)' } as React.CSSProperties}>
+    <div className="yearmap">
       <div className="scroll" ref={box} tabIndex={0} role="slider" aria-label="Mapa de constancia, últimos doce meses" aria-valuemin={0} aria-valuemax={100}
         aria-valuenow={Math.round((v ?? 0) * 100)} aria-valuetext={`${formatDay(sel)}: ${text}`}
         onKeyDown={(e) => {

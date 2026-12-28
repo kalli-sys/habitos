@@ -2,11 +2,11 @@
 import { useState, type ReactNode } from 'react';
 import { Activity, Angry, BookOpen, Check, ChevronDown, Droplet, Flame, Frown, Hourglass, Laugh, Meh, Minus, Moon, PenLine, Plus, Repeat2, Smile, SlidersHorizontal, Sparkles, Target, Footprints, type LucideIcon } from 'lucide-react';
 import { shownWidgets,
-  activeDayStreak, addDays, amountText, dayProgress, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, logIndex, progressOn, ruleText, scheduleOn, stepText, streakOf,
+  activeDayStreak, addDays, amountText, consistency, dayProgress, monthStart, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, logIndex, progressOn, ruleText, scheduleOn, stepText, streakOf,
   targetOn, valueOn, weekStart, widgetHabit, type Habit,
   shownEntries,
 } from '@habitos/core';
-import { areaVar, Dial, PctRing, YearMap } from './charts';
+import { DotChart, Gauge, PctRing, Ticks, YearMap } from './charts';
 import { Link, useUi } from './context';
 import { streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
@@ -56,10 +56,10 @@ export function HabitRow({ h, side, day }: { h: Habit; /** Sustituye la racha. *
   const s = streakOf(h, idx, now), p = progressOn(h, idx, today);
   const detail = binary ? ruleText(scheduleOn(h, today).rule) : amountText(h, valueOn(h, idx, today) ?? 0, targetOn(h, today));
   return (
-    <li className="row-h" data-done={met} style={{ '--c': areaVar(h.area) } as React.CSSProperties}>
+    <li className="row-h" data-done={met}>
       <button className="name" onClick={() => openHabit(h.id)} aria-label={`${h.name}, ${detail}. Ver detalle`}><span className="orb"><svg viewBox="0 0 48 48" aria-hidden><circle cx="24" cy="24" r="22.5" className="track" />{p > 0 && !ceiling && <circle cx="24" cy="24" r="22.5" className="part" pathLength={100} strokeDasharray={`${Math.min(1, p) * 100} 100`} transform="rotate(-90 24 24)" />}</svg><HabitIcon name={h.icon} /></span>
         <span className="what"><b>{h.name}</b><small><span>{detail}</span>{!side && s.current > 1 && <span className="streak"><Flame size={14} aria-hidden />{streakText(s.current, s.unit)}</span>}</small></span></button>
-      {side}
+      {side ?? <Ticks h={h} idx={idx} today={today} />}
       <button className="mark-it" data-add={!binary && !met} onClick={() => (met && !binary ? openHabit(h.id) : log(h))} {...(binary ? { role: 'checkbox', 'aria-checked': met } : {})}
         aria-label={binary ? `${h.name} completado` : met ? `${h.name} completado. Cambiar cantidad` : ceiling ? `Registrar ${h.name}` : `Sumar ${formatNumber(h.step)} ${h.unit} a ${h.name}`}>
         {binary || met ? <Check size={20} strokeWidth={2.4} /> : ceiling ? <Plus size={18} strokeWidth={2} /> : stepText(h)}</button>
@@ -141,7 +141,7 @@ export function Sleep() {
   const text = (d: string) => (by.has(d) ? hoursText(by.get(d)!.hours) : 'sin registro');
   return (
     <Panel title="Sueño" icon={Moon} className="sleep" meta={avg ? `promedio ${hoursText(avg)}` : undefined}>
-      <p className="slept"><Hours value={night?.hours} /><span className="muted">{day === today ? 'anoche' : `noche del ${formatDay(addDays(day, -1), { weekday: 'long' })}`}</span></p>
+      <Gauge value={night?.hours ?? 0}><Hours value={night?.hours} /><span className="muted">{day === today ? 'anoche' : `noche del ${formatDay(addDays(day, -1), { weekday: 'long' })}`}</span></Gauge>
       <div className="bedtimes"><label><span>Me dormí</span><input type="time" value={at.from} onChange={(e) => set({ from: e.target.value })} /></label><label><span>Desperté</span><input type="time" value={at.to} onChange={(e) => set({ to: e.target.value })} /></label></div>
       <div className="bars" role="group" aria-label="Elegir otra noche">{days.map((d) => <button key={d} data-today={d === day} aria-pressed={d === day} aria-label={`${formatDay(d)}: ${text(d)}`} onClick={() => { setDay(d); setHalf({}); }}><b style={{ height: `${((by.get(d)?.hours ?? 0) / max) * 100}%` }} /><small>{formatDay(d, { weekday: 'narrow' })}</small></button>)}</div>
     </Panel>
@@ -157,7 +157,7 @@ export function Move({ h }: { h: Habit }) {
   const log = useLogging();
   const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today), a = h.step;
   return (
-    <Panel title={h.name} icon={Footprints} className="move" style={{ '--glow': areaVar(h.area) } as React.CSSProperties}>
+    <Panel title={h.name} icon={Footprints} className="move">
       <div className="move-in"><PctRing value={v / t} size={92} width={3}><HabitIcon name={h.icon} /></PctRing>
         <div><p className="lead-num"><b>{formatNumber(v)}</b> de {formatNumber(t)} {h.unit}</p>
           <div className="pads">{[-a, a, a * 2].map((n) => <button key={n} className="pad" disabled={n < 0 && !v} aria-label={`${n > 0 ? 'Sumar' : 'Restar'} ${formatNumber(Math.abs(n))} ${h.unit}`} onClick={() => log(h, n)}>{n > 0 ? '+' : '−'}{formatNumber(Math.abs(n))}</button>)}</div></div></div>
@@ -221,14 +221,21 @@ export function OneLine() {
   );
 }
 
-function Hero({ day }: { day: string }) {
-  const { state, idx, today } = useUi();
-  const { due, done, pct } = dayProgress(state.habits, idx, day, today), wait = due.find((h) => !isMet(h, idx, day)), run = activeDayStreak(state.habits.filter((h) => !h.archived), idx, today).current;
-  const near = day === today ? 'hoy' : formatDay(day, { weekday: 'long' });
+function Hero({ day, onPick }: { day: string; onPick: (d: string) => void }) {
+  const { state, idx, today } = useUi(), log = useLogging(day);
+  const live = state.habits.filter((h) => !h.archived), { due, done, pct } = dayProgress(live, idx, day, today), wait = due.find((h) => !isMet(h, idx, day)), run = activeDayStreak(live, idx, today);
+  const month = live.map((h) => consistency(h, idx, monthStart(today), today, today)).reduce((a, r) => ({ done: a.done + r.done, due: a.due + r.due }), { done: 0, due: 0 });
+  const ceiling = wait && (wait.kind === 'limit' || wait.kind === 'reduction');
+  if (!live.length) return null;
   return (
-    <section className="card hero"><Dial value={pct / 100}><strong>{pct}<sup>%</sup></strong></Dial>
-      <div><h2>{!due.length ? (state.habits.length ? 'Día de descanso' : 'Tu día empieza aquí') : wait ? `${done} de ${due.length} hábitos ${near}` : day === today ? 'Completaste tu día' : 'Día completo'}</h2>
-        <p>{wait ? `Sigue: ${wait.name.toLocaleLowerCase('es')}` : state.habits.length ? 'Disfruta lo que sigue.' : 'Agrega tu primer hábito.'}</p>{run > 1 && <p className="run"><Flame size={16} aria-hidden />{run} días seguidos</p>}</div>
+    <section className="card hero">
+      <div className="hero-stat"><h2>{day === today ? 'Hoy' : <span className="cap">{formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</span>}</h2>
+        <p className="hero-num"><b>{done}</b><span>de {due.length} {due.length === 1 ? 'hábito' : 'hábitos'}</span></p>
+        {run.current > 1 && <p className="run"><em>{run.current} días</em>seguidos</p>}
+        <dl><div><dt>Avance</dt><dd>{pct}%</dd></div>{month.due > 0 && <div><dt>Este mes</dt><dd>{Math.round((month.done / month.due) * 100)}%</dd></div>}<div><dt>Mejor racha</dt><dd>{run.best}</dd></div></dl></div>
+      <DotChart habits={live} idx={idx} today={today} day={day} onPick={onPick} />
+      <div className="insight"><span>{wait ? <HabitIcon name={wait.icon} /> : <Check size={18} aria-hidden />}</span><p>{wait ? <><b>Sigue: {wait.name}</b> <small>{isBinary(wait.kind) ? ruleText(scheduleOn(wait, day).rule) : amountText(wait, valueOn(wait, idx, day) ?? 0, targetOn(wait, day))}</small></> : <b>{due.length ? (day === today ? 'Completaste tu día' : 'Día completo') : 'Día de descanso'}</b>}</p>
+        {wait && <button className="btn accent" onClick={() => log(wait)}>{isBinary(wait.kind) ? 'Completar' : ceiling ? 'Registrar' : stepText(wait)}</button>}</div>
     </section>
   );
 }
@@ -260,7 +267,7 @@ export function Home() {
   const fed = (id: string, W: (p: { h: Habit }) => ReactNode) => { const h = widgetHabit(id, state.habits); return h && <W h={h} />; };
   const part = (id: string): ReactNode => {
     switch (id) {
-      case 'hero': return <Hero day={day} />;
+      case 'hero': return <Hero day={day} onPick={setDay} />;
       case 'quick': return <Panel title="Cuéntame tu día" icon={Sparkles} className="quick"><QuickForm /></Panel>;
       case 'goals': return <GoalsCard />;
       case 'routines': return <RoutinesCard />;
@@ -279,12 +286,12 @@ export function Home() {
       default: return null;
     }
   };
-  const strip = active.length > 0 && <DayStrip day={day} onPick={setDay} />;
+  const strip = active.length > 0 && state.widgets && !shownWidgets(state.widgets).some((w) => w.id === 'hero') && <DayStrip day={day} onPick={setDay} />;
   const editor = <><button className="btn edit-view" onClick={() => setEditing(true)}><SlidersHorizontal size={16} strokeWidth={1.7} />Editar vista</button>{editing && <EditView onClose={() => setEditing(false)} />}</>;
   if (state.widgets) return <div className="free">{strip}{shownWidgets(state.widgets).map((w) => { const x = part(w.id); return x && <div key={w.id} data-size={w.size}>{x}</div>; })}{!shownWidgets(state.widgets).length && <p className="muted">Tu inicio está vacío. Agrega lo que quieras ver.</p>}{editor}</div>;
   return (
-    <div className="home">{strip}
-      <div className="col">{part('hero')}{part('habits')}</div>
+    <div className="home">{part('hero')}
+      <div className="col">{part('habits')}</div>
       <div className="col">{part('water')}<CheckIn energy={false} />{part('goals')}</div>
       {editor}
     </div>

@@ -17,7 +17,7 @@ export function TimeField({ label, value, usual, onChange }: TimeFieldProps) {
     DateTimePickerAndroid.open({ mode: 'time', value: toDate(value ?? usual), onChange: (e, d) => { if (e.type === 'set' && d) onChange(toText(d)); } });
   };
   return (
-    <View style={{ flex: 1, minHeight: 68, borderRadius: 16, borderWidth: 1, borderColor: `${c.ink}1C`, paddingHorizontal: 14, paddingVertical: 10, gap: 3 }}>
+    <View style={{ flex: 1, minHeight: 68, borderRadius: 16, backgroundColor: c.sunk, boxShadow: c.well, paddingHorizontal: 14, paddingVertical: 10, gap: 3 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value ? timeText(value) : 'sin hora'}`} onPress={pick} style={{ gap: 3 }}><Small>{label}</Small><Text bold size={18} style={{ color: value ? c.ink : c.ink3 }}>{value ? timeText(value) : 'Elegir'}</Text></Pressable>
       {open && <Wheel start={value ?? usual} dark={state.settings.theme === 'dark'} onDone={(at) => { onChange(at); setOpen(false); }} />}
     </View>

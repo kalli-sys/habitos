@@ -26,7 +26,7 @@ export interface OwnPapers { list: OwnPaper[]; save: (p: OwnPaper) => Promise<un
 const toolIcons: Record<InkTool, LucideIcon> = { pen: PenLine, pencil: Pencil, fountain: PenTool, brush: Brush, marker: Highlighter };
 const shapeIcons: Record<Shape, LucideIcon> = { line: Minus, arrow: MoveUpRight, rect: Square, ellipse: Circle, triangle: Triangle };
 interface Prefs { mode: InkMode; tool: InkTool; colors: Partial<Record<InkTool, string>>; widths: Partial<Record<InkTool, number>>; alphas: Partial<Record<InkTool, number>>; shape: Shape; whole: boolean; reach: number; size: number; penOnly: boolean; seenPen: boolean }
-const first: Prefs = { mode: 'pen', tool: 'pen', colors: { marker: '#D9C08C' }, widths: {}, alphas: {}, shape: 'line', whole: false, reach: 14, size: 34, penOnly: false, seenPen: false };
+const first: Prefs = { mode: 'pen', tool: 'pen', colors: { marker: '#CBF53C' }, widths: {}, alphas: {}, shape: 'line', whole: false, reach: 14, size: 34, penOnly: false, seenPen: false };
 const KEY = 'habitos.lapiz';
 const load = (): Prefs => { try { return { ...first, ...JSON.parse(localStorage.getItem(KEY) ?? '{}'), mode: 'pen' }; } catch { return first; } };
 interface Past { undo: InkSheet[]; redo: InkSheet[] }

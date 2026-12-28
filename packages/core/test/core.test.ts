@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   lineAs, lineOf, recount,
-  addDays, areaColors, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
+  addDays, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
   sampleState, stateSchema, statusOn, streakOf, surfaces, TABS, targetOn, weekday, withSchedule, activeDayStreak,
   plainText, textOf, placedIn, sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
@@ -126,12 +126,11 @@ describe('identidad y navegación', () => {
     expect(TABS.map((t) => t.label)).toEqual(['Inicio', 'Hábitos', 'Metas', 'Bienestar', 'Diario']);
     expect(resolveRoute('nada').tab.id).toBe('inicio'); expect(resolveRoute('metas', 'nada').sub.id).toBe('objetivos');
   });
-  it('contraste: textos 4.5 y color de módulo 3 sobre tarjeta, en ambos temas', () => {
+  it('contraste: textos 4.5 en ambos temas', () => {
     for (const t of ['dark', 'light'] as const) {
       const s = surfaces[t];
       for (const ink of [s.ink, s.ink2, s.ink3]) for (const bg of [s.bg, s.card, s.raised]) expect(contrast(ink, bg)).toBeGreaterThanOrEqual(4.5);
-      for (const [a, b] of [[s.label, s.card], [s.onPill, s.pill], [s.onAccent, s.glow], [s.glow, s.card]] as const) expect(contrast(a, b)).toBeGreaterThanOrEqual(4.5);
-      for (const a of AREA_IDS) { expect(contrast(areaColors[t][a], s.card)).toBeGreaterThanOrEqual(3); expect(contrast(s.onAccent, areaColors[t][a])).toBeGreaterThanOrEqual(4.5); }
+      for (const [a, b] of [[s.label, s.card], [s.onPill, s.pill], [s.onAccent, s.glow], [s.glow, s.card], [s.label, s.bg], [s.onLime, s.lime], [s.bad, s.card], [s.bad, s.bg]] as const) expect(contrast(a, b)).toBeGreaterThanOrEqual(4.5);
     }
   });
   it('exige correo válido y contraseña larga', () => {

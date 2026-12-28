@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, Path, Rect } from 'react-native-svg';
-import { addDays, dayIntensity, statusOn, weekStart, type DayStatus, type Habit } from '@habitos/core';
-import { useUi } from './ui';
+import { addDays, dayColumns, dayIntensity, formatDay, statusOn, weekStart, type DayStatus, type Habit } from '@habitos/core';
+import { Small, tap, useUi } from './ui';
 
 /** Anillo de avance con contenido al centro. */
 export function PctRing({ value, size = 108, width = 4, color, track, children }: { value: number; size?: number; /** Grosor, en centésimas del tamaño. */ width?: number; color?: string; track?: string; children?: ReactNode }) {
@@ -19,12 +19,46 @@ export function PctRing({ value, size = 108, width = 4, color, track, children }
   );
 }
 
-/** Esfera del día: sesenta marcas, como las de un reloj, que se encienden con el avance. */
-export function Dial({ value, size = 140, children }: { value: number; size?: number; children?: ReactNode }) {
-  const { c } = useUi(), lit = Math.round(Math.min(1, value) * 60);
+/** Gráfica de puntos: una columna por día y un punto por hábito. Tocar una columna elige el día. */
+export function DotChart({ habits, day, onPick, wide }: { habits: Habit[]; day: string; onPick: (d: string) => void; wide?: boolean }) {
+  const { idx, today, c } = useUi(), back = wide ? 20 : 11, cols = dayColumns(habits, idx, addDays(today, -back), addDays(today, wide ? 7 : 3), today);
+  const top = Math.max(1, ...cols.map((x) => x.due)), rows = Math.min(10, Math.max(5, top)), each = Math.max(1, top / 10), dot = wide ? 13 : 12;
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} viewBox="0 0 100 100" style={{ position: 'absolute' }}>{Array.from({ length: 60 }, (_, i) => { const t = (i / 60) * 2 * Math.PI - Math.PI / 2, a = i % 5 ? 45.5 : 48; return <Line key={i} x1={50 + Math.cos(t) * a} y1={50 + Math.sin(t) * a} x2={50 + Math.cos(t) * 39.5} y2={50 + Math.sin(t) * 39.5} stroke={i < lit ? c.glow : c.track} strokeWidth={1.15} strokeLinecap="round" />; })}</Svg>
+    <View accessibilityLabel="Elegir día" style={{ flexDirection: 'row', paddingTop: 30 }}>{cols.map((x, i) => {
+      const done = x.done ? Math.max(1, Math.round(x.done / each)) : 0, due = Math.max(done, Math.round(x.due / each)), on = x.day === day, label = x.day === today ? 'Hoy' : formatDay(x.day, { weekday: 'short', day: 'numeric' }).replace(/[.,]/g, '');
+      return (
+        <Pressable key={x.day} disabled={x.ahead} accessibilityRole="button" accessibilityState={{ selected: on, disabled: x.ahead }} onPress={() => { tap(); onPick(x.day); }} style={{ flex: 1, zIndex: on ? 1 : 0 }}
+          accessibilityLabel={`${x.day === today ? 'Hoy, ' : ''}${formatDay(x.day)}, ${x.ahead ? `${x.due} programados` : `${x.done} de ${x.due}`}`}>
+          <View style={{ flexDirection: 'column-reverse', alignItems: 'center', gap: 4, paddingBottom: 9, borderBottomWidth: 1, borderBottomColor: c.line }}>{Array.from({ length: rows }, (_, k) => {
+            const now = k < done ? 'done' : k < due ? (x.ahead || x.day === today ? 'next' : 'left') : '', size = now === 'left' ? 4 : 2;
+            return <View key={k} style={{ width: dot, height: dot, borderRadius: dot, alignItems: 'center', justifyContent: 'center', backgroundColor: now === 'done' ? c.glow : 'transparent', borderWidth: now === 'next' ? 1.3 : 0, borderColor: c.ink3 }}>{now !== 'done' && now !== 'next' && <View style={{ width: size, height: size, borderRadius: size, backgroundColor: now ? c.ink3 : c.track }} />}</View>;
+          })}</View>
+          <View style={{ height: 20, alignItems: 'center', justifyContent: 'flex-end' }}>{(i - back) % 3 === 0 && <Small size={11} maxFontSizeMultiplier={1.1} numberOfLines={1} style={{ width: 24, textAlign: 'center' }}>{Number(x.day.slice(8))}</Small>}</View>
+          {on && <View pointerEvents="none" style={{ position: 'absolute', top: -10, bottom: 20, right: -0.5, width: 1, backgroundColor: c.ink }} />}
+          {on && <View pointerEvents="none" style={{ position: 'absolute', top: -30, right: -40, width: 80, alignItems: 'center' }}><View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 9, backgroundColor: c.pill }}><Small size={11} maxFontSizeMultiplier={1.1} style={{ color: c.onPill, textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</Small></View></View>}
+        </Pressable>
+      );
+    })}</View>
+  );
+}
+
+/** Los últimos días de un hábito, una rayita por día. */
+export function Ticks({ h, count = 7 }: { h: Habit; count?: number }) {
+  const { idx, today, c } = useUi();
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 26 }}>{Array.from({ length: count }, (_, i) => addDays(today, i - count + 1)).map((d) => {
+      const st = statusOn(h, idx, d, today), now = d === today, quiet = st === 'rest' || st === 'paused' || st === 'none';
+      return <View key={d} style={now ? { padding: 1.5, borderRadius: 4, borderWidth: 1, borderColor: c.ink3 } : undefined}><View style={{ width: 4, height: quiet ? 6 : 20, borderRadius: 2, justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: st === 'completed' ? (now ? c.lime : c.glow) : c.track }}>{st === 'partial' && <View style={{ height: '50%', backgroundColor: c.glow }} />}</View></View>;
+    })}</View>
+  );
+}
+
+/** Medio reloj de rayitas, de cero a doce horas. */
+export function Gauge({ value, children }: { value: number; children?: ReactNode }) {
+  const { c } = useUi();
+  return (
+    <View style={{ width: '100%', maxWidth: 320, alignSelf: 'center', aspectRatio: 200 / 108, justifyContent: 'flex-end', alignItems: 'center' }}>
+      <Svg width="100%" height="100%" viewBox="0 0 200 108" style={{ position: 'absolute' }}>{Array.from({ length: 49 }, (_, i) => { const t = Math.PI + (i / 48) * Math.PI, a = i % 4 ? 80 : 75, x = Math.cos(t), y = Math.sin(t); return <Line key={i} x1={100 + x * 92} y1={100 + y * 92} x2={100 + x * a} y2={100 + y * a} stroke={value > 0 && i / 4 <= value ? c.glow : c.track} strokeWidth={2.2} strokeLinecap="round" />; })}</Svg>
       {children}
     </View>
   );

@@ -15,18 +15,6 @@ export const areaNames: Record<AreaId, string> = {
   health: 'Salud y ejercicio',
 };
 
-/** Tonos minerales: distinguen cada área sin competir con el contenido. */
-export const areaColors: Record<ThemeName, Record<AreaId, string>> = {
-  dark: {
-    habits: '#A9BF8B', water: '#7DB9D6', wellness: '#B3A4DE', goals: '#DDA874',
-    growth: '#8CCBAA', journal: '#D99AB4', learning: '#D9C27A', health: '#E2897F',
-  },
-  light: {
-    habits: '#566B34', water: '#246C8A', wellness: '#6B56A8', goals: '#94591F',
-    growth: '#1F6B4F', journal: '#A2466B', learning: '#77600F', health: '#AE4238',
-  },
-};
-
 export interface Surface {
   bg: string; card: string; raised: string; line: string; track: string;
   ink: string; ink2: string; ink3: string; onAccent: string;
@@ -34,34 +22,36 @@ export interface Surface {
   glow: string; glow2: string;
   /** Acción principal y lo que está elegido. */
   pill: string; onPill: string;
-  /** Rachas y avisos que piden atención. */
+  /** Rachas y favoritos, como texto. */
   label: string;
+  /** El único color: lo cumplido hoy y lo que pide atención. Siempre con `onLime` encima. */
+  lime: string; onLime: string;
+  /** Eliminar y errores. */
+  bad: string;
 }
 
+/** Blanco y negro: grises fríos, negro para actuar y para el avance, y lima en dosis pequeñas. */
 export const surfaces: Record<ThemeName, Surface> = {
   dark: {
-    bg: '#0A0D0C', card: '#121614', raised: '#1B201D', line: '#2A302C', track: '#262C28',
-    ink: '#F3F1EA', ink2: '#ABB0A9', ink3: '#8D938B', onAccent: '#0C110E',
-    glow: '#8CCBAA', glow2: '#CDE9D9', pill: '#F3F1EA', onPill: '#141816', label: '#D9C08C',
+    bg: '#0D0E11', card: '#16181C', raised: '#23262C', line: '#2C2F36', track: '#30343C',
+    ink: '#F4F5F7', ink2: '#B6BAC3', ink3: '#969BA6', onAccent: '#121316',
+    glow: '#F0F1F4', glow2: '#FFFFFF', pill: '#F4F5F7', onPill: '#121316', label: '#D3F34B',
+    lime: '#CBF53C', onLime: '#14170A', bad: '#FF7A6E',
   },
   light: {
-    bg: '#F2F2EC', card: '#FFFFFF', raised: '#ECEDE6', line: '#DADCD2', track: '#DFE1D8',
-    ink: '#151A17', ink2: '#4C534D', ink3: '#5E655E', onAccent: '#FFFFFF',
-    glow: '#1F6B4F', glow2: '#5E9E84', pill: '#151A17', onPill: '#F7F6F0', label: '#77600F',
+    bg: '#E3E5EA', card: '#F7F8FA', raised: '#E9EBF0', line: '#D3D6DE', track: '#D5D8E0',
+    ink: '#131417', ink2: '#464A53', ink3: '#5A5E69', onAccent: '#FFFFFF',
+    glow: '#17181C', glow2: '#3A3D45', pill: '#17181C', onPill: '#FFFFFF', label: '#4F5E00',
+    lime: '#CBF53C', onLime: '#14170A', bad: '#B9322A',
   },
 };
 
 export const radius = { card: 22, control: 14, small: 8 } as const;
 
-export function areaColor(area: AreaId, theme: ThemeName): string {
-  return areaColors[theme][area];
-}
-
 /** Variables CSS de un tema, para no repetir los valores en hojas de estilo. */
 export function cssVars(theme: ThemeName): string {
   const s = Object.entries(surfaces[theme]).map(([k, v]) => `--${k}:${v}`);
-  const a = AREA_IDS.map((k) => `--a-${k}:${areaColors[theme][k]}`);
-  return [...s, ...a, `color-scheme:${theme}`].join(';');
+  return [...s, `color-scheme:${theme}`].join(';');
 }
 
 function channel(hex: string, i: number): number {

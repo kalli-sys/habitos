@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@expo-google-fonts/hanken-grotesk": "^0.4.3",
+    "@expo-google-fonts/geist-mono": "^0.4.3",
     "@expo-google-fonts/newsreader": "^0.4.1",
+    "@expo-google-fonts/outfit": "^0.4.3",
     "@habitos/core": "*",
     "@habitos/map": "*",
     "@react-native-community/datetimepicker": "^9.2.1",

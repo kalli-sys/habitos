@@ -12,7 +12,7 @@ import { Hold, Pages, ToTop, useToTop } from './Pages';
 import { Entries, Favorites, Photos } from './Journal';
 import { Places } from './Places';
 import { Vision } from './Vision';
-import { Button, Card, Glass, Panel, s, Segment, Text, Title, useUi } from './ui';
+import { Button, Card, Glass, Label, Panel, s, Segment, Text, Title, useUi } from './ui';
 
 export const WIDE = 720;
 
@@ -37,15 +37,15 @@ export function TabScreen({ id }: { id: TabId }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}><Hold.Provider value={setHeld}><ToTop.Provider value={toTop}><Animated.ScrollView ref={box} scrollEnabled={!held} onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: Platform.OS !== 'web', listener: onScroll })} scrollEventThrottle={16} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: inset.top + 20, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 18, gap: 18, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
       <View style={[s.row, { alignItems: 'flex-start' }]}>
-        <View style={{ flex: 1, gap: 4 }}><Title size={32}>{home ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</Title>
+        <View style={{ flex: 1, gap: 4 }}><View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Label>{subs.length > 1 ? `Habitos / ${tab.label} / ${cur.label}` : `Habitos / ${tab.label}`}</Label></View><Title size={34}>{home ? `${greeting(new Date().getHours())}${state.settings.name && `, ${state.settings.name}`}` : tab.label}</Title>
           <Text dim>{home ? capital(formatDay(today)) : cur.hint}</Text></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/ajustes')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Settings size={21} strokeWidth={1.6} color={c.ink2} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/ajustes')} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.key, boxShadow: c.lift }}><Settings size={19} strokeWidth={1.6} color={c.ink} /></Pressable>
       </View>
       {subs.length > 1 && <Segment tabs label={tab.label} value={sub} options={subs.map((x) => [x.id, x.label])} onPick={setSub} style={{ width: '100%', maxWidth: 480 }} />}
       {error && <Card><Text accessibilityRole="alert">{error}</Text></Card>}
       {views[`${id}/${sub}`]}
     </Animated.ScrollView></ToTop.Provider></Hold.Provider>
-      {!wide && <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: inset.top + 46, paddingTop: inset.top, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomWidth: 1, borderColor: `${c.ink}12`, opacity: shown }}><Glass /><Text size={17} style={{ fontWeight: '600' }}>{tab.label}</Text></Animated.View>}
+      {!wide && <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: inset.top + 46, paddingTop: inset.top, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderBottomWidth: 1, borderColor: c.line, opacity: shown }}><Glass /><Text size={17} style={{ fontWeight: '600' }}>{tab.label}</Text></Animated.View>}
     </View>
   );
 }

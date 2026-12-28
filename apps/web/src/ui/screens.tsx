@@ -5,7 +5,7 @@ import {
   activeDayStreak, addDays, consistency, dayProgress, formatDay, formatNumber, isBinary, isMet, monthEnd, monthStart, ruleText, scheduleOn,
   statusNames, statusOn, streakOf, targetText, type Habit, type SubTab,
 } from '@habitos/core';
-import { areaVar, YearMap } from './charts';
+import { YearMap } from './charts';
 import { useUi } from './context';
 import { streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
@@ -30,7 +30,7 @@ export function MyHabits() {
 
 function Listed({ h, note }: { h: Habit; note: string }) {
   const { openHabit } = useUi();
-  return <li className="habit" style={{ '--c': areaVar(h.area) } as React.CSSProperties}><button className="habit-main" onClick={() => openHabit(h.id)}><span className="tile"><HabitIcon name={h.icon} /></span><span className="habit-text"><b>{h.name}</b><small>{note}</small></span></button></li>;
+  return <li className="habit"><button className="habit-main" onClick={() => openHabit(h.id)}><span className="tile"><HabitIcon name={h.icon} /></span><span className="habit-text"><b>{h.name}</b><small>{note}</small></span></button></li>;
 }
 
 function All() {
@@ -75,7 +75,7 @@ export function Stats() {
           <button className="icon-btn" aria-label="Mes siguiente" disabled={end >= today} onClick={() => setMonth(addDays(end, 1))}><ChevronRight size={20} /></button></span></header>
         <Pages items={shown} label="hábitos del mes" filter={pick}>{(some) => <MonthGrid habits={some} days={days} onName={one ? undefined : setPick} />}</Pages>
       </section>
-      <section className="card map"><header><h2>Últimos doce meses</h2></header><YearMap habits={shown} idx={idx} today={today} area={one?.area} /></section>
+      <section className="card map"><header><h2>Últimos doce meses</h2></header><YearMap habits={shown} idx={idx} today={today} /></section>
       <Fold label="Ver registros por día"><Records habits={shown} /></Fold>
     </div>
   );
@@ -94,7 +94,7 @@ function MonthGrid({ habits, days, onName }: { habits: Habit[]; days: string[]; 
   }
   return (
     <div className="month-grid" ref={box}><table><thead><tr><th scope="col"><span className="sr">Hábito</span></th>{days.map((d) => <th key={d} scope="col" data-today={d === today}>{Number(d.slice(8))}</th>)}</tr></thead>
-      <tbody>{habits.map((h) => { const r = consistency(h, idx, first, days[days.length - 1]!, today); return <tr key={h.id} style={{ '--c': areaVar(h.area) } as React.CSSProperties}><th scope="row"><button onClick={() => (onName ? onName(h.id) : openHabit(h.id))}><b>{h.name}</b><small>{r.pct === null ? 'sin datos' : `${r.pct}%`}</small></button></th>
+      <tbody>{habits.map((h) => { const r = consistency(h, idx, first, days[days.length - 1]!, today); return <tr key={h.id}><th scope="row"><button onClick={() => (onName ? onName(h.id) : openHabit(h.id))}><b>{h.name}</b><small>{r.pct === null ? 'sin datos' : `${r.pct}%`}</small></button></th>
         {days.map((d) => { const s = statusOn(h, idx, d, today), off = d > today || d < h.start; return <td key={d}><button data-s={s} disabled={off} aria-pressed={s === 'completed'} aria-label={`${h.name}, ${formatDay(d)}: ${statusNames[s]}`} onClick={() => mark(h, d)}><i /></button></td>; })}</tr>; })}</tbody></table></div>
   );
 }
@@ -106,7 +106,7 @@ function Records({ habits }: { habits: Habit[] }) {
   if (!logs.length) return <p className="muted">Todavía no hay registros.</p>;
   return (
     <Pages items={logs} label="registros" filter={habits.length === 1 ? habits[0]!.id : ''}>{(shown) => [...new Set(shown.map((l) => l.day))].map((d) => <section key={d} className="log-day"><h3 className="cap">{d === today ? 'Hoy' : formatDay(d)}</h3><ul className="log">{shown.filter((l) => l.day === d).map((l) => { const h = by.get(l.habitId)!; return <li key={l.id}>
-        <i className="dot" style={{ background: areaVar(h.area) }} /><span>{h.name}</span><b>{isBinary(h.kind) ? 'Completado' : `${formatNumber(l.value)} ${h.unit}`}</b>
+        <span>{h.name}</span><b>{isBinary(h.kind) ? 'Completado' : `${formatNumber(l.value)} ${h.unit}`}</b>
         <button className="icon-btn" aria-label={`Quitar registro de ${h.name}`} onClick={() => { store.removeLog(l.id); toast(`${h.name}: registro quitado`, () => store.restoreLog(l.id)); }}><X size={17} strokeWidth={1.7} /></button></li>; })}</ul></section>)}</Pages>
   );
 }

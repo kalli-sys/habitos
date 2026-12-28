@@ -31,7 +31,7 @@ export function Pages<T>({ items, label, filter = '', follow, start = 0, gap = 1
   const step = (I: LucideIcon, name: string, to: number, off: boolean) => <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ disabled: off }} disabled={off} onPress={() => go(to)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : 1 }}><I size={19} strokeWidth={1.7} color={c.ink2} /></Pressable>;
   return (
     <View ref={box} collapsable={false} style={{ width: '100%', gap }}>{children(shown, from)}
-      <View accessibilityLabel={`Hojas de ${label}`} style={{ alignItems: 'center', gap: 2, paddingTop: 12, borderTopWidth: 1, borderColor: `${c.ink}10` }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+      <View accessibilityLabel={`Hojas de ${label}`} style={{ alignItems: 'center', gap: 2, paddingTop: 12, borderTopWidth: 1, borderColor: c.line }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
         {step(ChevronLeft, 'Hoja anterior', n - 1, !n)}
         {pageButtons(n, count).map((p, i) => p === null ? <Small key={`s${i}`} style={{ width: 20, textAlign: 'center' }}>…</Small> : <Pressable key={p} accessibilityRole="button" accessibilityLabel={`Hoja ${p + 1} de ${count}`} accessibilityState={{ selected: p === n }} onPress={() => { if (p !== n) go(p); }} style={{ minWidth: 40, height: 44, paddingHorizontal: 6, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: p === n ? `${c.ink}1C` : 'transparent' }}><Text size={15.5} bold={p === n} dim={p !== n}>{p + 1}</Text></Pressable>)}
         {step(ChevronRight, 'Hoja siguiente', n + 1, n === count - 1)}</View>

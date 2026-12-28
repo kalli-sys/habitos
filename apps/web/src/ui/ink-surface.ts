@@ -348,7 +348,7 @@ export class InkSurface {
       if (pts.length >= 4) drawStroke(c, this.stroke(pts));
     }
     c.restore();
-    const line = this.look.tone === 'dark' ? '#D9C08C' : '#7A6331'; c.strokeStyle = line; c.lineWidth = 1.5 / k; c.setLineDash([6 / k, 5 / k]);
+    const line = this.look.tone === 'dark' ? '#F0F1F4' : '#17181C'; c.strokeStyle = line; c.lineWidth = 1.5 / k; c.setLineDash([6 / k, 5 / k]);
     if (a?.kind === 'lasso') { c.beginPath(); a.poly.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.stroke(); }
     const box = selectionFrame(this.sheet, this.selected);
     if (box) {
@@ -361,7 +361,7 @@ export class InkSurface {
         c.strokeStyle = line;
         if (!i) { c.beginPath(); c.moveTo(...g.foot); c.lineTo(...g.turn); c.stroke(); }
         c.beginPath(); c.arc(...q, wide(9), 0, 7); c.fillStyle = '#FFFFFF'; c.fill(); c.stroke();
-        c.strokeStyle = '#7A6331';
+        c.strokeStyle = '#17181C';
         // Una flecha curva dice que ese punto gira; en la esquina, una diagonal.
         c.beginPath(); if (!i) { c.arc(...q, wide(4), -2.4, 2); c.moveTo(q[0] - wide(5.5), q[1] - wide(3)); c.lineTo(q[0] - wide(2.6), q[1] - wide(2.6)); c.lineTo(q[0] - wide(2.6), q[1] - wide(5.8)); } else { const u = Math.cos(box.r + Math.PI / 4) * wide(4), v = Math.sin(box.r + Math.PI / 4) * wide(4); c.moveTo(q[0] - u, q[1] - v); c.lineTo(q[0] + u, q[1] + v); } c.stroke();
       }

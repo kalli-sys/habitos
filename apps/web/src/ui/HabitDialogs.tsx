@@ -5,7 +5,7 @@ import {
   addDays, AREA_IDS, areaNames, consistency, formatDay, formatNumber, isBinary, kindInfo, ruleText, scheduleOn, statusNames, statusOn, streakOf,
   targetOn, targetText, valueOn, weekStart, withSchedule, type AreaId, type Habit, type HabitKind, type Rule,
 } from '@habitos/core';
-import { areaVar, DayMark, StatusKey } from './charts';
+import { DayMark, StatusKey } from './charts';
 import { useUi } from './context';
 import { HabitIcon, habitIcons } from './icons';
 
@@ -50,7 +50,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   const set = (n: number | null) => store.setDay(h.id, day, n);
   return (
     <Sheet title={h.name} onClose={onClose}>
-      <div style={{ color: areaVar(h.area) }} className="hs">
+      <div className="hs">
         <p className="muted">{[ruleText(scheduleOn(h, today).rule), targetText(h, today), areaNames[h.area]].filter(Boolean).join(' · ')}</p>
         {h.motivation && <p className="why">{h.motivation}</p>}
         <dl className="trio">
@@ -71,7 +71,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
         <section className="dayedit">
           <div><b>{day === today ? 'Hoy' : formatDay(day)}</b><span className="muted">{statusNames[st]}</span></div>
           {isBinary(h.kind)
-            ? <button className={v ? 'btn' : 'btn accent'} style={{ '--c': areaVar(h.area) } as React.CSSProperties} onClick={() => store.toggle(h, day, !v)}>{v ? 'Quitar registro' : h.kind === 'abstain' ? 'Lo cumplí' : 'Marcar completado'}</button>
+            ? <button className={v ? 'btn' : 'btn accent'} onClick={() => store.toggle(h, day, !v)}>{v ? 'Quitar registro' : h.kind === 'abstain' ? 'Lo cumplí' : 'Marcar completado'}</button>
             : <Amount key={`${day}:${v}`} h={h} value={v} target={target} onSet={set} />}
         </section>
         <div className="row">
@@ -98,7 +98,7 @@ function Amount({ h, value, target, onSet }: { h: Habit; value: number | undefin
       <button type="button" className="icon-btn" aria-label={`Restar ${h.step}`} disabled={!value} onClick={() => onSet(Math.max(0, (value ?? 0) - h.step))}><Minus size={18} /></button>
       <label><input id="day-amount" inputMode="decimal" value={text} placeholder="0" onChange={(e) => setText(e.target.value)} aria-label={`Cantidad en ${h.unit || 'unidades'}`} /><span>de {formatNumber(target)} {h.unit}</span></label>
       <button type="button" className="icon-btn" aria-label={`Sumar ${h.step}`} onClick={() => onSet((value ?? 0) + h.step)}><Plus size={18} /></button>
-      <button className="btn accent" style={{ '--c': areaVar(h.area) } as React.CSSProperties} disabled={!ok || n === value}>Guardar</button>
+      <button className="btn accent" disabled={!ok || n === value}>Guardar</button>
       {value !== undefined && <button type="button" className="btn" onClick={() => onSet(null)}>Quitar registro</button>}
     </form>
   );
@@ -158,7 +158,7 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
   }
   return (
     <Sheet title={habit ? 'Editar hábito' : 'Nuevo hábito'} onClose={onClose}>
-      <form className="form" onSubmit={submit} style={{ '--c': areaVar(area) } as React.CSSProperties}>
+      <form className="form" onSubmit={submit}>
         <label className="field">Nombre<input id="h-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={kindInfo[kind].example} autoFocus={!habit} /></label>
         {!habit && <fieldset><legend>Tipo</legend><div className="chips">{(Object.keys(kindInfo) as HabitKind[]).map((k) =>
           <button type="button" key={k} className="chip" aria-pressed={kind === k} onClick={() => pickKind(k)}>{kindInfo[k].label}</button>)}</div>
@@ -184,7 +184,7 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
           {habit && <p className="hint">Los cambios de frecuencia y objetivo valen desde hoy. Tu historial se conserva.</p>}
         </fieldset>
         <fieldset><legend>Categoría</legend><div className="chips">{AREA_IDS.map((a) =>
-          <button type="button" key={a} className="chip area" style={{ '--c': areaVar(a) } as React.CSSProperties} aria-pressed={area === a} onClick={() => setArea(a)}><i />{areaNames[a]}</button>)}</div></fieldset>
+          <button type="button" key={a} className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>{areaNames[a]}</button>)}</div></fieldset>
         <fieldset><legend>Icono</legend><div className="chips icons">{Object.entries(habitIcons).map(([k, { label }]) =>
           <button type="button" key={k} className="chip" aria-label={label} aria-pressed={icon === k} onClick={() => setIcon(k)}><HabitIcon name={k} /></button>)}</div></fieldset>
         <label className="field">¿Por qué te importa? (opcional)<textarea id="h-why" rows={2} maxLength={500} value={motivation} onChange={(e) => setMotivation(e.target.value)} /></label>

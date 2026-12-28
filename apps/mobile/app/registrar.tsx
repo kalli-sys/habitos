@@ -12,7 +12,7 @@ export default function Screen() {
   const router = useRouter(), inset = useSafeAreaInsets(), log = useLogging();
   const water = widgetHabit('water', state.habits);
   const act = (I: LucideIcon, label: string, onPress: () => void) => (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexGrow: 1, flexBasis: '45%', gap: 10, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: `${c.ink}1C`, opacity: pressed ? 0.7 : 1 })}><I size={22} strokeWidth={1.5} color={c.glow} /><Text bold>{label}</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexGrow: 1, flexBasis: '45%', gap: 10, padding: 16, borderRadius: 18, backgroundColor: c.key, boxShadow: c.lift, opacity: pressed ? 0.7 : 1 })}><I size={22} strokeWidth={1.5} color={c.glow} /><Text bold>{label}</Text></Pressable>
   );
   return (
     <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, paddingBottom: inset.bottom + 32, gap: 24, width: '100%', maxWidth: 620, alignSelf: 'center' }}>

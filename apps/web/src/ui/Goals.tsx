@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Check, Minus, Plus, Target, Trash2 } from 'lucide-react';
 import { AREA_IDS, areaNames, formatDay, formatNumber, goalPace, goalProgress, goalUnitFor, paceNames, type AreaId, type Goal } from '@habitos/core';
-import { areaVar, PctRing } from './charts';
+import { PctRing } from './charts';
 import { useUi } from './context';
 import { Sheet } from './HabitDialogs';
 import { Pages } from './Pages';
@@ -55,7 +55,7 @@ export function GoalSheet({ goal, seed, onClose }: { goal: Goal | null; seed?: s
         <fieldset><legend>Etapas</legend>{g.steps.length > 0 && <Pages items={g.steps} label="etapas" follow>{(shown) => <ul className="steps">{shown.map((s) => <li key={s.id}><button type="button" className="mark-it" role="checkbox" aria-checked={s.done} aria-label={s.name} onClick={() => set({ steps: g.steps.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })}><Check size={20} strokeWidth={3} /></button><span data-done={s.done}>{s.name}</span>
           <button type="button" className="icon-btn" aria-label={`Quitar ${s.name}`} onClick={() => set({ steps: g.steps.filter((x) => x.id !== s.id) })}><Trash2 size={16} /></button></li>)}</ul>}</Pages>}
           <div className="add-line"><input id="g-step" value={step} maxLength={120} placeholder="Agregar una etapa" aria-label="Agregar una etapa" onChange={(e) => setStep(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStep(); } }} /><button type="button" className="round lit" aria-label="Agregar etapa" onClick={addStep}><Plus size={18} /></button></div></fieldset>
-        <fieldset><legend>Categoría</legend><div className="chips">{AREA_IDS.map((a: AreaId) => <button type="button" key={a} className="chip area" style={{ '--c': areaVar(a) } as React.CSSProperties} aria-pressed={g.area === a} onClick={() => set({ area: a })}><i />{areaNames[a]}</button>)}</div></fieldset>
+        <fieldset><legend>Categoría</legend><div className="chips">{AREA_IDS.map((a: AreaId) => <button type="button" key={a} className="chip" aria-pressed={g.area === a} onClick={() => set({ area: a })}>{areaNames[a]}</button>)}</div></fieldset>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn accent wide">{goal ? 'Guardar cambios' : 'Crear meta'}</button>
         {goal && (sure ? <div className="row"><span>¿Eliminar esta meta?</span><button type="button" className="btn danger" onClick={() => { const before = store.getState(); store.removeGoal(goal.id); toast('Meta eliminada', () => store.replace(before)); onClose(); }}>Sí, eliminar</button><button type="button" className="btn" onClick={() => setSure(false)}>Cancelar</button></div>
