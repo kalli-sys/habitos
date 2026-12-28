@@ -70,7 +70,9 @@ export function sampleState(today: DayKey): AppState {
     node(86, 'Lectura', 72), node(87, 'Francés', 72), node(88, 'México', 73), node(89, 'Europa', 73),
   ];
   return {
-    ...emptyState(), habits, logs, sleep, checkins, entries, goals, map,
+    ...emptyState(), habits, logs, sleep, checkins, entries, goals, map, notebooks: [
+      { id: id(351), name: 'Viajes', icon: '🧭', template: 'Viaje', paper: 'travel', updatedAt: stamp }, { id: id(352), name: 'Gratitud', icon: '🌿', template: 'Gratitud', paper: 'gratitude', updatedAt: stamp },
+    ],
     settings: { ...emptyState().settings, writingHabit: id(4) },
     routines: [
       { id: id(91), name: 'Rutina de mañana', at: '07:00', items: [{ habitId: id(2), minutes: 10 }, { habitId: id(5) }, { habitId: id(3) }], updatedAt: stamp },

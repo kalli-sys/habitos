@@ -1,13 +1,14 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ALargeSmall, ArrowDown, ArrowUp, Bold, CalendarDays, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, Map as MapIcon, MapPin, Mic, Minus, Music, Paperclip, Plus, Quote, Signature, Smile, SmilePlus, Sparkles, Square, Tag, Text, Trash2, X, type LucideIcon } from 'lucide-react';
-import { blockNames, clock, dayLabel, entryName, fileInfo, formatDay, INK_READY, isBlank, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, tagsOf, TEMPLATES, VAULT_DIR, withVersion, type BlockType, type Entry, type TextBlock } from '@habitos/core';
+import { ALargeSmall, ArrowDown, ArrowUp, Bold, CalendarDays, ChevronLeft, Copy, Ellipsis, ExternalLink, FileText, Heading1, Heading2, Heart, ImagePlus, Italic, List, ListOrdered, Map as MapIcon, MapPin, Mic, Minus, Music, NotebookText as NotebookIcon, Paperclip, Plus, Quote, Signature, Smile, SmilePlus, Sparkles, Square, Tag, Text, Trash2, X, type LucideIcon } from 'lucide-react';
+import { blockNames, clock, dayLabel, entryName, fileInfo, formatDay, INK_READY, isBlank, openEntries, PAGE_ICONS, parseTags, placedIn, plainText, tagsOf, TEMPLATES, VAULT_DIR, withVersion, type BlockType, type Entry, type Notebook, type TextBlock } from '@habitos/core';
 import { importAudio, useRecorder } from './audio';
 import { BlockEditor, type Active } from './block-editor';
 import { useUi } from './context';
 import { Docs, DocView, takeBlocks, takeIn, useDrop } from './files';
 import { Sheet } from './HabitDialogs';
 import { Ink, Leaf } from './Ink';
+import { NotebookSheet } from './Notebooks';
 import { vaultLink } from './vault';
 import { Clip, inkFiles, Shot, Viewer } from './journal-parts';
 import { MOODS } from './panels';
@@ -26,7 +27,7 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
   const { state, store, today, toast } = useUi();
   const [e, setE] = useState(start), [status, setStatus] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [active, setActive] = useState<Active | null>(null), [titled, setTitled] = useState(false), [format, setFormat] = useState(false), [pop, setPop] = useState<Pop | null>(null), [mark, setMark] = useState(0);
-  const [sheet, setSheet] = useState<'' | 'icon' | 'more' | 'versions' | 'place'>(''), [props, setProps] = useState(false), [ink, setInk] = useState<number | null>(leaf ?? null), [shot, setShot] = useState<number | null>(null), [doc, setDoc] = useState<string | null>(null), [sure, setSure] = useState(false);
+  const [sheet, setSheet] = useState<'' | 'icon' | 'more' | 'versions' | 'place' | 'book'>(''), [props, setProps] = useState(false), [ink, setInk] = useState<number | null>(leaf ?? null), [shot, setShot] = useState<number | null>(null), [doc, setDoc] = useState<string | null>(null), [sure, setSure] = useState(false);
   const root = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null), title = useRef<HTMLTextAreaElement>(null), pick = useRef<HTMLInputElement>(null), sound = useRef<HTMLInputElement>(null), editor = useRef<BlockEditor | null>(null);
   const now = useRef(start), timer = useRef<ReturnType<typeof setTimeout>>(undefined), kept = useRef(isNew), docs = useRef(new Map(start.files.map((f) => [f.id, f]))), target = useRef<'body' | 'cover'>('body');
 
@@ -128,7 +129,7 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
       {e.icon && <button className="page-emoji" data-over={cover.length > 0} aria-label="Cambiar el icono" onClick={() => setSheet('icon')}>{e.icon}</button>}
       {(!e.icon || !cover.length) && <div className="page-add">{!e.icon && <button onClick={() => setSheet('icon')}><SmilePlus size={17} strokeWidth={1.6} aria-hidden />Agregar icono</button>}{!cover.length && <button onClick={() => choose('cover')}><ImagePlus size={17} strokeWidth={1.6} aria-hidden />Agregar portada</button>}</div>}
       <textarea ref={title} id="j-title" className="page-title" rows={1} value={e.title} maxLength={120} placeholder="Título" aria-label="Título" enterKeyHint="next" onFocus={() => setTitled(true)} onBlur={() => setTitled(false)} onKeyDown={(x) => { if (x.key === 'Enter' || (x.key === 'ArrowDown' && x.currentTarget.selectionStart === x.currentTarget.value.length)) { x.preventDefault(); editor.current?.focus(false); } }} onChange={(x) => set({ title: x.target.value.replace(/\n/g, ' ') })} />
-      <Properties e={e} all={props} today={today} known={tagsOf(state.entries)} set={set} onAll={() => setProps(!props)} onPlace={() => setSheet('place')} />
+      <Properties books={state.notebooks} onBook={() => setSheet('book')} e={e} all={props} today={today} known={tagsOf(state.entries)} set={set} onAll={() => setProps(!props)} onPlace={() => setSheet('place')} />
       <div className="page-wrap" ref={wrap}>
         <div ref={root} id="j-text" className="blocks" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Texto" spellCheck data-ph="Escribe, o toca + para agregar algo" />
         {pop && <div className="pop" role="menu" aria-label={pop.kind === 'insert' ? 'Agregar' : 'Opciones del bloque'} style={{ left: pop.x, ...(pop.up ? { bottom: pop.y } : { top: pop.y }) }} {...hold}>
@@ -146,7 +147,8 @@ export function EntryPage({ start, isNew, leaf, onBack }: { start: Entry; isNew:
 
       <input ref={pick} type="file" multiple hidden onChange={(x) => { const f = [...(x.target.files ?? [])]; x.target.value = ''; if (f.length) void add(f, target.current); }} />
       <input ref={sound} type="file" accept="audio/*" hidden onChange={(x) => { const f = x.target.files?.[0]; x.target.value = ''; if (f) void importAudio(f).then((c) => set({ audios: [...now.current.audios, c] })).catch((y: Error) => toast(y.message)); }} />
-      {ink !== null && <Ink start={e.pages} at={ink} files={inkFiles} onPages={onPages} onDone={inkDone} notify={toast} />}
+      {sheet === 'book' && <NotebookSheet notebook={null} onSaved={(notebook) => set({ notebook })} onClose={() => setSheet('')} />}
+      {ink !== null && <Ink paper={state.notebooks.find((n) => n.id === e.notebook)?.paper} start={e.pages} at={ink} files={inkFiles} onPages={onPages} onDone={inkDone} notify={toast} />}
       {sheet === 'icon' && <Sheet title="Icono de la página" onClose={() => setSheet('')}><div className="emoji-grid">{PAGE_ICONS.map((i) => <button key={i} aria-label={i} aria-pressed={e.icon === i} onClick={() => { set({ icon: i }); setSheet(''); }}>{i}</button>)}</div>
         <label className="field">O escribe otro emoji<input maxLength={16} value={e.icon ?? ''} onChange={(x) => { const all = [...new Intl.Segmenter('es', { granularity: 'grapheme' }).segment(x.target.value.trim())].map((s) => s.segment); set({ icon: all.at(-1) }); }} /></label>{e.icon && <button className="linkish" onClick={() => { set({ icon: undefined }); setSheet(''); }}>Quitar icono</button>}</Sheet>}
       {sheet === 'place' && <PlaceSheet e={e} set={set} onClose={() => setSheet('')} />}
@@ -177,13 +179,14 @@ function fill(el: HTMLElement, b: TextBlock, docs: Map<string, Entry['files'][nu
 }
 
 /** Datos de la página en renglones, como propiedades. Los vacíos aparecen solo al pedirlos. */
-function Properties({ e, all, today, known, set, onPlace, onAll }: { e: Entry; all: boolean; today: string; known: string[]; set: (p: Partial<Entry>) => void; onPlace: () => void; onAll: () => void }) {
+function Properties({ e, all, today, known, books, onBook, set, onPlace, onAll }: { e: Entry; all: boolean; today: string; known: string[]; books: Notebook[]; onBook: () => void; set: (p: Partial<Entry>) => void; onPlace: () => void; onAll: () => void }) {
   const [tags, setTags] = useState<string | null>(null), more = known.filter((t) => !e.tags.includes(t)).slice(0, 5);
   const row = (I: LucideIcon, name: string, on: boolean, field: React.ReactNode) => (on || all) && <div className="prop"><span><I size={17} strokeWidth={1.6} aria-hidden />{name}</span><div>{field}</div></div>;
-  const near = dayLabel(e.day, today), empty = !e.mood || !e.place || !e.tags.length || !e.song?.title;
+  const near = dayLabel(e.day, today), empty = !e.notebook || !e.mood || !e.place || !e.tags.length || !e.song?.title;
   return (
     <div className="props">
       {row(CalendarDays, 'Fecha', true, <label className="prop-date">{near ?? <span className="cap">{formatDay(e.day, { weekday: 'long', day: 'numeric', month: 'long', year: e.day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' })}</span>}<input id="j-day" type="date" aria-label="Fecha" value={e.day} max={today} onClick={(x) => { try { x.currentTarget.showPicker(); } catch { /* el sistema abre el suyo */ } }} onChange={(x) => { if (x.target.value && x.target.value <= today) set({ day: x.target.value }); }} /></label>)}
+      {row(NotebookIcon, 'Cuaderno', Boolean(e.notebook) && books.some((n) => n.id === e.notebook), <select id="j-book" aria-label="Cuaderno" value={books.some((n) => n.id === e.notebook) ? e.notebook : ''} onChange={(x) => { if (x.target.value === 'nuevo') onBook(); else set({ notebook: x.target.value || undefined }); }}><option value="">Ninguno</option>{books.map((n) => <option key={n.id} value={n.id}>{n.icon} {n.name}</option>)}<option value="nuevo">Crear uno nuevo…</option></select>)}
       {row(Smile, 'Ánimo', Boolean(e.mood), <select id="j-mood" aria-label="Ánimo" value={e.mood ?? ''} onChange={(x) => set({ mood: Number(x.target.value) || undefined })}><option value="">Sin anotar</option>{MOODS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>)}
       {row(MapPin, 'Lugar', Boolean(e.place || e.geo), <div className="prop-place"><input id="j-place" aria-label="Lugar" value={e.place ?? ''} maxLength={120} placeholder={e.geo ? 'Ponle nombre' : 'Escríbelo tú'} onChange={(x) => set({ place: x.target.value || undefined })} /><button className="icon-btn" data-on={Boolean(e.geo)} aria-label={e.geo ? 'Cambiar el lugar en el mapa' : 'Elegir en el mapa'} title={e.geo ? 'Cambiar el lugar en el mapa' : 'Elegir en el mapa'} onClick={onPlace}><MapIcon size={18} strokeWidth={1.6} /></button></div>)}
       {row(Tag, 'Etiquetas', e.tags.length > 0 || tags !== null, tags === null ? <button className="prop-tags" aria-label="Cambiar etiquetas" onClick={() => setTags(e.tags.join(', '))}>{e.tags.length ? e.tags.map((t) => <i key={t}>{t}</i>) : <span className="ph">Vacío</span>}</button>

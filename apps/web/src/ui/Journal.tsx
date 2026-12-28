@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { FileText, ChevronLeft, ChevronRight, Heart, ImagePlus, LayoutGrid, List, Mic, Paperclip, PenLine, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
-import { addDays, byMonth, entryName, findEntries, formatDay, monthEnd, monthStart, newEntry, plainText, promptFor, tagsOf, weekday, type Entry } from '@habitos/core';
+import { FileText, ChevronLeft, ChevronRight, Heart, ImagePlus, LayoutGrid, List, Mic, Paperclip, PenLine, Plus, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { addDays, byMonth, entryName, findEntries, formatDay, monthEnd, monthStart, newEntry, notebookStart, plainText, promptFor, tagsOf, weekday, type Entry, type Notebook } from '@habitos/core';
 import { useUi } from './context';
 import { EntryPage } from './EntryPage';
 import { Leaf } from './Ink';
 import { inkFiles, Shot } from './journal-parts';
 import { Pages, type Spot } from './Pages';
+import { NotebookSheet } from './Notebooks';
 import { MOODS, Panel } from './panels';
 import { usePhoto } from './photos';
 import { Places, type PlacesView } from './Places';
@@ -33,25 +34,32 @@ export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favor
 const wideQuery = '(min-width: 1000px)';
 const useWide = () => useSyncExternalStore((fn) => { const m = matchMedia(wideQuery); m.addEventListener('change', fn); return () => m.removeEventListener('change', fn); }, () => matchMedia(wideQuery).matches, () => false);
 
+/** El cuaderno que se estaba viendo, para volver a él después de abrir una entrada. */
+let lastBook = '';
 function Entries({ spot, onOpen, onWrite }: { spot: Spot; onOpen: (id: string) => void; onWrite: (p?: Partial<Entry>, day?: string) => void }) {
   const { state, today } = useUi();
   const [q, setQ] = useState(''), [tag, setTag] = useState(''), [mood, setMood] = useState(0), [day, setDay] = useState(''), [skip, setSkip] = useState(0), [find, setFind] = useState(false), [rows, setRows] = useState(() => { try { return localStorage.getItem('habitos.diario') === 'lista'; } catch { return false; } });
-  const all = findEntries(state.entries, { q, tag, mood }), list = day ? all.filter((e) => e.day === day) : all, tags = tagsOf(state.entries), ask = promptFor(today, skip);
+  const books = useRef<HTMLDivElement>(null);
+  const [book, setBook] = useState(lastBook), [form, setForm] = useState<{ n: Notebook | null } | null>(null), own = state.notebooks.find((n) => n.id === book), look = (id: string) => { lastBook = id; setBook(id); };
+  useEffect(() => { books.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [book]);
+  const all = findEntries(state.entries, { q, tag, mood, notebook: own?.id }), list = day ? all.filter((e) => e.day === day) : all, tags = tagsOf(state.entries), ask = promptFor(today, skip);
   const clear = () => { setQ(''); setTag(''); setMood(0); setDay(''); };
   const wide = useWide(), some = state.entries.length > 0;
   const filters = (
-    <div className="stack filters"><Calendar entries={state.entries} day={day} onPick={(d) => setDay(d === day ? '' : d)} />
+    <div className="stack filters">{!state.notebooks.length && <fieldset><legend>Cuadernos</legend><div className="chips"><button className="chip" onClick={() => setForm({ n: null })}><Plus size={16} aria-hidden />Nuevo cuaderno</button></div></fieldset>}<Calendar entries={state.entries} day={day} onPick={(d) => setDay(d === day ? '' : d)} />
       {tags.length > 0 && <fieldset><legend>Etiqueta</legend><div className="chips">{tags.slice(0, 20).map((t) => <button key={t} className="chip" aria-pressed={t === tag} onClick={() => setTag(t === tag ? '' : t)}>{t}</button>)}</div></fieldset>}
       <fieldset><legend>Ánimo</legend><div className="chips">{MOODS.map((m, i) => <button key={m} className="chip" aria-pressed={mood === i + 1} onClick={() => setMood(mood === i + 1 ? 0 : i + 1)}>{m}</button>)}</div></fieldset></div>
   );
   return (
     <div className="journal split"><div className="journal-main">
-      <section className="ask"><button className="ask-main" onClick={() => onWrite({ text: `> ${ask}\n` })}><b className="serif">{ask}</b><span>Toca para responder</span></button><button className="icon-btn" aria-label="Otra pregunta" title="Otra pregunta" onClick={() => setSkip(skip + 1)}><RefreshCw size={17} strokeWidth={1.6} /></button><button className="ask-new" aria-label="Entrada nueva" title="Entrada nueva" onClick={() => onWrite()}><PenLine size={18} strokeWidth={1.7} /></button></section>
+      <section className="ask"><button className="ask-main" onClick={() => onWrite({ text: `> ${ask}\n`, notebook: own?.id })}><b className="serif">{ask}</b><span>Toca para responder</span></button><button className="icon-btn" aria-label="Otra pregunta" title="Otra pregunta" onClick={() => setSkip(skip + 1)}><RefreshCw size={17} strokeWidth={1.6} /></button><button className="ask-new" aria-label="Entrada nueva" title="Entrada nueva" onClick={() => onWrite(notebookStart(own))}><PenLine size={18} strokeWidth={1.7} /></button></section>
+      {state.notebooks.length > 0 && <div className="books" ref={books} role="group" aria-label="Cuadernos"><button className="chip" aria-pressed={!own} onClick={() => look('')}>Todo</button>{state.notebooks.map((n) => <button key={n.id} className="chip" aria-pressed={n.id === own?.id} onClick={() => look(n.id === own?.id ? '' : n.id)}><span className="page-icon" aria-hidden>{n.icon}</span>{n.name}</button>)}<button className="chip" aria-label="Nuevo cuaderno" title="Nuevo cuaderno" onClick={() => setForm({ n: null })}><Plus size={17} strokeWidth={1.7} /></button></div>}
       {some && <div className="jbar"><label className="find"><Search size={17} strokeWidth={1.7} aria-hidden /><input id="j-find" type="search" value={q} placeholder="Buscar" aria-label="Buscar en tu diario" onChange={(e) => setQ(e.target.value)} /></label>{!wide && <button className="icon-btn" aria-label="Filtrar" title="Filtrar" aria-expanded={find} data-on={Boolean(tag || mood || day)} onClick={() => setFind(!find)}><SlidersHorizontal size={19} strokeWidth={1.6} /></button>}<button className="icon-btn" aria-label={rows ? 'Ver como tarjetas' : 'Ver como lista'} title={rows ? 'Ver como tarjetas' : 'Ver como lista'} onClick={() => { setRows(!rows); try { localStorage.setItem('habitos.diario', rows ? 'tarjetas' : 'lista'); } catch { /* solo se recuerda mientras siga abierta */ } }}>{rows ? <LayoutGrid size={19} strokeWidth={1.6} /> : <List size={20} strokeWidth={1.6} />}</button></div>}
       {some && find && !wide && filters}
+      {own && !(q || tag || mood || day) && <div className="row found-line"><span className="muted">{list.length} {list.length === 1 ? 'entrada' : 'entradas'}</span><button className="linkish" onClick={() => setForm({ n: own })}>Cambiar cuaderno</button></div>}
       {(q || tag || mood || day) ? <div className="row found-line" role="status"><span className="muted">{list.length} {list.length === 1 ? 'entrada' : 'entradas'}{day && ` del ${formatDay(day, { day: 'numeric', month: 'long' })}`}</span><button className="linkish" onClick={clear}>Quitar filtros</button>{day && day <= today && !list.length && <button className="linkish" onClick={() => onWrite({}, day)}>Escribir ese día</button>}</div> : null}
-      {some ? <Listing entries={list} filter={`entradas ${q}|${tag}|${mood}|${day}`} spot={spot} rows={rows} onOpen={onOpen} /> : <p className="muted">Lo que escribas aparecerá aquí, con sus fotos.</p>}
-    </div>{wide && some && <aside>{filters}</aside>}</div>
+      {some ? <Listing entries={list} filter={`entradas ${own?.id ?? ''}|${q}|${tag}|${mood}|${day}`} spot={spot} rows={rows} onOpen={onOpen} /> : <p className="muted">Lo que escribas aparecerá aquí, con sus fotos.</p>}
+    </div>{wide && some && <aside>{filters}</aside>}{form && <NotebookSheet notebook={form.n} onSaved={look} onClose={() => setForm(null)} />}</div>
   );
 }
 

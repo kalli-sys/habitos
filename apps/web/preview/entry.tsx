@@ -37,6 +37,11 @@ if (raw) {
   const s = store.getState(), places = new Map([...sampleState(dayOf(new Date())).entries, sampleEntry(dayOf(new Date()))].map((e) => [e.id, e])), same = (e: Entry) => { const o = places.get(e.id); return o && !e.geo && e.title === o.title && e.text === o.text && e.updatedAt === o.updatedAt ? { ...e, place: o.place, geo: o.geo } : e; };
   if (s.entries.some((e) => same(e) !== e)) store.replace({ ...s, entries: s.entries.map(same) });
 }
+// Los cuadernos llegaron después: el ejemplo los recibe una sola vez.
+if (raw && raw.includes('"00000000-0000-4000-8000-000000000001"') && !raw.includes('"notebooks":')) {
+  const s = store.getState(), trip = sampleEntry(dayOf(new Date()));
+  store.replace({ ...s, notebooks: sampleState(dayOf(new Date())).notebooks, entries: s.entries.map((e) => (e.id === trip.id && e.title === trip.title ? { ...e, notebook: trip.notebook } : e)) });
+}
 for (const [id, svg] of Object.entries(scenes)) void putPhoto(`data:image/svg+xml,${encodeURIComponent(svg)}`, id).catch(() => {});
 const isSample = () => store.getState().habits.some((h) => h.id.startsWith('00000000-0000-4000'));
 const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;

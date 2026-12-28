@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Entry } from './schema';
+import { paperSchema, type Entry } from './schema';
 
 /** La escritura a mano se muestra cuando esté terminada. */
 export const INK_READY = true;
@@ -23,19 +23,37 @@ export type InkSheet = z.infer<typeof sheetSchema>;
 export type InkPage = Entry['pages'][number];
 
 /** Cómo empieza la pantalla de escribir en la app móvil, y lo que la app le dice. */
-export interface InkStart { pages: InkPage[]; at: number; theme: 'dark' | 'light'; still: boolean; prefs: string | null; /** Verdadero si al terminar hace falta la imagen de cada hoja, para Obsidian. */ pictures: boolean }
+export interface InkStart { pages: InkPage[]; at: number; theme: 'dark' | 'light'; still: boolean; prefs: string | null; /** Verdadero si al terminar hace falta la imagen de cada hoja, para Obsidian. */ pictures: boolean; /** Papel de la primera hoja. */ paper?: InkPage['paper'] }
 export type ToInk = { do: 'start'; start: InkStart } | { do: 'answer'; n: number; value?: string; error?: string } | { do: 'save' } | { do: 'done' };
 
-export const PAPERS = ['blank', 'lined', 'grid', 'dots'] as const;
-export const paperNames: Record<(typeof PAPERS)[number], string> = { blank: 'En blanco', lined: 'Rayado', grid: 'Cuadriculado', dots: 'Punteado' };
-export const paperTones = { light: { name: 'Claro', fill: '#FAF8F1', rule: '#D6D5CB' }, dark: { name: 'Oscuro', fill: '#141917', rule: '#2C3430' } } as const;
+export const PAPERS = paperSchema.options;
+export const paperNames: Record<(typeof PAPERS)[number], string> = { blank: 'En blanco', lined: 'Rayado', grid: 'Cuadriculado', dots: 'Punteado', cornell: 'Cornell', gratitude: 'Gratitud', reflect: 'Reflexión', travel: 'Viaje', creative: 'Creativo' };
+export const paperTones = { light: { name: 'Claro', fill: '#FAF8F1', rule: '#D6D5CB', soft: '#8B8B80' }, dark: { name: 'Oscuro', fill: '#141917', rule: '#2C3430', soft: '#7E877F' } } as const;
 /** Líneas o puntos de la hoja como un solo trazo. Los puntos son líneas de largo cero con punta redonda. */
 export function paperPath(paper: InkPage['paper']): string {
   const gap = 48, top = 96; let d = '';
   if (paper === 'lined') for (let y = top + gap; y < PAGE.h - 20; y += gap) d += `M0 ${y}H${PAGE.w}`;
   if (paper === 'grid') { for (let y = gap; y < PAGE.h; y += gap) d += `M0 ${y}H${PAGE.w}`; for (let x = 20 + gap; x < PAGE.w; x += gap) d += `M${x} 0V${PAGE.h}`; }
   if (paper === 'dots') for (let y = gap; y < PAGE.h; y += gap) for (let x = 20; x < PAGE.w; x += gap) d += `M${x} ${y}h0`;
+  const line = (y: number, x = 70, to = PAGE.w - 70) => `M${x} ${y}H${to}`, lines = (from: number, to: number, x?: number, end?: number) => { let l = ''; for (let y = from; y <= to; y += 58) l += line(y, x, end); return l; };
+  const box = (x: number, y: number, w: number, h: number) => `M${x + 16} ${y}h${w - 32}a16 16 0 0 1 16 16v${h - 32}a16 16 0 0 1 -16 16h${32 - w}a16 16 0 0 1 -16 -16v${32 - h}a16 16 0 0 1 16 -16Z`;
+  if (paper === 'cornell') d = `${line(150, 0, PAGE.w)}${line(1130, 0, PAGE.w)}M300 150V1130${lines(270, 1100, 330)}${lines(1240, 1380)}`;
+  if (paper === 'gratitude') d = `${[250, 460, 670].map((y) => lines(y, y + 60, 130)).join('')}${lines(930, 1050)}${lines(1210, 1330)}`;
+  if (paper === 'reflect') d = [190, 490, 790, 1090].map((y) => lines(y, y + 180)).join('');
+  if (paper === 'travel') d = `${line(150, 70, 560)}${line(150, 620)}${box(70, 200, 860, 520)}${lines(860, 1000, 70, 470)}${lines(860, 1000, 530)}${lines(1160, 1340)}`;
+  if (paper === 'creative') d = `${box(70, 70, 540, 620)}${box(650, 70, 280, 290)}${box(650, 400, 280, 290)}${box(70, 730, 280, 290)}${box(390, 730, 540, 290)}${lines(1110, 1340)}`;
   return d;
+}
+/** Palabras impresas en la hoja: `y` es la línea donde se apoyan. */
+export function paperText(paper: InkPage['paper']): { x: number; y: number; size: number; text: string }[] {
+  const t = (x: number, y: number, text: string, size = 30) => ({ x, y, size, text });
+  switch (paper) {
+    case 'cornell': return [t(70, 105, 'Tema'), t(70, 205, 'Ideas clave'), t(330, 205, 'Notas'), t(70, 1185, 'Resumen')];
+    case 'gratitude': return [t(70, 130, 'Hoy agradezco', 46), t(70, 250, '1'), t(70, 460, '2'), t(70, 670, '3'), t(70, 865, 'Lo mejor del día'), t(70, 1145, 'Alguien que me hizo bien')];
+    case 'reflect': return [t(70, 125, 'Lo que pasó'), t(70, 425, 'Cómo me sentí'), t(70, 725, 'Lo que aprendí'), t(70, 1025, 'Lo que me llevo')];
+    case 'travel': return [t(70, 95, 'Lugar'), t(620, 95, 'Fecha'), t(70, 795, 'Lo que vi'), t(530, 795, 'Lo que comí'), t(70, 1095, 'Volvería por')];
+    default: return [];
+  }
 }
 
 export const PEN_COLORS = ['#1B201D', '#2F4A7D', '#A83F4C', '#2E7354', '#A8792F', '#6B5490', '#F3F1EA', '#A3AEDD', '#DDA0B0', '#8CCBAA', '#D9C08C'];

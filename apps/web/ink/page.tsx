@@ -30,7 +30,7 @@ function Page({ start }: { start: InkStart }) {
   const [msg, setMsg] = useState<{ text: string; undo?: () => void } | null>(null);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);
   const [notify] = useState(() => (text: string, undo?: () => void) => setMsg({ text, undo })), [pages] = useState(() => (p: InkPage[]) => send('pages', p));
-  return <><Ink start={start.pages} at={start.at} files={files} onPages={pages} onDone={() => send('done')} notify={notify} />
+  return <><Ink start={start.pages} at={start.at} paper={start.paper} files={files} onPages={pages} onDone={() => send('done')} notify={notify} />
     <div className="toast-area"><div role="status">{msg && <div className="toast"><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Deshacer</button>}</div>}</div></div></>;
 }
 

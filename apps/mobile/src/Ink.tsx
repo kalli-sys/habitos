@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState as Lifecycle, Modal, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Text as SvgText, TSpan } from 'react-native-svg';
-import { inkShapes, LINE, PAGE, paperPath, paperTones, readSheet, type InkPage, type InkSheet, type ToInk } from '@habitos/core';
+import { inkShapes, LINE, PAGE, paperPath, paperText, paperTones, readSheet, type InkPage, type InkSheet, type ToInk } from '@habitos/core';
 import { inkPage } from './ink-page';
 import { link } from './obsidian';
 import { readInk, saveInk, savePicture, sharePage, useArrivals } from './photos';
@@ -11,7 +11,7 @@ import { Small, useUi } from './ui';
 import { WebPage, type FrameHandle } from './WebPage';
 
 /** Pantalla completa para escribir con el lápiz o el dedo. Es la misma de la web; los archivos se guardan aquí. */
-export function InkScreen({ pages, at, onPages, onDone }: { pages: InkPage[]; at: number; onPages: (p: InkPage[]) => void; onDone: () => void }) {
+export function InkScreen({ pages, at, paper, onPages, onDone }: { pages: InkPage[]; at: number; paper?: InkPage['paper']; onPages: (p: InkPage[]) => void; onDone: () => void }) {
   const { c, state, still } = useUi(), inset = useSafeAreaInsets(), frame = useRef<FrameHandle>(null), now = useRef(pages), [ready, setReady] = useState(false);
   const send = (m: ToInk) => frame.current?.send(m);
   // Al dejar la app se guarda lo último que se escribió.
@@ -21,7 +21,7 @@ export function InkScreen({ pages, at, onPages, onDone }: { pages: InkPage[]; at
     let m: { ink?: string; value: unknown; n: number }; try { m = JSON.parse(text) as typeof m; } catch { return; }
     const v = m.value as { id: string; json: string; data: string; kind: 'png' | 'pdf' };
     // «open» llega también si el sistema vuelve a cargar la página para ahorrar memoria.
-    if (m.ink === 'open') { send({ do: 'start', start: { pages: now.current, at, theme: state.settings.theme, still, prefs: prefs.get('lapiz'), pictures: link.status.on } }); setReady(true); }
+    if (m.ink === 'open') { send({ do: 'start', start: { pages: now.current, at, theme: state.settings.theme, still, prefs: prefs.get('lapiz'), pictures: link.status.on, paper } }); setReady(true); }
     else if (m.ink === 'pages') { now.current = m.value as InkPage[]; onPages(now.current); }
     else if (m.ink === 'prefs') prefs.set('lapiz', m.value as string);
     else if (m.ink === 'done') onDone();
@@ -50,6 +50,7 @@ export function Leaf({ page, top }: { page: InkPage; /** Solo la parte de arriba
       <Svg width="100%" height="100%" viewBox={`0 0 ${PAGE.w} ${h}`}>
         <Rect width={PAGE.w} height={h} fill={tone.fill} />
         {page.paper !== 'blank' && <Path d={paperPath(page.paper)} stroke={tone.rule} strokeWidth={page.paper === 'dots' ? 5 : 1.5} strokeLinecap="round" fill="none" />}
+        {paperText(page.paper).map((t) => <SvgText key={t.text} x={t.x} y={t.y} fill={tone.soft} fontSize={t.size} fontFamily="Newsreader_400Regular">{t.text}</SvgText>)}
         {sheet && inkShapes(sheet.strokes).map((s, i) => <Path key={i} d={s.d} fill={s.color} fillOpacity={s.alpha} />)}
         {sheet?.texts.map((t) => <SvgText key={t.id} fill={t.color} fontSize={t.size} fontFamily="Newsreader_400Regular">{t.lines.map((l, i) => <TSpan key={i} x={t.x} y={t.y + t.size * (LINE * i + 0.98)}>{l || ' '}</TSpan>)}</SvgText>)}
       </Svg>

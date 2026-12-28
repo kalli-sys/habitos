@@ -1,5 +1,5 @@
 import {
-  emptySheet, eraseAt, inkOrder, lasso, LINE, PAGE, paperPath, paperTones, selectionBox, shapePoints, straighten, strokeBox, strokePath, textBox, touches, transform,
+  emptySheet, eraseAt, inkOrder, lasso, LINE, PAGE, paperPath, paperText, paperTones, selectionBox, shapePoints, straighten, strokeBox, strokePath, textBox, touches, transform,
   type Box, type InkPage, type InkSheet, type InkTool, type PenStroke, type PenText, type Shape,
 } from '@habitos/core';
 
@@ -26,6 +26,7 @@ export function paintSheet(c: CanvasRenderingContext2D, sheet: InkSheet, look: L
   if (look.paper !== 'blank') {
     let p = papers.get(look.paper); if (!p) { p = new Path2D(paperPath(look.paper)); papers.set(look.paper, p); }
     c.strokeStyle = tone.rule; c.lineCap = 'round'; c.lineWidth = look.paper === 'dots' ? 5 : 1.5; c.stroke(p);
+    c.fillStyle = tone.soft; c.textBaseline = 'alphabetic'; for (const t of paperText(look.paper)) { c.font = `${t.size}px ${INK_FONT}`; c.fillText(t.text, t.x, t.y); }
   }
   const seen = (b: Box) => !o.near || meets(b, o.near);
   for (const s of inkOrder(sheet.strokes)) if (!o.skip?.has(s.id) && seen(strokeBox(s))) drawStroke(c, s);

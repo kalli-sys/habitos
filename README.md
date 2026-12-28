@@ -49,6 +49,10 @@ En Diario › Mapa se ven las entradas que tienen lugar. Las de la app de famili
 - La vista previa no puede pedir la ubicación ni descargar calles: ahí se usa el mapa general y el lugar se elige tocando.
 - Sin probar: las calles reales de OpenFreeMap (se simularon), el mapa y el permiso en teléfonos reales, y los nombres de lugar que da el teléfono.
 
+### Cuadernos
+
+Los cuadernos separan las entradas dentro del Diario. Cada uno tiene nombre, icono, la plantilla con la que empiezan sus entradas y el papel para escribir a mano. Una entrada está en un solo cuaderno o en ninguno. Al eliminar un cuaderno, sus entradas se conservan. Papeles: en blanco, rayado, cuadriculado, punteado, Cornell, gratitud, reflexión, viaje y creativo (`paperPath` y `paperText` en `packages/core/src/ink.ts`). Faltan portada, color y privacidad por cuaderno, los papeles propios y la composición libre con fotos y stickers.
+
 ## Escritura a mano
 
 La pantalla para escribir es `apps/web/src/ui/Ink.tsx`. La app móvil muestra la misma dentro de un WebView y guarda las hojas en el teléfono; fuera de ella las dibuja con SVG (`apps/mobile/src/Ink.tsx`). Tras cambiar `Ink.tsx`, `ink-surface.ts`, `globals.css` o `packages/core/src/ink.ts`, corre `npm run ink -w @habitos/web` para crear de nuevo `apps/mobile/src/ink-page.ts`.

@@ -3,7 +3,7 @@ import { isBlank, newEntry } from './journal';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
 import { z } from 'zod';
 import { sleptHours } from './day';
-import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, routineSchema, sleepSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type MapNode, type Routine, type Settings, type WidgetPlace } from './schema';
+import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, notebookSchema, routineSchema, sleepSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type MapNode, type Notebook, type Routine, type Settings, type WidgetPlace } from './schema';
 
 export type AppState = Omit<z.infer<typeof stateSchema>, 'habits' | 'logs'> & { habits: Habit[]; logs: Log[] };
 
@@ -12,7 +12,7 @@ export interface KeyValue { get(key: string): string | null; set(key: string, va
 
 export const emptyState = (): AppState => ({
   version: 1, settings: { name: '', theme: 'dark', motion: 'system' }, habits: [], logs: [],
-  sleep: [], checkins: [], lines: [], entries: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [], trips: [],
+  sleep: [], checkins: [], lines: [], entries: [], notebooks: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [], trips: [],
 });
 
 const KEY = 'habitos.state';
@@ -37,6 +37,9 @@ export interface Store {
   /** Guarda la entrada; en blanco, la quita. Una entrada nueva marca el hábito de escritura vinculado. */
   saveEntry(e: Entry): void;
   removeEntry(id: string): void;
+  saveNotebook(n: Notebook): void;
+  /** Quita el cuaderno. Sus entradas se quedan en el diario, sin cuaderno. */
+  removeNotebook(id: string): void;
   setScore(day: DayKey, area: string, score: number): void;
   setAreas(areas: AppState['areas']): void;
   saveGoal(g: Goal): void;
@@ -168,6 +171,14 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
       const old = state.entries.find((x) => x.id === id);
       if (old) commit(unlink({ ...state, entries: state.entries.filter((x) => x.id !== id) }, old));
     },
+    saveNotebook(n) {
+      const next = { ...n, name: n.name.trim(), updatedAt: stamp() };
+      check(notebookSchema, next);
+      if (state.notebooks.some((x) => x.id !== n.id && x.name.toLocaleLowerCase('es') === next.name.toLocaleLowerCase('es'))) throw new Error('Ya tienes un cuaderno con ese nombre');
+      if (state.notebooks.length >= 40 && !state.notebooks.some((x) => x.id === n.id)) throw new Error('Puedes tener hasta 40 cuadernos');
+      commit({ ...state, notebooks: put(state.notebooks, next, (x) => x.id === n.id) });
+    },
+    removeNotebook: (id) => commit({ ...state, notebooks: state.notebooks.filter((n) => n.id !== id), entries: state.entries.map((e) => (e.notebook === id ? { ...e, notebook: undefined, updatedAt: stamp() } : e)) }),
     setScore(day, area, score) {
       // La primera calificación del día parte de la evaluación anterior.
       const last = latestWheel(state, day);

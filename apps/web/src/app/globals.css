@@ -427,3 +427,5 @@ textarea.page-title.page-title{width:100%;min-height:0;margin:4px 0 6px;padding:
 /* El + acompaña a la barra sin competir con ella. */
 @media(max-width:719px){.dock-area{gap:8px}.add{width:46px;height:46px}.add svg{width:21px;height:21px}.hero .dial{width:124px!important;height:124px!important}.hero .dial strong{font-size:2.4rem}.hero h2{font-size:1.28rem}.hero .run{margin-top:10px;white-space:nowrap}}
 @media(max-width:374px){.hero .dial{width:104px!important;height:104px!important}.hero .dial strong{font-size:2rem}.hero h2{font-size:1.15rem}.hero .run{white-space:normal}}
+/* Cuadernos */
+.books{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:2px 18px;scroll-padding:0 60px}.books .chip{min-height:40px;padding:0 14px}.books .page-icon{font-size:1.05rem}.notebook-name{display:flex;gap:10px}.notebook-name button{flex:none;width:52px;height:52px;border-radius:16px;font-size:1.6rem;background:color-mix(in srgb,var(--ink) 7%,transparent)}.notebook-name input{flex:1;min-width:0}

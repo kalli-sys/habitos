@@ -3,9 +3,10 @@ import { Image, Modal, Platform, Pressable, ScrollView, Text as RNText, TextInpu
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
-import { ChevronLeft, ChevronRight, FileText, Heart, LayoutGrid, List, Mic, Paperclip, Pause, PenLine, Play, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react-native';
-import { addDays, byMonth, clock, entryName, findEntries, formatDay, MAX_AUDIO_SECONDS, monthEnd, monthStart, plainText, promptFor, tagsOf, weekday, type Entry } from '@habitos/core';
+import { ChevronLeft, ChevronRight, FileText, Heart, LayoutGrid, List, Mic, Paperclip, Pause, PenLine, Play, Plus, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react-native';
+import { addDays, byMonth, clock, entryName, findEntries, formatDay, MAX_AUDIO_SECONDS, monthEnd, monthStart, plainText, promptFor, tagsOf, weekday, type Entry, type Notebook } from '@habitos/core';
 import { Leaf } from './Ink';
+import { NotebookSheet } from './Notebooks';
 import { Pages } from './Pages';
 import { capital, MOODS } from './panels';
 import { audioUri, photoUri, saveAudio, useArrivals } from './photos';
@@ -13,24 +14,31 @@ import { IconButton } from './Routines';
 import { prefs } from './storage';
 import { Card, Chip, Group, Small, Pad, Panel, s, Text, useUi, Title, typeface } from './ui';
 
+/** El cuaderno que se estaba viendo, para volver a él después de abrir una entrada. */
+let lastBook = '';
 // Listas ------------------------------------------------------------------------
 export function Entries() {
   const { state, today, c } = useUi();
   const router = useRouter();
   const [q, setQ] = useState(''), [tag, setTag] = useState(''), [mood, setMood] = useState(0), [day, setDay] = useState(''), [skip, setSkip] = useState(0), [find, setFind] = useState(false), [compact, setCompact] = useState(() => prefs.get('diario') === 'lista');
-  const all = findEntries(state.entries, { q, tag, mood }), list = day ? all.filter((e) => e.day === day) : all, tags = tagsOf(state.entries), ask = promptFor(today, skip);
+  const [book, setBook] = useState(lastBook), [form, setForm] = useState<{ n: Notebook | null } | null>(null), own = state.notebooks.find((n) => n.id === book), look = (id: string) => { lastBook = id; setBook(id); };
+  const all = findEntries(state.entries, { q, tag, mood, notebook: own?.id }), list = day ? all.filter((e) => e.day === day) : all, tags = tagsOf(state.entries), ask = promptFor(today, skip);
   const clear = () => { setQ(''); setTag(''); setMood(0); setDay(''); };
   return (
     <View style={{ gap: 14, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingRight: 14, borderRadius: 22, borderWidth: 1, borderColor: `${c.ink}10`, backgroundColor: c.card }}><Pressable accessibilityRole="button" accessibilityLabel={`Responder: ${ask}`} onPress={() => router.push({ pathname: '/escribir', params: { ask } })} style={({ pressed }) => ({ flex: 1, gap: 4, paddingVertical: 12, paddingLeft: 19, paddingRight: 4, opacity: pressed ? 0.6 : 1 })}><Serif size={21}>{ask}</Serif><Small>Toca para responder</Small></Pressable><IconButton icon={RefreshCw} label="Otra pregunta" onPress={() => setSkip(skip + 1)} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Entrada nueva" onPress={() => router.push('/escribir')} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? `${c.ink}2A` : `${c.ink}1A` })}><PenLine size={18} strokeWidth={1.7} color={c.ink} /></Pressable></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingRight: 14, borderRadius: 22, borderWidth: 1, borderColor: `${c.ink}10`, backgroundColor: c.card }}><Pressable accessibilityRole="button" accessibilityLabel={`Responder: ${ask}`} onPress={() => router.push({ pathname: '/escribir', params: { ask, book: own?.id } })} style={({ pressed }) => ({ flex: 1, gap: 4, paddingVertical: 12, paddingLeft: 19, paddingRight: 4, opacity: pressed ? 0.6 : 1 })}><Serif size={21}>{ask}</Serif><Small>Toca para responder</Small></Pressable><IconButton icon={RefreshCw} label="Otra pregunta" onPress={() => setSkip(skip + 1)} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Entrada nueva" onPress={() => router.push({ pathname: '/escribir', params: { book: own?.id } })} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? `${c.ink}2A` : `${c.ink}1A` })}><PenLine size={18} strokeWidth={1.7} color={c.ink} /></Pressable></View>
+      {state.notebooks.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}><Chip label="Todo" on={!own} onPress={() => look('')} />{state.notebooks.map((n) => <Chip key={n.id} label={n.name} on={n.id === own?.id} onPress={() => look(n.id === own?.id ? '' : n.id)}><RNText style={{ fontSize: 16 }}>{n.icon}</RNText><Text size={15} dim={n.id !== own?.id}>{n.name}</Text></Chip>)}<Chip label="Nuevo cuaderno" on={false} onPress={() => setForm({ n: null })}><Plus size={17} strokeWidth={1.7} color={c.ink2} /></Chip></ScrollView>}
       {state.entries.length > 0 && <View style={[s.row, { gap: 4, marginRight: -10 }]}><View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44, borderRadius: 22, paddingLeft: 14, backgroundColor: `${c.ink}10` }}><Search size={17} strokeWidth={1.7} color={c.ink3} /><TextInput accessibilityLabel="Buscar en tu diario" placeholder="Buscar" placeholderTextColor={c.ink3} value={q} onChangeText={setQ} returnKeyType="search" autoCorrect={false} clearButtonMode="while-editing" style={{ flex: 1, minHeight: 44, minWidth: 0, paddingVertical: 8, paddingRight: 14, color: c.ink, ...typeface({ fontSize: 16 }) }} /></View><IconButton icon={SlidersHorizontal} label={find ? 'Cerrar filtros' : 'Filtrar'} onPress={() => setFind(!find)} /><IconButton icon={compact ? LayoutGrid : List} label={compact ? 'Ver como tarjetas' : 'Ver como lista'} onPress={() => { prefs.set('diario', compact ? '' : 'lista'); setCompact(!compact); }} /></View>}
       {find && <View style={{ gap: 18, paddingBottom: 6 }}>
+        {!state.notebooks.length && <Group label="Cuadernos"><Chip label="Nuevo cuaderno" on={false} onPress={() => setForm({ n: null })} /></Group>}
         <Calendar has={new Set(state.entries.map((e) => e.day))} day={day} onPick={(d) => setDay(d === day ? '' : d)} />
         {tags.length > 0 && <Group label="Etiqueta">{tags.slice(0, 20).map((t) => <Chip key={t} label={t} on={t === tag} onPress={() => setTag(t === tag ? '' : t)} />)}</Group>}
         <Group label="Ánimo">{MOODS.map((m, i) => <Chip key={m} label={m} on={mood === i + 1} onPress={() => setMood(mood === i + 1 ? 0 : i + 1)} />)}</Group></View>}
+      {own && !(q || tag || mood || day) && <View style={[s.row, { gap: 14 }]}><Text dim>{list.length} {list.length === 1 ? 'entrada' : 'entradas'}</Text><Pressable accessibilityRole="button" onPress={() => setForm({ n: own })} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ textDecorationLine: 'underline' }}>Cambiar cuaderno</Text></Pressable></View>}
       {Boolean(q || tag || mood || day) && <View style={s.wrap} accessibilityLiveRegion="polite"><Text dim style={{ alignSelf: 'center' }}>{list.length} {list.length === 1 ? 'entrada' : 'entradas'}{day ? ` del ${formatDay(day, { day: 'numeric', month: 'long' })}` : ''}</Text><Pad label="Quitar filtros" onPress={clear} style={{ paddingHorizontal: 16 }} />{day !== '' && !list.length && <Pad label="Escribir ese día" onPress={() => router.push({ pathname: '/escribir', params: { day } })} style={{ paddingHorizontal: 16 }} />}</View>}
-      {state.entries.length ? <Listing compact={compact} entries={list} filter={`${q}|${tag}|${mood}|${day}`} /> : <Text dim>Lo que escribas aparecerá aquí, con sus fotos.</Text>}
+      {state.entries.length ? <Listing compact={compact} entries={list} filter={`${own?.id ?? ''}|${q}|${tag}|${mood}|${day}`} /> : <Text dim>Lo que escribas aparecerá aquí, con sus fotos.</Text>}
+      {form && <NotebookSheet notebook={form.n} onSaved={look} onClose={() => setForm(null)} />}
     </View>
   );
 }

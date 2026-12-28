@@ -56,6 +56,14 @@ export const lineSchema = z.object({ day, text: z.string().max(2000), updatedAt:
 const file = z.string().min(1).max(80);
 /** Un punto en el mapa. */
 export const geoSchema = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
+/** Fondos de las hojas para escribir a mano. */
+export const paperSchema = z.enum(['blank', 'lined', 'grid', 'dots', 'cornell', 'gratitude', 'reflect', 'travel', 'creative']);
+/** Un cuaderno reúne entradas. Al eliminarlo, sus entradas se quedan en el diario. */
+export const notebookSchema = z.object({
+  id: z.uuid(), name: z.string().trim().min(1, 'Escribe un nombre').max(40), icon: z.string().max(16),
+  /** Con qué empiezan sus entradas nuevas y sus hojas a mano. */
+  template: z.string().max(40).optional(), paper: paperSchema.optional(), updatedAt: stamp,
+});
 export const entrySchema = z.object({
   id: z.uuid(), day, title: z.string().max(120, 'Usa un título de 120 caracteres o menos'), text: z.string().max(50_000, 'Esta entrada ya es muy larga. Continúa en otra.'),
   /** Identificadores: los archivos se guardan aparte. */
@@ -63,13 +71,15 @@ export const entrySchema = z.object({
   /** PDF, documentos y demás archivos, tal como se agregaron. */
   files: z.array(z.object({ id: file, name: z.string().min(1).max(200), type: z.string().max(120), size: z.number().min(0) })).max(20, 'Cada entrada admite 20 archivos').default([]),
   /** Hojas manuscritas en orden. Los trazos van en el archivo `ink`; `old` guarda cómo estaba la hoja en sesiones anteriores. */
-  pages: z.array(z.object({ id: z.uuid(), paper: z.enum(['blank', 'lined', 'grid', 'dots']), tone: z.enum(['light', 'dark']), ink: file.optional(), old: z.array(z.object({ at: z.string(), ink: file })).max(5).optional() })).max(60, 'Cada entrada admite 60 hojas').default([]),
+  pages: z.array(z.object({ id: z.uuid(), paper: paperSchema, tone: z.enum(['light', 'dark']), ink: file.optional(), old: z.array(z.object({ at: z.string(), ink: file })).max(5).optional() })).max(60, 'Cada entrada admite 60 hojas').default([]),
   /** Emoji que identifica la página. */
   icon: z.string().max(16).optional(),
   mood: z.number().int().min(1).max(5).optional(), place: z.string().max(120).optional(),
   /** Dónde ocurrió: un solo punto que la persona aceptó guardar. No hay recorrido ni seguimiento. */
   geo: geoSchema.optional(),
   song: z.object({ title: z.string().max(120), artist: z.string().max(120).optional() }).optional(),
+  /** Cuaderno al que pertenece. */
+  notebook: z.uuid().optional(),
   tags: z.array(z.string().min(1).max(30)).max(12), favorite: z.boolean(),
   /** La nota breve del widget «Una línea al día». */
   line: z.boolean().optional(),
@@ -136,6 +146,7 @@ export const stateSchema = z.object({
   /** Notas de versiones anteriores. Al abrirlas pasan a `entries`. */
   lines: z.array(lineSchema).default([]),
   entries: z.array(entrySchema).default([]),
+  notebooks: z.array(notebookSchema).default([]),
   areas: z.array(wheelAreaSchema).min(3, 'La rueda necesita al menos 3 áreas').max(12).default(DEFAULT_AREAS),
   wheels: z.array(wheelSchema).default([]),
   goals: z.array(goalSchema).default([]),
@@ -147,6 +158,7 @@ export const stateSchema = z.object({
   widgets: z.array(widgetSchema).optional(),
 });
 export type Geo = z.infer<typeof geoSchema>;
+export type Notebook = z.infer<typeof notebookSchema>;
 export type Entry = z.infer<typeof entrySchema>;
 export type Board = z.infer<typeof boardSchema>;
 export type BoardItem = z.infer<typeof boardItemSchema>;

@@ -13,7 +13,7 @@ export interface InkFiles {
   /** Al terminar, la imagen de cada hoja que cambió. La usa la app móvil para Obsidian. */
   picture?: (page: HTMLCanvasElement, id: string) => Promise<unknown>;
 }
-export const newPage = (like?: InkPage): InkPage => ({ id: crypto.randomUUID(), paper: like?.paper ?? 'dots', tone: like?.tone ?? 'light' });
+export const newPage = (like?: Partial<InkPage>): InkPage => ({ id: crypto.randomUUID(), paper: like?.paper ?? 'dots', tone: like?.tone ?? 'light' });
 
 const toolIcons: Record<InkTool, LucideIcon> = { pen: PenLine, pencil: Pencil, fountain: PenTool, brush: Brush, marker: Highlighter };
 const shapeIcons: Record<Shape, LucideIcon> = { line: Minus, arrow: MoveUpRight, rect: Square, ellipse: Circle, triangle: Triangle };
@@ -24,8 +24,8 @@ const load = (): Prefs => { try { return { ...first, ...JSON.parse(localStorage.
 interface Past { undo: InkSheet[]; redo: InkSheet[] }
 let clip: Pick<InkSheet, 'strokes' | 'texts'> | null = null;
 
-export function Ink({ start, at = 0, files, onPages, onDone, notify }: { start: InkPage[]; at?: number; files: InkFiles; onPages: (p: InkPage[]) => void; onDone: () => void; notify: (text: string, undo?: () => void) => void }) {
-  const [pages, setPages] = useState(() => (start.length ? start : [newPage()])), [i, setI] = useState(Math.min(at, Math.max(0, start.length - 1)));
+export function Ink({ start, at = 0, paper, files, onPages, onDone, notify }: { start: InkPage[]; at?: number; /** Papel de la primera hoja. */ paper?: InkPage['paper']; files: InkFiles; onPages: (p: InkPage[]) => void; onDone: () => void; notify: (text: string, undo?: () => void) => void }) {
+  const [pages, setPages] = useState(() => (start.length ? start : [newPage({ paper })])), [i, setI] = useState(Math.min(at, Math.max(0, start.length - 1)));
   const [prefs, setPrefs] = useState(load), [panel, setPanel] = useState<'' | 'tool' | 'page'>(''), [picked, setPicked] = useState(0), [edit, setEdit] = useState<PenText | null>(null), [status, setStatus] = useState(''), [lost, setLost] = useState(false), [, tick] = useState(0);
   const root = useRef<HTMLDivElement>(null), area = useRef<HTMLTextAreaElement>(null), surface = useRef<InkSurface | null>(null);
   const live = useRef({ pages, i }), sheets = useRef(new Map<string, InkSheet>()), past = useRef(new Map<string, Past>()), session = useRef(new Map<string, string>()), dirty = useRef(new Set<string>()), timer = useRef<ReturnType<typeof setTimeout>>(undefined);

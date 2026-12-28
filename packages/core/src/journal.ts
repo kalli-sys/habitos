@@ -1,5 +1,5 @@
 import { addDays, diffDays, monthStart, type DayKey } from './dates';
-import type { Entry } from './schema';
+import type { Entry, Notebook } from './schema';
 import type { AppState } from './store';
 import { boardPhotos } from './vision';
 
@@ -102,12 +102,12 @@ export function withVersion(e: Entry, old: Pick<Entry, 'title' | 'text' | 'updat
 
 // Búsqueda ---------------------------------------------------------------------
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
-export interface EntryFilter { q?: string; tag?: string; mood?: number; favorite?: boolean }
+export interface EntryFilter { q?: string; tag?: string; notebook?: string; mood?: number; favorite?: boolean }
 /** Entradas que cumplen todo, de la más reciente a la más antigua. No distingue acentos ni mayúsculas. */
 export function findEntries(entries: Entry[], f: EntryFilter = {}): Entry[] {
   const words = plain(f.q ?? '').split(/\s+/).filter(Boolean);
   return entries.filter((e) => {
-    if ((f.favorite && !e.favorite) || (f.tag && !e.tags.includes(f.tag)) || (f.mood && e.mood !== f.mood)) return false;
+    if ((f.favorite && !e.favorite) || (f.tag && !e.tags.includes(f.tag)) || (f.notebook && e.notebook !== f.notebook) || (f.mood && e.mood !== f.mood)) return false;
     if (!words.length) return true;
     const all = plain([e.title, plainText(e.text), e.place, e.song?.title, e.song?.artist, ...e.tags, ...e.files.map((f) => f.name)].filter(Boolean).join(' '));
     return words.every((w) => all.includes(w));
@@ -146,6 +146,11 @@ export const TEMPLATES: { name: string; icon: string; title: string; text: strin
   { name: 'Viaje', icon: '🧭', title: '', text: '## Dónde estuve\n\n## Lo que no quiero olvidar\n- \n## Lo que comí\n' },
   { name: 'Idea', icon: '💡', title: '', text: '> Lo que se me ocurrió\n\n## Por qué me gusta\n' },
 ];
+/** Cómo empieza una entrada nueva de un cuaderno. */
+export function notebookStart(n?: Notebook): Partial<Entry> {
+  const t = TEMPLATES.find((x) => x.name === n?.template);
+  return n ? { notebook: n.id, ...(t && { title: t.title, icon: t.icon, text: t.text }) } : {};
+}
 export const PAGE_ICONS = ['☀️', '🌙', '⭐️', '🌿', '🌸', '🌊', '⛰️', '🌧️', '🔥', '❤️', '🫶', '😊', '🥹', '😌', '😴', '💪', '🏃', '🧘', '🚴', '🏊', '📚', '✍️', '🎧', '🎬', '🎨', '📷', '☕️', '🍽️', '🥑', '🍰', '🏡', '🛋️', '✈️', '🧭', '🚗', '🎒', '🎉', '🎁', '👨‍👩‍👧', '🐶', '🐱', '💡', '🎯', '🏆', '🧠', '🕊️', '🙏', '📝'];
 
 export const PROMPTS = [
