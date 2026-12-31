@@ -1,15 +1,16 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { useRouter } from 'expo-router';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { X } from 'lucide-react-native';
 import {
-  activeDayStreak, addDays, areaNames, consistency, formatDay, formatNumber, goalPace, goalProgress, isBinary, isMet, latestWheel, monthEnd, monthStart, paceNames, statusNames, statusOn, streakOf, weekday,
-  type Goal, type Habit, 
+  activeDayStreak, addDays, areaNames, consistency, formatDay, formatNumber, goalCalendar, goalDayText, goalPace, goalProgress, isBinary, isMet, latestWheel, monthEnd, monthStart, paceNames, statusNames, statusOn, streakOf, weekday,
+  type Goal, type Habit,
 } from '@habitos/core';
-import { DayMark, YearMap } from './marks';
+import { DayMark, Dial, DotYear, YearMap } from './marks';
 import { capital, CheckIn, Fold, ENERGY, MOODS, Move, Sleep, streakText, Water } from './panels';
 import { Empty } from './screens';
+import { Sheet, useCloseSheet } from './Sheet';
 import { store } from './storage';
 import { Bar, Big, Card, Chip, Small, Pad, Panel, s, tap, Text, Title, useUi } from './ui';
 import { Pages } from './Pages';
@@ -24,8 +25,8 @@ const useGo = () => {
 };
 
 export function Goals() {
-  const { state, idx, today, c, toast } = useUi();
-  const go = useGo();
+  const { state, idx, today, toast } = useUi();
+  const go = useGo(), [view, setView] = useState(''), seen = state.goals.find((g) => g.id === view);
   const all = state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) }));
   if (!all.length) return <Card style={{ alignItems: 'center', paddingVertical: 40 }}><Title style={{ textAlign: 'center' }}>¿Qué quieres lograr?</Title><Text dim style={{ textAlign: 'center' }}>Pon una cifra a tu meta y vincúlala con un hábito. Cada registro la hará avanzar.</Text><Pad lit label="Crear una meta" onPress={() => go.goal()} style={{ paddingHorizontal: 22 }} /></Card>;
   const add = (g: Goal, n: number) => { tap(); store.saveGoal({ ...g, manual: Math.max(0, g.manual + n) }); toast(`${g.name}: ${n > 0 ? '+' : '−'}1`, () => store.saveGoal(g)); };
@@ -33,7 +34,7 @@ export function Goals() {
     const h = state.habits.find((x) => x.id === g.habitId), pace = goalPace(g, p, today), steps = g.steps.length > 0 && !h && !g.manual;
     const when = p.done || !g.due ? '' : p.daysLeft! < 0 ? ` · venció el ${formatDay(g.due, { day: 'numeric', month: 'long' })}` : ` · hasta ${formatDay(g.due, { month: 'long', year: 'numeric' })}`;
     return (
-      <Card key={g.id}><Pressable accessibilityRole="button" accessibilityLabel={`${g.name}, ${p.pct} por ciento. Editar`} onPress={() => go.goal(g.id)} style={{ gap: 8 }}>
+      <Card key={g.id}><Pressable accessibilityRole="button" accessibilityLabel={`${g.name}, ${p.pct} por ciento. Ver calendario`} onPress={() => setView(g.id)} style={{ gap: 8 }}>
         <Small>{areaNames[g.area]}{h ? `, con ${h.name}` : ''}</Small>
         <Title size={18}>{g.name}</Title>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}><Big size={46}>{steps ? g.steps.filter((x) => x.done).length : formatNumber(p.value)}</Big><Text dim>{steps ? `de ${g.steps.length} etapas` : `de ${formatNumber(g.target)} ${g.unit}`}</Text></View>
@@ -42,8 +43,29 @@ export function Goals() {
     );
   };
   const done = all.filter((x) => x.p.done);
-  return <><Pages items={all.filter((x) => !x.p.done)} label="metas" gap={18}>{(shown) => shown.map(card)}</Pages>{done.length > 0 && <><Title size={18}>Cumplidas</Title><Pages items={done} label="metas cumplidas" gap={18}>{(shown) => shown.map(card)}</Pages></>}<Pad label="Nueva meta" onPress={() => go.goal()} /></>;
+  return <><Pages items={all.filter((x) => !x.p.done)} label="metas" gap={18}>{(shown) => shown.map(card)}</Pages>{done.length > 0 && <><Title size={18}>Cumplidas</Title><Pages items={done} label="metas cumplidas" gap={18}>{(shown) => shown.map(card)}</Pages></>}<Pad label="Nueva meta" onPress={() => go.goal()} />{seen && <GoalView goal={seen} onClose={() => setView('')} onEdit={() => go.goal(seen.id)} />}</>;
 }
+
+const longDay = (d: string) => { const t = formatDay(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); return t.charAt(0).toLocaleUpperCase('es') + t.slice(1); };
+/** Una meta por dentro: su avance y un calendario por año, con un punto por día. */
+function GoalView({ goal: g, onClose, onEdit }: { goal: Goal; onClose: () => void; onEdit: () => void }) {
+  const { state, idx, today, c } = useUi(), p = goalProgress(g, state.habits, idx, today), h = state.habits.find((x) => x.id === g.habitId), pace = goalPace(g, p, today), steps = g.steps.length > 0 && !h && !g.manual;
+  const years = useMemo(() => goalCalendar(g, state.habits, idx, today), [g, state.habits, idx, today]), [day, setDay] = useState(today), at = years.flatMap((y) => y.days).find((x) => x.day === day);
+  const add = (n: number) => { tap(); store.saveGoal({ ...g, manual: Math.max(0, g.manual + n) }); setDay(today); };
+  const key = (label: string, some = false, none = false) => <View key={label} style={[s.row, { gap: 7 }]}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: none ? c.track : c.glow, opacity: some ? 0.5 : 1 }} /><Text dim size={14}>{label}</Text></View>;
+  return (
+    <Sheet title={g.name} onClose={onClose}>
+      <View style={{ gap: 12 }}><View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8 }}><Big size={56}>{steps ? g.steps.filter((x) => x.done).length : formatNumber(p.value)}</Big><Text dim>{steps ? `de ${g.steps.length} etapas` : `de ${formatNumber(g.target)} ${g.unit}`}</Text></View><Bar value={p.pct / 100} />
+        <View style={s.row}><Text dim size={15} style={{ flex: 1 }}>{[`${p.pct}%`, pace && paceNames[pace], g.due && !p.done && `hasta ${formatDay(g.due, { month: 'long', year: 'numeric' })}`].filter(Boolean).join(' · ')}</Text>{!h && !steps && <><Pad label="−" name="Restar 1" disabled={!g.manual} onPress={() => add(-1)} /><Pad lit label="+" name="Sumar 1" onPress={() => add(1)} /></>}</View></View>
+      {steps && <Pages items={g.steps} label="etapas" gap={0}>{(shown) => shown.map((x) => <Pressable key={x.id} accessibilityRole="checkbox" accessibilityState={{ checked: x.done }} accessibilityLabel={x.name} onPress={() => { tap(); store.saveGoal({ ...g, steps: g.steps.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) }); }} style={[s.row, { minHeight: 48 }]}><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: x.done ? c.ok : c.ink3, backgroundColor: x.done ? c.ok : 'transparent' }} /><Text dim={x.done} style={{ flex: 1 }}>{x.name}</Text></Pressable>)}</Pages>}
+      <View accessibilityLiveRegion="polite" style={{ gap: 2, minHeight: 46 }}><Text bold>{day === today ? 'Hoy' : longDay(day)}</Text>{at && <Text dim size={15}>{goalDayText(at, g, h, formatNumber)}</Text>}</View>
+      <Pages items={years} label="años" gap={24}>{(shown) => shown.map((y) => <DotYear key={y.year} y={y} day={day} onDay={setDay} />)}</Pages>
+      <View style={[s.wrap, { columnGap: 18 }]}>{key('Cumplido')}{h && !isBinary(h.kind) && key('Con avance', true)}{key('Sin registro', false, true)}</View>
+      <EditGoal run={onEdit} />
+    </Sheet>
+  );
+}
+const EditGoal = ({ run }: { run: () => void }) => { const close = useCloseSheet(); return <Pad label="Editar meta" onPress={() => close(run)} style={{ minHeight: 50, borderRadius: 25 }} />; };
 
 export function Wheel() {
   const { state, today, c, toast } = useUi();
@@ -124,6 +146,7 @@ export function Stats() {
   const router = useRouter();
   const active = state.habits.filter((h) => !h.archived);
   const [pick, setPick] = useState(''), [month, setMonth] = useState(monthStart(today));
+  const screen = useWindowDimensions().width;
   if (!active.length) return <Empty />;
   const one = active.find((h) => h.id === pick), shown = one ? [one] : active, end = monthEnd(month), last = addDays(month, -1);
   const rate = (from: string, to: string) => { const r = shown.map((h) => consistency(h, idx, from, to, today)), due = r.reduce((a, x) => a + x.due, 0), done = r.reduce((a, x) => a + x.done, 0); return { due, done, pct: due ? Math.round((done / due) * 100) : null }; };
@@ -135,12 +158,16 @@ export function Stats() {
     const old = idx.get(h.id)?.get(d), met = isMet(h, idx, d);
     tap(); store.toggle(h, d, !met); toast(`${h.name}, ${formatDay(d, { day: 'numeric', month: 'long' })}: ${met ? 'registro quitado' : 'completado'}`, () => store.setDay(h.id, d, old ?? null));
   };
-  const figure = (label: string, big: string) => <View style={{ flex: 1, gap: 2 }}><Small size={13.5}>{label}</Small><Big size={44}>{big}</Big></View>;
+  const roomy = screen >= 760, dial = screen < 360 ? 112 : roomy ? 160 : 136, by = now.pct !== null && before.pct !== null ? now.pct - before.pct : null;
+  const figure = (label: string, big: number, unit: string, part: number, note: ReactNode) => <View style={{ flexGrow: 1, flexBasis: roomy ? 0 : 'auto', gap: 6 }}><Text dim size={15}>{label}</Text><Big size={31} style={{ fontWeight: '300' }}>{big}<Small size={12.5}> {unit}</Small></Big><View style={{ height: 4, borderRadius: 2, backgroundColor: c.track, overflow: 'hidden' }}><View style={{ width: `${Math.min(1, part) * 100}%`, height: 4, borderRadius: 2, backgroundColor: c.glow }} /></View>{note !== '' && <Text size={13.5} style={{ color: c.ink3 }}>{note}</Text>}</View>;
   return (
     <>
       {one && <View style={s.row}><Pad label="‹ Todos" name="Volver a todos los hábitos" onPress={() => setPick('')} style={{ paddingHorizontal: 16 }} /><Text bold style={{ flex: 1 }}>{one.name}</Text></View>}
-      <Card><View style={{ flexDirection: 'row', gap: 10 }}>{figure('Constancia', now.pct === null ? '–' : `${now.pct}%`)}{figure(`Racha, ${st.unit}`, String(st.current))}{figure('Completados', String(now.done))}</View>
-        <Text dim size={14}>{now.pct !== null && before.pct !== null ? `${now.pct >= before.pct ? '+' : ''}${now.pct - before.pct} puntos frente al mes anterior. ` : ''}Mejor racha: {streakText(st.best, st.unit)}.</Text></Card>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: roomy ? 36 : 20 }}>
+        <View style={{ width: dial, height: dial, alignItems: 'center', justifyContent: 'center' }}><Dial pct={now.pct ?? 0} size={dial} /><Big size={dial * 0.34} maxFontSizeMultiplier={1}>{now.pct ?? '–'}{now.pct !== null && <Big size={dial * 0.14} maxFontSizeMultiplier={1}>%</Big>}</Big><Text dim size={13} maxFontSizeMultiplier={1.1}>Constancia</Text></View>
+        <View style={{ flex: 1, gap: 18, flexDirection: roomy ? 'row' : 'column' }}>
+          {figure('Racha', st.current, streakText(st.current, st.unit).split(' ')[1]!, st.best ? st.current / st.best : 0, st.best > st.current ? `La mejor: ${streakText(st.best, st.unit)}` : st.best ? 'Es tu mejor racha' : 'Empieza hoy')}
+          {figure('Completados', now.done, now.due ? `de ${now.due}` : '', (now.pct ?? 0) / 100, by === null ? '' : by ? <><Text size={13.5} style={{ color: by > 0 ? c.label : c.ink2 }}>{by > 0 ? '+' : '−'}{Math.abs(by)}</Text> {Math.abs(by) === 1 ? 'punto' : 'puntos'} que el mes anterior</> : 'Igual que el mes anterior')}</View></Card>
       <Panel title={capital(formatDay(month, { month: 'long', year: 'numeric' }))}>
         <View style={s.row}><Pad label="‹ Anterior" name="Mes anterior" onPress={() => setMonth(monthStart(last))} style={{ flex: 1 }} /><Pad label="Siguiente ›" name="Mes siguiente" disabled={end >= today} onPress={() => setMonth(addDays(end, 1))} style={{ flex: 1 }} /></View>
         {one ? <View><View style={{ flexDirection: 'row' }}>{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <Small key={i} style={{ width: `${100 / 7}%`, textAlign: 'center' }}>{d}</Small>)}</View><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{Array.from({ length: weekday(month) }, (_, i) => <View key={i} style={{ width: `${100 / 7}%` }} />)}

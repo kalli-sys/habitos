@@ -1,4 +1,5 @@
 import { branchesOf } from './tree';
+import { goalDays } from './goals';
 import { dayOf, type DayKey } from './dates';
 import { isBlank, isHidden, newEntry } from './journal';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
@@ -206,7 +207,8 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
     },
     setAreas(areas) { check(stateSchema.shape.areas, areas); commit({ ...state, areas: areas.map((a) => ({ ...a, name: a.name.trim() })) }); },
     saveGoal(g) {
-      const next = { ...g, name: g.name.trim(), updatedAt: stamp() };
+      const old = state.goals.find((x) => x.id === g.id), next: Goal = { ...g, name: g.name.trim(), updatedAt: stamp() };
+      if (old) next.days = goalDays(old, g, dayOf(now()));
       check(goalSchema, next);
       commit({ ...state, goals: put(state.goals, next, (x) => x.id === g.id) });
     },

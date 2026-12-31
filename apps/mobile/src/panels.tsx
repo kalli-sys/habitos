@@ -1,13 +1,13 @@
 import { useContext, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Angry, Frown, Laugh, Meh, Smile, Check, ChevronDown, Flame, Plus } from 'lucide-react-native';
+import { Angry, Frown, Laugh, Meh, Smile, Check, ChevronDown, Plus } from 'lucide-react-native';
 import { colsOf, DEFAULT_WIDGETS, shownWidgets,
   activeDayStreak, addDays, amountText, consistency, dayProgress, monthStart, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, progressOn, ruleText, scheduleOn, stepText, streakOf, targetOn, timeText, valueOn, weekStart, widgetHabit,
   type Habit,
   shownEntries, } from '@habitos/core';
 import { TimeField } from './TimeField';
-import { DotChart, Gauge, PctRing, Ticks, YearMap } from './marks';
+import { DotChart, Gauge, PctRing, Week, YearMap } from './marks';
 import { RoutinesCard } from './Routines';
 import { Board } from './Board';
 import { Empty } from './screens';
@@ -50,7 +50,7 @@ export function useLogging(day?: string) {
 export function HabitRow({ h, note, side, day }: { h: Habit; note?: string; /** Sustituye la racha. */ side?: ReactNode; /** Día que se marca. */ day?: string }) {
   const { idx, today: now, c } = useUi(), today = day ?? now;
   const router = useRouter();
-  const log = useLogging(day), roomy = useWindowDimensions().width >= 360;
+  const log = useLogging(day);
   const met = isMet(h, idx, today), binary = isBinary(h.kind), ceiling = h.kind === 'limit' || h.kind === 'reduction';
   const detail = note ?? (binary ? ruleText(scheduleOn(h, today).rule) : amountText(h, valueOn(h, idx, today) ?? 0, targetOn(h, today)));
   const open = () => router.push({ pathname: '/habito/[id]', params: { id: h.id } });
@@ -59,11 +59,11 @@ export function HabitRow({ h, note, side, day }: { h: Habit; note?: string; /** 
       <Pressable accessibilityRole="button" accessibilityLabel={`${h.name}, ${detail}. Ver detalle`} onPress={open} style={{ flex: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Tile h={h} />
         <View style={{ flex: 1, gap: 3 }}><Text bold dim={met && !note} style={{ fontSize: 17 }}>{h.name}</Text>
-          <Small>{detail}</Small></View></Pressable>
-      {side ?? (!note && roomy && <Ticks h={h} />)}
+          <Small>{detail}</Small>{!note && !side && <Week h={h} day={today} />}</View></Pressable>
+      {side}
       {!note && <Pressable onPress={() => (met && !binary ? open() : log(h))} accessibilityRole={binary ? 'checkbox' : 'button'} accessibilityState={binary ? { checked: met } : undefined}
         accessibilityLabel={binary ? `${h.name} completado` : met ? `${h.name} completado. Cambiar cantidad` : ceiling ? `Registrar ${h.name}` : `Sumar ${formatNumber(h.step)} ${h.unit} a ${h.name}`}
-        style={({ pressed }) => [{ minWidth: binary || met ? 44 : 58, height: 44, borderRadius: 22, paddingHorizontal: binary || met ? 0 : 12, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.93 : 1 }], backgroundColor: met ? c.ok : binary ? 'transparent' : c.key, borderWidth: binary && !met ? 1.5 : 0, borderColor: c.ink3, boxShadow: met || !binary ? c.lift : undefined }]}>
+        style={({ pressed }) => [{ minWidth: binary || met ? 44 : 58, marginLeft: binary || met ? 14 : 0, height: 44, borderRadius: 22, paddingHorizontal: binary || met ? 0 : 12, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.93 : 1 }], backgroundColor: met ? c.ok : binary ? 'transparent' : c.key, borderWidth: binary && !met ? 1.5 : 0, borderColor: c.ink3, boxShadow: met || !binary ? c.lift : undefined }]}>
         {met ? <Check size={20} strokeWidth={2.4} color={c.onOk} /> : binary ? null : ceiling ? <Plus size={18} strokeWidth={2} color={c.ink} /> : <Text bold>{stepText(h)}</Text>}</Pressable>}
     </View>
   );

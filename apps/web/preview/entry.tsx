@@ -1,7 +1,7 @@
 // Vista previa: la misma interfaz de la app, en un solo archivo y con datos ficticios.
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createStore, dayOf, emptyState, sampleState, type Entry, type KeyValue } from '@habitos/core';
+import { createStore, addDays, dayOf, emptyState, sampleState, type Entry, type KeyValue } from '@habitos/core';
 import { App } from '../src/ui/App';
 import type { Host } from '../src/ui/context';
 import type { Desktop } from '../src/ui/desktop';
@@ -51,6 +51,8 @@ if (raw && !kv.get('habitos.vista2.hoja')) {
 kv.set('habitos.vista2.hoja', '1');
 // Los recuerdos llegaron después: el ejemplo recibe momentos de otras fechas, una sola vez y solo si sigue siendo el ejemplo.
 if (!kv.get('habitos.vista2.recuerdos')) { const s = store.getState(); if (raw && s.habits.some((h) => h.id.startsWith('00000000-0000-4000')) && !s.entries.some((e) => e.id.endsWith('000000000311'))) store.replace({ ...s, entries: [...s.entries, ...sampleMemories(dayOf(new Date()))] }); kv.set('habitos.vista2.recuerdos', '1'); }
+// La meta de ejemplo que se anota a mano estrena calendario con un día.
+if (!kv.get('habitos.vista2.metas')) { const s = store.getState(), day = addDays(dayOf(new Date()), -40); store.replace({ ...s, goals: s.goals.map((g) => (g.id.startsWith('00000000-0000-4000') && !g.habitId && g.manual > 0 && !g.days && g.start <= day ? { ...g, days: { [day]: g.manual } } : g)) }); kv.set('habitos.vista2.metas', '1'); }
 if (!kv.get('habitos.vista2.cartas')) { const s = store.getState(); if (raw && s.habits.some((h) => h.id.startsWith('00000000-0000-4000')) && !s.letters.length) store.replace({ ...s, letters: sampleLetters(dayOf(new Date())) }); kv.set('habitos.vista2.cartas', '1'); }
 // Portada de ejemplo, solo si nadie le ha puesto otra.
 if (!kv.get('habitos.vista2.portada')) { const n = store.getState().notebooks.find((x) => x.id === '00000000-0000-4000-8000-000000000351'); if (n && !n.cover && !n.color) store.saveNotebook({ ...n, color: '#34507A', cover: 'ejemplo-monte' }); kv.set('habitos.vista2.portada', '1'); }

@@ -6,7 +6,7 @@ import { colsOf, DEFAULT_WIDGETS, shownWidgets,
   targetOn, valueOn, weekStart, widgetHabit, type Habit,
   shownEntries,
 } from '@habitos/core';
-import { DotChart, Gauge, PctRing, Ticks, YearMap } from './charts';
+import { DotChart, Gauge, PctRing, Week, YearMap } from './charts';
 import { Link, useUi } from './context';
 import { streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
@@ -60,8 +60,8 @@ export function HabitRow({ h, side, day }: { h: Habit; /** Sustituye la racha. *
   return (
     <li className="row-h" data-done={met}>
       <button className="name" onClick={() => openHabit(h.id)} aria-label={`${h.name}, ${detail}. Ver detalle`}><span className="orb"><svg viewBox="0 0 48 48" aria-hidden><circle cx="24" cy="24" r="22.5" className="track" />{p > 0 && !ceiling && <circle cx="24" cy="24" r="22.5" className="part" pathLength={100} strokeDasharray={`${Math.min(1, p) * 100} 100`} transform="rotate(-90 24 24)" />}</svg><HabitIcon name={h.icon} /></span>
-        <span className="what"><b>{h.name}</b><small><span>{detail}</span>{!side && s.current > 1 && <span className="streak"><Flame size={14} aria-hidden />{streakText(s.current, s.unit)}</span>}</small></span></button>
-      {side ?? <Ticks h={h} idx={idx} today={today} />}
+        <span className="what"><b>{h.name}</b><small><span>{detail}</span>{!side && s.current > 1 && <span className="streak"><Flame size={14} aria-hidden />{streakText(s.current, s.unit)}</span>}</small>{!side && <Week h={h} idx={idx} today={today} />}</span></button>
+      {side}
       <button className="mark-it" data-add={!binary && !met} onClick={() => (met && !binary ? openHabit(h.id) : log(h))} {...(binary ? { role: 'checkbox', 'aria-checked': met } : {})}
         aria-label={binary ? `${h.name} completado` : met ? `${h.name} completado. Cambiar cantidad` : ceiling ? `Registrar ${h.name}` : `Sumar ${formatNumber(h.step)} ${h.unit} a ${h.name}`}>
         {binary || met ? <Check size={20} strokeWidth={2.4} /> : ceiling ? <Plus size={18} strokeWidth={2} /> : stepText(h)}</button>

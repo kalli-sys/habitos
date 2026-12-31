@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
-import { Check, Minus, Plus, Target, Trash2 } from 'lucide-react';
-import { AREA_IDS, areaNames, formatDay, formatNumber, goalPace, goalProgress, goalUnitFor, paceNames, type AreaId, type Goal } from '@habitos/core';
+import { useMemo, useState } from 'react';
+import { Check, Minus, Pencil, Plus, Target, Trash2 } from 'lucide-react';
+import { AREA_IDS, areaNames, formatDay, formatNumber, goalCalendar, goalDayText, goalPace, goalProgress, goalUnitFor, isBinary, MONTHS_SHORT, paceNames, type AreaId, type Goal, type GoalYear } from '@habitos/core';
 import { PctRing } from './charts';
 import { useUi } from './context';
 import { Sheet } from './HabitDialogs';
@@ -10,14 +10,14 @@ import { Panel } from './panels';
 
 export function Goals() {
   const { state, store, idx, today, editGoal, toast } = useUi();
-  const [area, setArea] = useState<AreaId | ''>('');
+  const [area, setArea] = useState<AreaId | ''>(''), [view, setView] = useState(''), seen = state.goals.find((g) => g.id === view);
   const all = state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) })), areas = AREA_IDS.filter((a) => all.some((x) => x.g.area === a));
   const list = all.filter((x) => !area || x.g.area === area), open = list.filter((x) => !x.p.done), done = list.filter((x) => x.p.done);
   const add = (g: Goal, n: number) => { store.saveGoal({ ...g, manual: Math.max(0, g.manual + n) }); toast(`${g.name}: ${n > 0 ? '+' : '−'}1`, () => store.saveGoal(g)); };
   const Card = ({ g, p }: (typeof all)[number]) => {
     const h = state.habits.find((x) => x.id === g.habitId), pace = goalPace(g, p, today), steps = g.steps.length > 0 && !h && !g.manual;
     return (
-      <article className="card goal"><button onClick={() => editGoal(g)}>
+      <article className="card goal"><button onClick={() => setView(g.id)}>
         <small className="chip-s">{areaNames[g.area]}{h && `, con ${h.name}`}</small><b>{g.name}</b>
         <span className="goal-num">{steps ? <><strong>{g.steps.filter((s) => s.done).length}</strong> de {g.steps.length} etapas</> : <><strong>{formatNumber(p.value)}</strong> de {formatNumber(g.target)} {g.unit}</>}</span>
         {pace && <span className="muted">{paceNames[pace]}</span>}
@@ -28,7 +28,39 @@ export function Goals() {
   };
   if (!all.length) return <Panel title="Objetivos" icon={Target}><div className="starter"><h3>¿Qué quieres lograr?</h3><p className="muted">Pon una cifra a tu meta y vincúlala con un hábito. Cada registro la hará avanzar.</p><button className="btn accent" onClick={() => editGoal(null)}><Plus size={17} />Crear una meta</button></div></Panel>;
   return <div className="stack">{all.length > 4 && areas.length > 1 && <div className="chips scrollx"><button className="chip" aria-pressed={!area} onClick={() => setArea('')}>Todas</button>{areas.map((a) => <button key={a} className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>{areaNames[a]}</button>)}</div>}
-    <Pages items={open} label="metas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages><button className="btn" onClick={() => editGoal(null)}><Plus size={17} />Nueva meta</button>{done.length > 0 && <><h2>Cumplidas</h2><Pages items={done} label="metas cumplidas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages></>}</div>;
+    <Pages items={open} label="metas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages><button className="btn" onClick={() => editGoal(null)}><Plus size={17} />Nueva meta</button>{done.length > 0 && <><h2>Cumplidas</h2><Pages items={done} label="metas cumplidas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages></>}{seen && <GoalView goal={seen} onClose={() => setView('')} onEdit={() => { setView(''); editGoal(seen); }} />}</div>;
+}
+
+const long = (d: string) => formatDay(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+/** Una meta por dentro: su avance y un calendario por año, con un punto por día. */
+function GoalView({ goal: g, onClose, onEdit }: { goal: Goal; onClose: () => void; onEdit: () => void }) {
+  const { state, store, idx, today, toast } = useUi(), p = goalProgress(g, state.habits, idx, today), h = state.habits.find((x) => x.id === g.habitId), pace = goalPace(g, p, today), steps = g.steps.length > 0 && !h && !g.manual;
+  const years = useMemo(() => goalCalendar(g, state.habits, idx, today), [g, state.habits, idx, today]), [day, setDay] = useState(today), at = years.flatMap((y) => y.days).find((x) => x.day === day);
+  const add = (n: number) => { store.saveGoal({ ...g, manual: Math.max(0, g.manual + n) }); setDay(today); toast(`${g.name}: ${n > 0 ? '+' : '−'}1`, () => store.saveGoal(g)); };
+  return (
+    <Sheet title={g.name} onClose={onClose}><div className="gv">
+      <div className="gv-top"><p className="goal-num">{steps ? <><strong>{g.steps.filter((s) => s.done).length}</strong> de {g.steps.length} etapas</> : <><strong>{formatNumber(p.value)}</strong> de {formatNumber(g.target)} {g.unit}</>}</p>
+        <span className="bar"><i style={{ width: `${p.pct}%` }} /></span>
+        <div className="between"><span className="muted">{[`${p.pct}%`, pace && paceNames[pace], g.due && !p.done && `hasta ${formatDay(g.due, { month: 'long', year: 'numeric' })}`].filter(Boolean).join(' · ')}</span>
+          {!h && !steps && <span className="pm"><button className="round" aria-label="Restar 1" disabled={!g.manual} onClick={() => add(-1)}><Minus size={17} /></button><button className="round lit" aria-label="Sumar 1" onClick={() => add(1)}><Plus size={17} /></button></span>}</div></div>
+      {steps && <Pages items={g.steps} label="etapas">{(shown) => <ul className="steps">{shown.map((s) => <li key={s.id}><button className="mark-it" role="checkbox" aria-checked={s.done} aria-label={s.name} onClick={() => store.saveGoal({ ...g, steps: g.steps.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })}><Check size={20} strokeWidth={3} /></button><span data-done={s.done}>{s.name}</span></li>)}</ul>}</Pages>}
+      <div className="gv-key"><p aria-live="polite"><b>{day === today ? 'Hoy' : long(day)}</b>{at && <span>{goalDayText(at, g, h, formatNumber)}</span>}</p></div>
+      <Pages items={years} label="años">{(shown) => <div className="gv-years">{shown.map((y) => <DotYear key={y.year} y={y} day={day} onDay={setDay} />)}</div>}</Pages>
+      <p className="gv-legend"><span><i data-s="done" />Cumplido</span>{h && !isBinary(h.kind) && <span><i data-s="some" />Con avance</span>}<span><i data-s="empty" />Sin registro</span></p>
+      <button className="btn wide" onClick={onEdit}><Pencil size={17} strokeWidth={1.7} />Editar meta</button>
+    </div></Sheet>
+  );
+}
+/** El año entero en una mirada. Tocar o recorrer los puntos muestra el día. */
+function DotYear({ y, day, onDay }: { y: GoalYear; day: string; onDay: (d: string) => void }) {
+  const find = (e: React.PointerEvent<SVGSVGElement>) => { const r = e.currentTarget.getBoundingClientRect(), k = (y.cols * 10) / r.width, col = Math.floor(((e.clientX - r.left) * k) / 10), row = Math.floor(((e.clientY - r.top) * k - 20) / 10), x = y.days.find((d) => d.col === col && d.row === row); if (x) onDay(x.day); };
+  const move = (e: React.KeyboardEvent) => { const by = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!by) return; e.preventDefault(); const i = y.days.findIndex((d) => d.day === day), x = y.days[i < 0 ? 0 : i + by]; if (x) onDay(x.day); };
+  return (
+    <section className="gv-year"><header><h3>{y.year}</h3><span>{y.done} {y.done === 1 ? 'día' : 'días'}</span></header>
+      <svg viewBox={`0 0 ${y.cols * 10} 90`} role="img" tabIndex={0} aria-label={`${y.year}: ${y.done} días cumplidos. Usa las flechas para recorrerlos`} onKeyDown={move} onPointerDown={find} onPointerMove={(e) => { if (e.buttons || e.pointerType === 'mouse') find(e); }}>
+        {y.months.map((m) => <text key={m.month} x={m.col * 10 + 1} y="11">{MONTHS_SHORT[m.month - 1]}</text>)}
+        {Array.from({ length: y.cols }, (_, col) => <g key={col} style={{ animationDelay: `${col * 9}ms` }}>{y.days.slice(Math.max(0, col * 7 - y.days[0]!.row), (col + 1) * 7 - y.days[0]!.row).map((d) => <circle key={d.day} cx={col * 10 + 5} cy={d.row * 10 + 25} r={d.day === day ? 4.7 : 3.9} data-s={d.state} data-on={d.day === day || undefined} />)}</g>)}</svg></section>
+  );
 }
 
 export function GoalSheet({ goal, seed, onClose }: { goal: Goal | null; seed?: string; onClose: () => void }) {

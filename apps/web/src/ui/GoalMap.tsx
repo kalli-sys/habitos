@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, Pencil, Plus, Trash2 } from 'lucide-react';
 import { branchesOf, formatNumber, goalProgress, homesFor, mapProgress, type MapNode } from '@habitos/core';
+import { Dial } from './charts';
 import { useUi } from './context';
 import { Sheet } from './HabitDialogs';
 import { Pages } from './Pages';
@@ -60,8 +61,6 @@ export function GoalMap() {
   );
 }
 const AROUND = 10;
-/** Corona de rayitas alrededor del enfoque. */
-const Dial = ({ pct }: { pct: number }) => <svg viewBox="0 0 160 160" aria-hidden>{Array.from({ length: 60 }, (_, i) => <line key={i} x1="80" y1="3" x2="80" y2="13" transform={`rotate(${i * 6} 80 80)`} data-on={(i + 0.5) / 60 <= pct / 100} />)}</svg>;
 const Ring = ({ pct }: { pct: number }) => <svg viewBox="0 0 64 64" aria-hidden><circle cx="32" cy="32" r="30" /><circle className="on" cx="32" cy="32" r="30" pathLength="100" strokeDasharray={`${pct} 100`} transform="rotate(-90 32 32)" /></svg>;
 
 function NodeSheet({ node, kids, onClose, onRemove, onGoal }: { node: MapNode; kids: number; onClose: () => void; onRemove: () => void; onGoal: (seed: string) => void }) {

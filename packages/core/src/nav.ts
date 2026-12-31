@@ -25,7 +25,7 @@ export const TABS: Tab[] = [
     { id: 'logros', label: 'Logros', phase: 16, about: 'Aquí se reunirán tus insignias y la fecha en que obtuviste cada una.' },
   ] },
   { id: 'metas', label: 'Metas', area: 'goals', subs: [
-    { id: 'objetivos', label: 'Objetivos', hint: 'Toca una meta para actualizarla.' },
+    { id: 'objetivos', label: 'Objetivos', hint: 'Toca una meta para ver su calendario.' },
     { id: 'mapa', label: 'Mapa', hint: 'Tus metas e ideas, conectadas.' },
     { id: 'vision', label: 'Vision Board', hint: 'Fotos y frases de lo que quieres vivir.', hidden: true },
   ] },

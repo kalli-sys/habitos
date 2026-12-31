@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Check, ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react-native';
-import Svg, { Circle, Line } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { branchesOf, formatNumber, goalProgress, mapProgress, type MapNode } from '@habitos/core';
+import { Dial } from './marks';
 import { Pages } from './Pages';
 import { randomUUID, store } from './storage';
 import { Bar, Big, Card, Pad, s, Small, tap, Text, Title, useUi } from './ui';
@@ -63,7 +64,7 @@ export function GoalMap() {
             {!lit && <View pointerEvents="none" style={{ position: 'absolute', top: disc + 4, width: 88, alignItems: 'center' }}><Text dim size={small ? 11.5 : 13} numberOfLines={1} maxFontSizeMultiplier={1.2}>{n.label}</Text></View>}</Pressable>); })}
           {slot('mas', shown.length, <Pressable accessibilityRole="button" accessibilityLabel="Agregar un área" onPress={() => add(root)} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: `${c.ink}33`, backgroundColor: c.bg }}><Plus size={18} strokeWidth={1.6} color={c.ink2} /></Pressable>)}</Animated.View>
         <Pressable accessibilityRole="button" accessibilityState={{ selected: !on }} accessibilityLabel={`${root.label}${all.goals ? `, ${all.pct} por ciento` : ''}`} onPress={() => { tap(); setPick(root.id); }} style={{ position: 'absolute', left: mid - core / 2, top: mid - core / 2, width: core, height: core, borderRadius: core / 2, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={core} height={core} viewBox="0 0 160 160" style={{ position: 'absolute' }}>{Array.from({ length: 60 }, (_, i) => <Line key={i} x1="80" y1="3" x2="80" y2="13" stroke={(i + 0.5) / 60 <= all.pct / 100 ? c.glow : c.track} strokeWidth="2.4" strokeLinecap="round" transform={`rotate(${i * 6} 80 80)`} />)}</Svg>
+          <Dial pct={all.pct} size={core} />
           {all.goals > 0 ? <Big size={core * 0.34} maxFontSizeMultiplier={1}>{all.pct}<Big size={core * 0.13} maxFontSizeMultiplier={1}>%</Big></Big> : <Plus size={26} strokeWidth={1.3} color={c.ink} />}<Text dim size={small ? 11.5 : wide ? 15 : 13} numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ maxWidth: '68%', textAlign: 'center' }}>{root.label}</Text></Pressable></View>
         {turns > 1 && <Pad label={`Ver otras áreas (${turn + 1} de ${turns})`} onPress={() => { const next = (turn + 1) % turns; setPage(next); setPick(areas[next * AROUND]!.id); }} style={{ paddingHorizontal: 18, marginBottom: 12 }} />}</View>
       <Card style={wide ? { flex: 1 } : undefined}><View style={[s.row, { justifyContent: 'space-between' }]}><Title size={25} style={{ flex: 1, fontWeight: '400' }}>{now.label}</Title><Pressable accessibilityRole="button" accessibilityLabel={`Editar ${now.label}`} onPress={() => edit(now.id)} style={{ width: 44, height: 44, marginVertical: -6, marginRight: -10, alignItems: 'center', justifyContent: 'center' }}><Pencil size={18} strokeWidth={1.6} color={c.ink3} /></Pressable></View>

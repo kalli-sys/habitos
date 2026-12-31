@@ -112,6 +112,8 @@ export const goalSchema = z.object({
   manual: z.number().min(0).max(1_000_000),
   habitId: z.uuid().optional(), start: day, due: day.optional(),
   steps: z.array(z.object({ id: z.uuid(), name: z.string().min(1).max(120), done: z.boolean() })),
+  /** Lo que avanzó cada día cuando se anota a mano; con un hábito vinculado, los días salen de sus registros. */
+  days: z.record(day, z.number()).optional(),
   archived: z.boolean(), updatedAt: stamp,
 }).refine((g) => !g.due || g.due >= g.start, { message: 'La fecha límite es anterior al inicio', path: ['due'] });
 export const mapNodeSchema = z.object({
