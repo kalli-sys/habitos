@@ -4,15 +4,15 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { ChevronLeft, ChevronRight, FileText, Heart, LayoutGrid, List, Lock, Mic, Paperclip, Pause, PenLine, Play, Plus, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react-native';
-import { addDays, byMonth, clock, entryName, findEntries, formatDay, MAX_AUDIO_SECONDS, monthEnd, monthStart, plainText, promptFor, shownEntries, tagsOf, weekday, type Entry, type Notebook } from '@habitos/core';
+import { addDays, byMonth, clock, entryName, findEntries, formatDay, MAX_AUDIO_SECONDS, monthEnd, monthStart, newEntry, plainText, promptFor, shownEntries, tagsOf, weekday, type Entry, type Notebook } from '@habitos/core';
 import { Leaf } from './Ink';
 import { BookCover, NotebookSheet } from './Notebooks';
 import { PinLock, usePrivate } from './Pin';
 import { Pages } from './Pages';
 import { capital, MOODS } from './panels';
-import { audioUri, photoUri, saveAudio, useArrivals } from './photos';
+import { audioUri, importPhotos, photoUri, saveAudio, useArrivals } from './photos';
 import { IconButton } from './Routines';
-import { prefs } from './storage';
+import { prefs, randomUUID, store } from './storage';
 import { Card, Chip, Group, Small, Pad, Panel, s, Text, useUi, Title, typeface } from './ui';
 
 /** El cuaderno que se estaba viendo, para volver a él después de abrir una entrada. */
@@ -94,10 +94,18 @@ export function Favorites() {
 }
 export function Photos() {
   const router = useRouter(), wide = useWindowDimensions().width >= 720;
-  const list = findEntries(shownEntries(useUi().state)).filter((e) => e.photos.length);
-  if (!list.length) return <Hint title="Tu álbum empieza aquí" text="Las fotos que agregues a tus entradas aparecerán juntas, por mes."><Pad lit label="Crear una entrada" onPress={() => router.push('/escribir')} style={{ paddingHorizontal: 20 }} /></Hint>;
+  const { state, today, toast } = useUi(), [busy, setBusy] = useState(false);
+  /** Las fotos elegidas quedan juntas en una entrada de hoy, sin tener que escribir. */
+  async function add() {
+    setBusy(true);
+    try { const photos = (await importPhotos(40)).map((x) => x.id); if (photos.length) { const e = newEntry(randomUUID(), today, { photos }); store.saveEntry(e); toast(photos.length === 1 ? 'Foto agregada' : `${photos.length} fotos agregadas`, () => store.removeEntry(e.id)); } } catch { toast('No se pudieron agregar las fotos'); }
+    setBusy(false);
+  }
+  const button = <Pad lit label={busy ? 'Agregando…' : 'Agregar de mi galería'} disabled={busy} onPress={() => void add()} style={{ paddingHorizontal: 20, alignSelf: 'flex-start' }} />;
+  const list = findEntries(shownEntries(state)).filter((e) => e.photos.length);
+  if (!list.length) return <Hint title="Tu álbum empieza aquí" text="Elige fotos de tu galería, o agrégalas al escribir una entrada. Aparecerán juntas, por mes.">{button}<Pad label="Crear una entrada" onPress={() => router.push('/escribir')} style={{ paddingHorizontal: 20 }} /></Hint>;
   const all = list.flatMap((e) => e.photos.map((p) => ({ ...e, photos: [p] })));
-  return <Pages items={all} label="fotografías" gap={18}>{(shown) => byMonth(shown).map((m) => <View key={m.month} style={{ gap: 8 }}><Month day={m.month} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3, borderRadius: 20, overflow: 'hidden' }}>{m.entries.flatMap((e) => e.photos.map((p) => <Pressable key={e.id + p} accessibilityRole="button" accessibilityLabel={`${entryName(e)}, ${formatDay(e.day)}`} onPress={() => router.push({ pathname: '/entrada', params: { id: e.id } })} style={{ width: wide ? '19.6%' : '32.8%', aspectRatio: 1 }}><Photo id={p} style={cover} /></Pressable>))}</View></View>)}</Pages>;
+  return <>{button}<Pages items={all} label="fotografías" gap={18}>{(shown) => byMonth(shown).map((m) => <View key={m.month} style={{ gap: 8 }}><Month day={m.month} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3, borderRadius: 20, overflow: 'hidden' }}>{m.entries.flatMap((e) => e.photos.map((p) => <Pressable key={e.id + p} accessibilityRole="button" accessibilityLabel={`${entryName(e)}, ${formatDay(e.day)}`} onPress={() => router.push({ pathname: '/entrada', params: { id: e.id } })} style={{ width: wide ? '19.6%' : '32.8%', aspectRatio: 1 }}><Photo id={p} style={cover} /></Pressable>))}</View></View>)}</Pages></>;
 }
 export function JournalCard() {
   const e = findEntries(shownEntries(useUi().state))[0], router = useRouter();

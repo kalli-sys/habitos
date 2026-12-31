@@ -11,7 +11,7 @@ import { Pages, type Spot } from './Pages';
 import { BookCover, BookLock, NotebookSheet } from './Notebooks';
 import { PinLock, usePrivate } from './Pin';
 import { MOODS, Panel } from './panels';
-import { usePhoto } from './photos';
+import { importPhoto, usePhoto } from './photos';
 import { Places, type PlacesView } from './Places';
 
 /** Con qué abre el diario: una entrada nueva, escrita o a mano, o una que ya existe. */
@@ -107,10 +107,20 @@ function Favorites({ spot, onOpen }: { spot: Spot; onOpen: (id: string) => void 
   return list.length ? <div className="journal"><Listing entries={list} filter="favoritos" spot={spot} onOpen={onOpen} /></div> : <div className="card starter"><h3>Tus momentos favoritos</h3><p className="muted">Abre una entrada y toca el corazón para guardarla aquí.</p></div>;
 }
 function Photos({ spot, onOpen, onWrite }: { spot: Spot; onOpen: (id: string) => void; onWrite: () => void }) {
-  const list = findEntries(shownEntries(useUi().state)).filter((e) => e.photos.length);
-  if (!list.length) return <div className="card starter"><h3>Tu álbum empieza aquí</h3><p className="muted">Las fotos que agregues a tus entradas aparecerán juntas, por mes.</p><button className="btn accent" onClick={onWrite}><ImagePlus size={17} />Crear una entrada</button></div>;
+  const { state, store, today, toast } = useUi(), box = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false);
+  /** Las fotos elegidas quedan juntas en una entrada de hoy, sin tener que escribir. */
+  async function add(files: File[]) {
+    setBusy(true); const photos: string[] = []; let bad = Math.max(0, files.length - 40);
+    for (const f of files.slice(0, 40)) try { photos.push((await importPhoto(f)).id); } catch { bad++; }
+    setBusy(false); const missed = bad ? (bad === 1 ? 'Una foto no se pudo agregar' : `${bad} fotos no se pudieron agregar`) : '';
+    if (!photos.length) { toast(missed); return; }
+    try { const e = newEntry(crypto.randomUUID(), today, { photos }); store.saveEntry(e); toast([photos.length === 1 ? 'Foto agregada' : `${photos.length} fotos agregadas`, missed].filter(Boolean).join('. '), () => store.removeEntry(e.id)); } catch (x) { toast((x as Error).message); }
+  }
+  const input = <input ref={box} type="file" accept="image/*" multiple hidden aria-label="Fotos de tu galería" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void add(f); }} />, button = <button className="btn accent" disabled={busy} onClick={() => box.current?.click()}><ImagePlus size={17} strokeWidth={1.7} />{busy ? 'Agregando…' : 'Agregar de mi galería'}</button>;
+  const list = findEntries(shownEntries(state)).filter((e) => e.photos.length);
+  if (!list.length) return <div className="card starter"><h3>Tu álbum empieza aquí</h3><p className="muted">Elige fotos de tu galería, o agrégalas al escribir una entrada. Aparecerán juntas, por mes.</p><div className="row">{button}<button className="btn" onClick={onWrite}>Crear una entrada</button></div>{input}</div>;
   const all = list.flatMap((e) => e.photos.map((p) => ({ ...e, photos: [p] })));
-  return <div className="journal wide"><Pages items={all} label="fotografías" filter="fotos" spot={spot}>{(shown) => byMonth(shown).map((m) => <section key={m.month}><h3 className="month">{formatDay(m.month, { month: 'long', year: 'numeric' })}</h3><div className="album">{m.entries.flatMap((e) => e.photos.map((p) => <Shot key={e.id + p} id={p} label={`${entryName(e)}, ${formatDay(e.day)}`} onClick={() => onOpen(e.id)} />))}</div></section>)}</Pages></div>;
+  return <div className="journal wide"><div className="row">{button}</div>{input}<Pages items={all} label="fotografías" filter="fotos" spot={spot}>{(shown) => byMonth(shown).map((m) => <section key={m.month}><h3 className="month">{formatDay(m.month, { month: 'long', year: 'numeric' })}</h3><div className="album">{m.entries.flatMap((e) => e.photos.map((p) => <Shot key={e.id + p} id={p} label={`${entryName(e)}, ${formatDay(e.day)}`} onClick={() => onOpen(e.id)} />))}</div></section>)}</Pages></div>;
 }
 export function JournalCard() {
   const { state, host } = useUi();
