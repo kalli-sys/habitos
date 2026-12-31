@@ -11,7 +11,7 @@ const tokens = await build({ entryPoints: [join(here, '../../../packages/core/sr
 const { themeCss } = await import(`data:text/javascript;base64,${Buffer.from(tokens.outputFiles[0].text).toString('base64')}`);
 const js = await build({
   entryPoints: [join(here, 'entry.tsx')], bundle: true, write: false, minify: true, format: 'iife', target: 'es2022', jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', 'process.env.PREVIEW_NAME': JSON.stringify(process.env.PREVIEW_NAME ?? '') },
 });
 const css = await readFile(join(here, '../src/app/globals.css'), 'utf8');
 const face = async (family, file, weight, style = 'normal') => `@font-face{font-family:'${family}';font-weight:${weight};font-style:${style};src:url(data:font/woff2;base64,${(await readFile(require.resolve(file))).toString('base64')}) format('woff2')}`;

@@ -58,6 +58,8 @@ if (!kv.get('habitos.vista2.cartas')) { const s = store.getState(); if (raw && s
 // Portada de ejemplo, solo si nadie le ha puesto otra.
 if (!kv.get('habitos.vista2.portada')) { const n = store.getState().notebooks.find((x) => x.id === '00000000-0000-4000-8000-000000000351'); if (n && !n.cover && !n.color) store.saveNotebook({ ...n, color: '#34507A', cover: 'ejemplo-monte' }); kv.set('habitos.vista2.portada', '1'); }
 // Los colores verdes se muestran como eran, en oscuro, la primera vez; después manda lo que la persona elija.
+// Nombre de quien recibe la vista previa (PREVIEW_NAME al generarla): solo si no ha escrito uno, y una sola vez.
+if (process.env.PREVIEW_NAME && !kv.get('habitos.vista2.nombre')) { if (!store.getState().settings.name.trim()) store.setSettings({ name: process.env.PREVIEW_NAME }); kv.set('habitos.vista2.nombre', '1'); }
 if (!kv.get('habitos.vista2.verde')) { if (raw) store.setSettings({ theme: 'dark', palette: 'verde' }); kv.set('habitos.vista2.verde', '1'); }
 void putPhoto(JSON.stringify(sampleSheet), 'ejemplo-hoja').catch(() => {});
 for (const [id, svg] of Object.entries(scenes)) void putPhoto(`data:image/svg+xml,${encodeURIComponent(svg)}`, id).catch(() => {});
