@@ -1,16 +1,16 @@
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { useRouter } from 'expo-router';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
-import { Check, ChevronDown, ChevronRight, Plus, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import {
-  activeDayStreak, addDays, areaNames, branchesOf, consistency, formatDay, formatNumber, goalPace, goalProgress, isBinary, isMet, latestWheel, mapProgress, monthEnd, monthStart, paceNames, statusNames, statusOn, streakOf, weekday,
-  type Goal, type Habit, type MapNode,
+  activeDayStreak, addDays, areaNames, consistency, formatDay, formatNumber, goalPace, goalProgress, isBinary, isMet, latestWheel, monthEnd, monthStart, paceNames, statusNames, statusOn, streakOf, weekday,
+  type Goal, type Habit, 
 } from '@habitos/core';
 import { DayMark, YearMap } from './marks';
 import { capital, CheckIn, Fold, ENERGY, MOODS, Move, Sleep, streakText, Water } from './panels';
 import { Empty } from './screens';
-import { randomUUID, store } from './storage';
+import { store } from './storage';
 import { Bar, Big, Card, Chip, Small, Pad, Panel, s, tap, Text, Title, useUi } from './ui';
 import { Pages } from './Pages';
 
@@ -43,58 +43,6 @@ export function Goals() {
   };
   const done = all.filter((x) => x.p.done);
   return <><Pages items={all.filter((x) => !x.p.done)} label="metas" gap={18}>{(shown) => shown.map(card)}</Pages>{done.length > 0 && <><Title size={18}>Cumplidas</Title><Pages items={done} label="metas cumplidas" gap={18}>{(shown) => shown.map(card)}</Pages></>}<Pad label="Nueva meta" onPress={() => go.goal()} /></>;
-}
-
-export function GoalMap() {
-  const { state, idx, today, c } = useUi();
-  const go = useGo();
-  const [width, setWidth] = useState(0);
-  const root = state.map.find((n) => !n.parent);
-  if (!root) {
-    const year = Number(today.slice(0, 4)) + (today.slice(5) > '09' ? 1 : 0);
-    const start = () => { const id = randomUUID(); store.saveNode({ id, label: `Mi enfoque ${year}`, updatedAt: '' }); for (const label of ['Salud', 'Aprendizaje', 'Relaciones', 'Bienestar', 'Creatividad']) store.saveNode({ id: randomUUID(), parent: id, label, updatedAt: '' }); };
-    return <Card style={{ alignItems: 'center', paddingVertical: 40 }}><Title style={{ textAlign: 'center' }}>Tu mapa empieza con una idea</Title><Text dim style={{ textAlign: 'center' }}>Escribe tu enfoque del año y de ahí saca las áreas que quieres mover.</Text><Pad lit label="Crear mi mapa" onPress={start} style={{ paddingHorizontal: 22 }} /></Card>;
-  }
-  const areas = branchesOf(state.map, root.id), all = mapProgress(state, idx, today), wide = width >= 760;
-  const goalOf = (n: MapNode) => { const g = state.goals.find((x) => x.id === n.goalId); return g && { g, p: goalProgress(g, state.habits, idx, today) }; };
-  const add = (parent: MapNode) => { const id = randomUUID(); if (parent.closed) store.saveNode({ ...parent, closed: false }); store.saveNode({ id, parent: parent.id, label: 'Nueva idea', updatedAt: '' }); go.node(id); };
-  /** Une cada rama con la anterior: hacia abajo en angosto, hacia la derecha con espacio. */
-  const limb = (id: string, i: number, n: number, mid: number, gap: number, child: ReactNode) => {
-    const first = i === 0, last = i === n - 1, arm = wide ? 22 : 18, line = { position: 'absolute', left: 0, borderColor: c.ink3, opacity: 0.55, pointerEvents: 'none' } as const;
-    if (!wide) return <View key={id} style={{ paddingLeft: arm + 6, paddingTop: gap }}><View style={[line, { top: 0, width: arm, height: mid + gap, borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderBottomLeftRadius: 14 }]} />{!last && <View style={[line, { top: 0, bottom: 0, borderLeftWidth: 1.5 }]} />}{child}</View>;
-    return <View key={id} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: arm, paddingVertical: gap / 2 }}>
-      {first && last ? <View style={[line, { top: '50%', width: arm, borderTopWidth: 1.5 }]} />
-        : first ? <View style={[line, { top: '50%', bottom: 0, width: arm, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderTopLeftRadius: 14 }]} />
-          : last ? <View style={[line, { top: 0, bottom: '50%', width: arm, borderBottomWidth: 1.5, borderLeftWidth: 1.5, borderBottomLeftRadius: 14 }]} />
-            : <><View style={[line, { top: 0, bottom: 0, borderLeftWidth: 1.5 }]} /><View style={[line, { top: '50%', width: arm, borderTopWidth: 1.5 }]} /></>}{child}</View>;
-  };
-  const limbs = (list: MapNode[], mid: number, gap: number, draw: (n: MapNode) => ReactNode) => list.length > 0 && <View style={wide ? { flexDirection: 'row', alignItems: 'center' } : undefined}>{wide && <View style={{ width: 20, borderTopWidth: 1.5, borderColor: c.ink3, opacity: 0.55 }} />}<View>{list.map((n, i) => limb(n.id, i, list.length, mid, gap, draw(n)))}</View></View>;
-  const row = wide ? ({ flexDirection: 'row', alignItems: 'center' } as const) : undefined;
-  const idea = (n: MapNode): ReactNode => {
-    const goal = goalOf(n), kids = branchesOf(state.map, n.id), hid = n.closed && kids.length > 0;
-    return <View style={row}><View style={{ flexDirection: 'row', alignSelf: wide ? 'center' : 'flex-start', maxWidth: wide ? 190 : '100%', borderRadius: 15, backgroundColor: c.key, boxShadow: c.lift }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${n.label}. Editar`} onPress={() => go.node(n.id)} style={{ flexShrink: 1, minHeight: 44, paddingVertical: 8, paddingLeft: 15, justifyContent: 'center' }}><Text>{n.label}{goal && <Small>  {goal.p.pct}%</Small>}</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={hid ? `Mostrar las ideas de ${n.label}` : `Agregar una idea a ${n.label}`} onPress={() => (hid ? store.saveNode({ ...n, closed: false }) : add(n))} style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>{hid ? <Small>{kids.length}</Small> : <Plus size={16} color={c.ink3} />}</Pressable></View>
-      {!n.closed && limbs(kids, 22, 10, idea)}</View>;
-  };
-  const area = (n: MapNode) => {
-    const goal = goalOf(n), kids = branchesOf(state.map, n.id);
-    return <View style={row}><Card style={{ gap: 0, padding: 0, paddingTop: 14, width: wide ? 270 : undefined }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${n.label}${goal ? `, ${goal.p.pct} por ciento` : ''}. Editar`} onPress={() => go.node(n.id)} style={{ gap: 8, paddingHorizontal: 16 }}>
-        <View style={[s.row, { minHeight: 34 }]}><Title size={18} style={{ flex: 1 }}>{n.label}</Title>{goal && (goal.p.done ? <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c.ok, alignItems: 'center', justifyContent: 'center' }}><Check size={16} strokeWidth={2.6} color={c.onOk} /></View> : <Big size={30}>{`${goal.p.pct}%`}</Big>)}</View>
-        {goal && <Bar value={goal.p.pct / 100} />}<Small>{goal ? goal.g.name : 'Sin meta vinculada'}</Small></Pressable>
-      <View style={[s.row, { justifyContent: 'space-between', paddingHorizontal: 8 }]}>
-        {kids.length > 0 ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: !n.closed }} accessibilityLabel={`${n.closed ? 'Mostrar' : 'Ocultar'} las ideas de ${n.label}`} onPress={() => store.saveNode({ ...n, closed: !n.closed })} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 8 }}>{n.closed ? <ChevronRight size={16} color={c.ink2} /> : <ChevronDown size={16} color={c.ink2} />}<Small>{kids.length} {kids.length === 1 ? 'idea' : 'ideas'}</Small></Pressable> : <View />}
-        <Pressable accessibilityRole="button" accessibilityLabel={`Agregar una idea a ${n.label}`} onPress={() => add(n)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 8 }}><Plus size={15} color={c.ink2} /><Small>Idea</Small></Pressable></View></Card>
-      {!n.closed && limbs(kids, 22, 10, idea)}</View>;
-  };
-  const trunk = <View style={{ padding: 20, gap: 14, borderRadius: 26, backgroundColor: c.pill, boxShadow: c.lift, width: wide ? 210 : undefined }}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${root.label}. Editar`} onPress={() => go.node(root.id)} style={{ gap: 8 }}><Title style={{ color: c.onPill }}>{root.label}</Title>
-      {all.goals > 0 && <Big size={58} style={{ color: c.onPill }}>{`${all.pct}%`}</Big>}<Small style={{ color: c.onPill, opacity: 0.78 }}>{all.goals ? `Promedio de ${all.goals} ${all.goals === 1 ? 'meta' : 'metas'}` : 'Vincula una meta a cada área para ver tu avance.'}</Small></Pressable>
-    <Pad label="Agregar área" onPress={() => add(root)} style={{ alignSelf: 'flex-start', paddingHorizontal: 18 }} /></View>;
-  return <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>{width > 0 && <Pages items={areas} label="áreas" gap={18} follow>{(shown) => (wide
-    ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ margin: -14 }} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', padding: 14 }}>{trunk}{limbs(shown, 34, 14, area)}</ScrollView>
-    : <View>{trunk}<View style={{ paddingLeft: 16 }}>{limbs(shown, 32, 14, area)}</View></View>)}</Pages>}</View>;
 }
 
 export function Wheel() {

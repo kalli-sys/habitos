@@ -11,7 +11,12 @@ import { HabitIcon, habitIcons } from './icons';
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  useEffect(() => {
+    const d = ref.current; if (!d || d.open) return;
+    // Al abrir, el navegador enfoca «Cerrar» y lo encierra en un aro. El foco va al título o, con teclado, al campo que lo pidió.
+    const field = matchMedia('(pointer: fine)').matches && d.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+    d.showModal(); (field ?? d.querySelector<HTMLElement>('header h2'))?.focus();
+  }, []);
   // Solo cierra si el toque empezó fuera: el mismo toque que abre la hoja no debe cerrarla.
   const outside = useRef(false);
   // En el teléfono la hoja se cierra arrastrándola hacia abajo desde su encabezado.
@@ -25,7 +30,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <dialog ref={ref} className="sheet" aria-label={title} onClose={onClose} onPointerDown={(e) => { outside.current = e.target === ref.current; }} onClick={(e) => { if (e.target === ref.current && outside.current) ref.current?.close(); }}>
       <div className="sheet-in">
-        <header {...drag}><i className="sheet-grab" aria-hidden /><h2>{title}</h2><button className="icon-btn" aria-label="Cerrar" onClick={() => ref.current?.close()}><X size={20} /></button></header>
+        <header {...drag}><i className="sheet-grab" aria-hidden /><h2 tabIndex={-1}>{title}</h2><button className="icon-btn" aria-label="Cerrar" onClick={() => ref.current?.close()}><X size={20} /></button></header>
         {children}
       </div>
     </dialog>

@@ -51,7 +51,7 @@ export function HabitForm({ habit }: { habit?: Habit }) {
     } catch (e) { setError((e as Error).message); }
   }
   return (
-    <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60, width: '100%', maxWidth: 640, alignSelf: 'center' }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Field label="Nombre" value={name} onChangeText={setName} maxLength={80} placeholder={kindInfo[kind].example} />
       {!habit && <Group label="Tipo">{(Object.keys(kindInfo) as HabitKind[]).map((k) => <Chip key={k} label={kindInfo[k].label} on={k === kind} color={c.ink} onPress={() => pick(k)} />)}</Group>}
       {!binary && <View style={s.wrap}>

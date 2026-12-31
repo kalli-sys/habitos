@@ -6,14 +6,14 @@ import { addDays, AREA_IDS, areaNames, branchesOf, canTime, formatDay, goalUnitF
 import { Pages, ToTop, useToTop } from './Pages';
 import { IconButton } from './Routines';
 import { randomUUID, store } from './storage';
-import { Button, Chip, Field, Group, s, success, Text, useUi, typeface } from './ui';
+import { Button, Chip, Field, Group, Inset, InsetRow, s, Small, success, Text, useUi, typeface } from './ui';
 
 const num = (t: string) => Number(t.replace(',', '.'));
 
 function Form({ children }: { children: ReactNode }) {
   const { c } = useUi();
   const { box, toTop, onScroll } = useToTop(12);
-  return <ToTop.Provider value={toTop}><ScrollView ref={box} onScroll={onScroll} scrollEventThrottle={16} style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView></ToTop.Provider>;
+  return <ToTop.Provider value={toTop}><ScrollView ref={box} onScroll={onScroll} scrollEventThrottle={16} style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60, width: '100%', maxWidth: 640, alignSelf: 'center' }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView></ToTop.Provider>;
 }
 function Problem({ text }: { text: string }) {
   const { c } = useUi();
@@ -58,17 +58,29 @@ export function GoalForm({ goal, seed }: { goal?: Goal; seed?: string }) {
 export function NodeForm({ node }: { node: MapNode }) {
   const { state, c, toast } = useUi();
   const router = useRouter();
-  const [label, setLabel] = useState(node.label), [goalId, setGoalId] = useState(node.goalId ?? ''), [parent, setParent] = useState(node.parent ?? ''), [error, setError] = useState('');
+  const [label, setLabel] = useState(node.label), [goalId, setGoalId] = useState(node.goalId ?? ''), [parent, setParent] = useState(node.parent ?? ''), [error, setError] = useState(''), [sure, setSure] = useState(false);
   const homes = node.parent ? homesFor(state.map, node.id) : [], near = node.parent ? branchesOf(state.map, node.parent) : [], place = near.findIndex((n) => n.id === node.id);
   const kids = state.map.filter((n) => n.parent === node.id).length;
+  const [list, setList] = useState<'goal' | 'home' | ''>(''), live = state.map.find((n) => n.id === node.id) ?? node;
+  const save = () => { try { store.saveNode({ ...live, label, goalId: goalId || undefined, ...(node.parent && parent !== node.parent && { parent, order: undefined }) }); router.back(); } catch (e) { setError((e as Error).message); } };
+  const remove = () => { const before = store.getState(); router.back(); store.removeNode(node.id); toast(`${node.label} quitada del mapa`, () => store.replace(before)); };
+  /** Abre las opciones debajo de su renglón. */
+  const opens = (id: 'goal' | 'home', name: string, value: string) => <InsetRow label={name} onPress={() => setList(list === id ? '' : id)} value={value} />;
+  const options = (items: { id: string; name: string }[], chosen: string, pick: (id: string) => void) => <View style={{ paddingBottom: 6 }}><Pages items={items} label="opciones" gap={0} start={Math.max(0, items.findIndex((x) => x.id === chosen))}>{(shown) => shown.map((x) => <InsetRow key={x.id} label={x.name} on={x.id === chosen} onPress={() => { pick(x.id); setList(''); }} />)}</Pages></View>;
   return (
     <Form>
-      <Field label="Nombre" value={label} onChangeText={setLabel} maxLength={60} selectTextOnFocus />
-      <Group label="Meta vinculada"><Chip label="Ninguna" on={!goalId} onPress={() => setGoalId('')} /><Pages items={state.goals} label="metas" start={state.goals.findIndex((g) => g.id === goalId)}>{(shown) => <View style={s.wrap}>{shown.map((g) => <Chip key={g.id} label={g.name} on={g.id === goalId} onPress={() => setGoalId(g.id)} />)}</View>}</Pages></Group>
-      {homes.length > 0 && <Group label="Sale de"><Pages items={homes} label="ideas" start={homes.findIndex((n) => n.id === parent)}>{(shown) => <View style={s.wrap}>{shown.map((n) => <Chip key={n.id} label={n.label} on={n.id === parent} onPress={() => setParent(n.id)} />)}</View>}</Pages></Group>}
-      {near.length > 1 && <View style={s.row}><Button label="Subir" disabled={place === 0} onPress={() => store.shiftNode(node.id, -1)} /><Button label="Bajar" disabled={place === near.length - 1} onPress={() => store.shiftNode(node.id, 1)} /></View>}
-      <Problem text={error} /><Button label="Guardar" color={c.glow} onPress={() => { try { store.saveNode({ ...store.getState().map.find((n) => n.id === node.id)!, label, goalId: goalId || undefined, ...(node.parent && parent !== node.parent && { parent, order: undefined }) }); router.back(); } catch (e) { setError((e as Error).message); } }} />
-      <Remove label={node.parent ? 'Quitar del mapa' : 'Eliminar el mapa'} ask={kids ? 'También se quitarán todas sus ramas.' : '¿Quitar esta idea?'} onRemove={() => { const before = store.getState(); router.back(); store.removeNode(node.id); toast(`${node.label} quitada del mapa`, () => store.replace(before)); }} />
+      <TextInput accessibilityLabel="Nombre" value={label} onChangeText={setLabel} maxLength={60} selectTextOnFocus style={{ ...typeface({ fontSize: 32, fontWeight: '300', letterSpacing: -0.9 }), color: c.ink, minHeight: 58, borderBottomWidth: 1, borderColor: c.line }} />
+      <Inset well>
+        {opens('goal', 'Meta', state.goals.find((g) => g.id === goalId)?.name ?? 'Ninguna')}
+        {list === 'goal' && options([{ id: '', name: 'Ninguna' }, ...state.goals], goalId, setGoalId)}
+        {homes.length > 0 && opens('home', 'Sale de', homes.find((n) => n.id === parent)?.label ?? '')}
+        {list === 'home' && options(homes.map((n) => ({ id: n.id, name: n.label })), parent, setParent)}
+        {near.length > 1 && <InsetRow label="Lugar"><View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -10 }}><Small>{place + 1} de {near.length}</Small><IconButton icon={ArrowUp} label="Subir" disabled={place === 0} onPress={() => store.shiftNode(node.id, -1)} /><IconButton icon={ArrowDown} label="Bajar" disabled={place === near.length - 1} onPress={() => store.shiftNode(node.id, 1)} /></View></InsetRow>}
+        {!goalId && <InsetRow label="Crear una meta con esta idea" onPress={() => router.replace({ pathname: '/meta', params: { seed: label } })} />}
+      </Inset>
+      <Problem text={error} />
+      {sure ? <View style={{ gap: 10 }}><Text>{!node.parent ? '¿Eliminar todo el mapa?' : kids ? 'También se quitarán todas sus ramas.' : '¿Quitar esta idea?'}</Text><View style={s.row}><Button danger label="Sí, quitar" onPress={remove} style={{ flex: 1 }} /><Button label="Cancelar" onPress={() => setSure(false)} style={{ flex: 1 }} /></View></View>
+        : <View style={s.row}><Pressable accessibilityRole="button" accessibilityLabel={node.parent ? 'Quitar del mapa' : 'Eliminar el mapa'} onPress={() => setSure(true)} style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: c.key, boxShadow: c.lift }}><Trash2 size={19} strokeWidth={1.7} color={c.bad} /></Pressable><Button label="Guardar" color={c.glow} onPress={save} style={{ flex: 1, minHeight: 54, borderRadius: 27 }} /></View>}
     </Form>
   );
 }

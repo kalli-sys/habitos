@@ -7,9 +7,10 @@ import { dayProgress, formatDay, greeting, openSubs, ruleText, scheduleOn, statu
 import { store } from './storage';
 import { capital, DayList, DayStrip, Fold, HabitRow, Home } from './panels';
 import { Routines } from './Routines';
-import { Emotions, GoalMap, Goals, Health, Stats, Wheel } from './sections';
+import { Emotions, Goals, Health, Stats, Wheel } from './sections';
 import { Hold, Pages, Roll, ToTop, useToTop } from './Pages';
 import { Entries, Favorites, Photos } from './Journal';
+import { GoalMap } from './GoalMap';
 import { Letters } from './Letters';
 import { Memories } from './Memories';
 import { Places } from './Places';

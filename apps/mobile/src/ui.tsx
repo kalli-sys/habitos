@@ -130,11 +130,11 @@ export function Chip({ label, on, color, children, ...p }: PressableProps & { la
   );
 }
 export function Field({ label, ...p }: TextInputProps & { label: string }) {
-  const { c } = useUi();
+  const { c } = useUi(), [on, setOn] = useState(false);
   return (
-    <View style={{ gap: 7, flexGrow: 1, flexBasis: 110 }}>
-      <Text dim size={14}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.ink3} {...p} style={{ minHeight: 48, borderRadius: 14, backgroundColor: c.sunk, boxShadow: c.well, color: c.ink, ...typeface({ fontSize: 16 }), paddingHorizontal: 14, paddingVertical: 11 }} />
+    <View style={{ gap: 1, flexGrow: 1, flexBasis: 110, borderRadius: 18, backgroundColor: c.sunk, boxShadow: c.well, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 5, borderWidth: 1.5, borderColor: on ? `${c.ink}70` : 'transparent' }}>
+      <Text size={13} style={{ color: c.ink3 }}>{label}</Text>
+      <TextInput accessibilityLabel={label} placeholderTextColor={c.ink3} {...p} onFocus={(e) => { setOn(true); p.onFocus?.(e); }} onBlur={(e) => { setOn(false); p.onBlur?.(e); }} style={[{ minHeight: 36, color: c.ink, ...typeface({ fontSize: 17.5 }), padding: 0, paddingVertical: 4 }, Platform.OS === 'web' && { outlineWidth: 0 }]} />
     </View>
   );
 }
@@ -154,9 +154,9 @@ export function Segment<T extends string>({ options, value, onPick, label, tabs,
   );
 }
 /** Lista agrupada con separadores, como los ajustes del sistema. */
-export function Inset({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
+export function Inset({ title, note, well, children }: { title?: string; note?: string; /** Hundido, para usarse dentro de una hoja. */ well?: boolean; children: ReactNode }) {
   const { c } = useUi(), rows = Children.toArray(children);
-  return <View style={{ gap: 7 }}>{title && <Label style={{ paddingLeft: 16 }}>{title}</Label>}<View style={{ borderRadius: 20, backgroundColor: c.card, boxShadow: c.panel }}>{rows.map((r, i) => <View key={i}>{i > 0 && <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 16, backgroundColor: `${c.ink}30` }} />}{r}</View>)}</View>{note && <Text size={14} style={{ paddingHorizontal: 16, lineHeight: 20, color: c.ink3 }}>{note}</Text>}</View>;
+  return <View style={{ gap: 7 }}>{title && <Label style={{ paddingLeft: 16 }}>{title}</Label>}<View style={{ borderRadius: 20, backgroundColor: well ? c.sunk : c.card, boxShadow: well ? c.well : c.panel }}>{rows.map((r, i) => <View key={i}>{i > 0 && <View style={{ height: StyleSheet.hairlineWidth, marginLeft: 16, backgroundColor: `${c.ink}30` }} />}{r}</View>)}</View>{note && <Text size={14} style={{ paddingHorizontal: 16, lineHeight: 20, color: c.ink3 }}>{note}</Text>}</View>;
 }
 export function InsetRow({ label, icon: I, bad, on, value, wrap, children, onPress }: { label: string; icon?: LucideIcon; /** Baja el control a otra línea si no cabe. */ wrap?: boolean; bad?: boolean; on?: boolean; value?: string; children?: ReactNode; onPress?: () => void }) {
   const { c } = useUi(), color = bad ? c.bad : c.ink;

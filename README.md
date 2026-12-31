@@ -39,6 +39,13 @@ Sin probar o pendiente:
 - Las cuentas y la nube están escritas en web y móvil, pero apagadas: el proyecto de Supabase todavía no existe. Se probaron con un servidor simulado sobre PostgreSQL, no con Supabase real. En móvil faltan Apple y Google; solo hay correo.
 - Faltan las secciones marcadas con `phase` en `packages/core/src/nav.ts`.
 
+## Recuerdos, resumen, asistente y cartas
+
+- **Recuerdos** (`core/src/memories.ts`): Diario › Recuerdos reúne «Un día como hoy», los meses, las salidas y el resumen de cada año. Los cuadernos privados nunca entran.
+- **Asistente** (`core/src/assistant.ts`): reglas propias que corren en el dispositivo, sin servicio externo. `interpret` devuelve lo entendido y nada se guarda hasta confirmarlo.
+- **Cartas** (`core/src/letters.ts`): una carta sellada no se puede leer hasta su fecha. No pasa a Obsidian.
+- **Mapa de metas** (`GoalMap.tsx` en web y móvil): el enfoque al centro, las áreas alrededor y una ficha con las ideas del área elegida. Diez áreas por vuelta.
+
 ## Diseño
 
 Dos juegos de colores en `packages/core/src/tokens.ts`, que se eligen en Ajustes › Colores: «Verde» (negro verdoso, marfil, jade y champaña; el de fábrica) y «Blanco y negro» (grises fríos con acento lima). Cada uno tiene modo oscuro y claro; la app abre en oscuro. Outfit para el texto y Geist Mono para etiquetas y datos, incluidas en la app. Las gráficas comunes (puntos por día, rayitas y arco de sueño) están en `apps/web/src/ui/charts.tsx` y `apps/mobile/src/marks.tsx`. Después de cambiar colores o estilos hay que regenerar las páginas que usa la app móvil: `npm run ink -w @habitos/web` y `npm run page -w @habitos/map`.

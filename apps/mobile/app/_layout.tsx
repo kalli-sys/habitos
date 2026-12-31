@@ -52,7 +52,7 @@ function Screens() {
         <Stack.Screen name="resumen" options={{ ...modal, title: 'Qué incluir en tu resumen' }} />
         <Stack.Screen name="carta" options={{ ...modal, title: 'Carta a tu yo del futuro' }} />
         <Stack.Screen name="rutina" options={{ ...modal, title: 'Rutina' }} />
-        <Stack.Screen name="idea" options={{ ...modal, title: 'Editar idea' }} />
+        <Stack.Screen name="idea" options={{ ...modal, title: 'Idea' }} />
         <Stack.Screen name="areas" options={{ ...modal, title: 'Áreas de tu rueda' }} />
         <Stack.Screen name="cuenta" options={{ ...modal, title: 'Cuenta' }} />
         <Stack.Screen name="ajustes" options={{ ...modal, title: 'Ajustes' }} />
