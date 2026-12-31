@@ -9,6 +9,7 @@ import { DEFAULT_PALETTE, palettes, themeCss } from '@habitos/core';
 export const metadata: Metadata = {
   title: 'Habitos',
   description: 'Hábitos, metas, bienestar y recuerdos en un solo lugar.',
+  robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: 'Habitos', statusBarStyle: 'black-translucent' },
 };
 export const viewport: Viewport = { themeColor: palettes[DEFAULT_PALETTE].dark.bg, viewportFit: 'cover' };
