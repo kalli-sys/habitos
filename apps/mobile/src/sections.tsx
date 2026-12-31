@@ -14,7 +14,8 @@ import { Sheet, useCloseSheet } from './Sheet';
 import { store } from './storage';
 import { Bar, Big, Card, Chip, Small, Pad, Panel, s, tap, Text, Title, useUi } from './ui';
 import { Pages } from './Pages';
-import { RaceCards } from './Races';
+import { useFriends } from './Friends';
+import { GoalInvites, GoalRace, GoalRaceLine, RaceCards } from './Races';
 
 const useGo = () => {
   const router = useRouter();
@@ -27,7 +28,7 @@ const useGo = () => {
 
 export function Goals() {
   const { state, idx, today, toast } = useUi();
-  const go = useGo(), [view, setView] = useState(''), seen = state.goals.find((g) => g.id === view);
+  const go = useGo(), router = useRouter(), { link } = useFriends(), [view, setView] = useState(''), seen = state.goals.find((g) => g.id === view);
   const all = state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) }));
   if (!all.length) return <Card style={{ alignItems: 'center', paddingVertical: 40 }}><Title style={{ textAlign: 'center' }}>¿Qué quieres lograr?</Title><Text dim style={{ textAlign: 'center' }}>Pon una cifra a tu meta y vincúlala con un hábito. Cada registro la hará avanzar.</Text><Pad lit label="Crear una meta" onPress={() => go.goal()} style={{ paddingHorizontal: 22 }} /></Card>;
   const add = (g: Goal, n: number) => { tap(); store.saveGoal({ ...g, manual: Math.max(0, g.manual + n) }); toast(`${g.name}: ${n > 0 ? '+' : '−'}1`, () => store.saveGoal(g)); };
@@ -39,12 +40,12 @@ export function Goals() {
         <Small>{areaNames[g.area]}{h ? `, con ${h.name}` : ''}</Small>
         <Title size={18}>{g.name}</Title>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}><Big size={46}>{steps ? g.steps.filter((x) => x.done).length : formatNumber(p.value)}</Big><Text dim>{steps ? `de ${g.steps.length} etapas` : `de ${formatNumber(g.target)} ${g.unit}`}</Text></View>
-        {pace && <Text dim size={15}>{paceNames[pace]}</Text>}<Bar value={p.pct / 100} /></Pressable>
+        {pace && <Text dim size={15}>{paceNames[pace]}</Text>}<GoalRaceLine goal={g.id} /><Bar value={p.pct / 100} /></Pressable>
         <View style={s.row}><Small style={{ flex: 1 }}>{p.pct}%{when}</Small>{!h && !steps && <><Pad label="−" name={`Restar 1 a ${g.name}`} disabled={!g.manual} onPress={() => add(g, -1)} /><Pad lit label="+" name={`Sumar 1 a ${g.name}`} onPress={() => add(g, 1)} /></>}</View></Card>
     );
   };
   const done = all.filter((x) => x.p.done);
-  return <><Pages items={all.filter((x) => !x.p.done)} label="metas" gap={18}>{(shown) => shown.map(card)}</Pages>{done.length > 0 && <><Title size={18}>Cumplidas</Title><Pages items={done} label="metas cumplidas" gap={18}>{(shown) => shown.map(card)}</Pages></>}<Pad label="Nueva meta" onPress={() => go.goal()} />{seen && <GoalView goal={seen} onClose={() => setView('')} onEdit={() => go.goal(seen.id)} />}</>;
+  return <><GoalInvites /><Pages items={all.filter((x) => !x.p.done)} label="metas" gap={18}>{(shown) => shown.map(card)}</Pages>{done.length > 0 && <><Title size={18}>Cumplidas</Title><Pages items={done} label="metas cumplidas" gap={18}>{(shown) => shown.map(card)}</Pages></>}<View style={[s.row, { gap: 10 }]}><Pad label="Nueva meta" onPress={() => go.goal()} style={{ flex: 1 }} />{link && done.length < all.length && <Pad label="Competir" onPress={() => router.push({ pathname: '/amigos', params: { goal: '' } })} style={{ flex: 1 }} />}</View>{seen && <GoalView goal={seen} onClose={() => setView('')} onEdit={() => go.goal(seen.id)} />}</>;
 }
 
 const longDay = (d: string) => { const t = formatDay(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); return t.charAt(0).toLocaleUpperCase('es') + t.slice(1); };
@@ -62,6 +63,7 @@ function GoalView({ goal: g, onClose, onEdit }: { goal: Goal; onClose: () => voi
       <View accessibilityLiveRegion="polite" style={{ gap: 2, minHeight: 46 }}><Text bold>{day === today ? 'Hoy' : longDay(day)}</Text>{at && <Text dim size={15}>{goalDayText(at, g, h, formatNumber)}</Text>}</View>
       <Pages items={years} label="años" gap={24}>{(shown) => shown.map((y) => <DotYear key={y.year} y={y} day={day} onDay={setDay} />)}</Pages>
       <View style={[s.wrap, { columnGap: 18 }]}>{key('Cumplido')}{h && !isBinary(h.kind) && key('Con avance', true)}{key('Sin registro', false, true)}</View>
+      <GoalRace goal={g} done={p.done} />
       <EditGoal run={onEdit} />
     </Sheet>
   );

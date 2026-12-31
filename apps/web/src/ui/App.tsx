@@ -11,6 +11,8 @@ import { Home } from './panels';
 import { QuickSheet } from './Quick';
 import { Planned, MyHabits, Stats } from './screens';
 import { TimerBar, type Timing } from './Routines';
+import { AsksDot } from './Friends';
+import { LettersButton } from './Letters';
 import { Settings } from './Settings';
 import { Journal, type Compose } from './Journal';
 import { Emotions, Health } from './Wellness';
@@ -95,14 +97,15 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
           <button className="btn accent" title="Registrar" aria-label="Registrar o crear" onClick={() => setQuick(true)}><Plus size={18} /><span>Registrar</span></button>
           {state.habits.length > 0 && <dl className="live"><dt>Hoy</dt><dd><i data-k="done" />Completados<b>{now.done}</b></dd><dd><i />Pendientes<b>{now.due.length - now.done}</b></dd></dl>}
           <button className="side-size" aria-expanded={wide} aria-label={wide ? 'Reducir la barra' : 'Ampliar la barra'} title={wide ? 'Reducir la barra' : 'Ampliar la barra'} onClick={flip}><PanelLeft size={19} strokeWidth={1.6} aria-hidden /><span>Reducir</span></button>
-          <Link tab="ajustes" title="Ajustes" aria-label="Ajustes" aria-current={settings ? 'page' : undefined}><i aria-hidden>{state.settings.name.trim() ? state.settings.name.trim().slice(0, 2).toUpperCase() : <Gear size={18} strokeWidth={1.6} />}</i><span><b>{state.settings.name.trim() || 'Ajustes'}</b>{state.settings.name.trim() && <small>Ajustes</small>}</span></Link>
+          <Link tab="ajustes" title="Ajustes" aria-label="Ajustes" className="to-settings" aria-current={settings ? 'page' : undefined}><i aria-hidden>{state.settings.name.trim() ? state.settings.name.trim().slice(0, 2).toUpperCase() : <Gear size={18} strokeWidth={1.6} />}</i><span><b>{state.settings.name.trim() || 'Ajustes'}</b>{state.settings.name.trim() && <small>Ajustes</small>}</span><AsksDot /></Link>
         </aside>
         <main id="main" tabIndex={-1}>
           {error && <p className="banner" role="alert">{error}</p>}
           <div className="navbar" data-on={small} aria-hidden>{heading}</div>
           <div className="top"><div><p className="crumb" aria-hidden>Habitos / {settings ? 'Ajustes' : openSubs(tab).length > 1 ? `${tab.label} / ${sub.label}` : tab.label}</p><h1 ref={top}>{settings ? 'Ajustes' : key === 'inicio/resumen' ? `${greeting(new Date().getHours())}${state.settings.name.trim() && `, ${state.settings.name.trim()}`}` : tab.label}</h1>
             <p className="muted">{settings ? 'Tu perfil, la apariencia y tus datos.' : key === 'inicio/resumen' ? <span className="cap">{formatDay(today)}</span> : sub.hint}</p>{!settings && key === 'inicio/resumen' && !state.settings.name.trim() && <Link tab="ajustes" className="linkish ask-name">¿Cómo te llamas?</Link>}</div>
-            <Link tab="ajustes" className="gear" aria-label="Ajustes"><Gear size={21} strokeWidth={1.6} /></Link>
+            <Link tab="ajustes" className="gear"><span className="sr">Ajustes</span><Gear size={21} strokeWidth={1.6} /><AsksDot /></Link>
+            {!settings && tab.id === 'diario' && <LettersButton />}
             {!settings && openSubs(tab).length > 1 && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{openSubs(tab).map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>
           {settings ? <Settings /> : screens[key] ?? <Planned sub={sub} />}
           {host.notice}

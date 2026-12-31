@@ -29,9 +29,10 @@ create table habitos.notes (
   gone_from boolean not null default false, gone_to boolean not null default false, check (sender <> recipient)
 );
 create index on habitos.notes (sender, sent); create index on habitos.notes (recipient, sent);
--- Retos de racha. Cada quien elige qué cuenta para sí (`pick`, que solo ve su dueño) y su dispositivo manda el resultado.
+-- Competencias, de racha o de metas. Cada quien elige qué cuenta para sí (`pick`, que solo ve su dueño) y su dispositivo manda el resultado.
 create table habitos.races (
   id uuid primary key, creator uuid not null references habitos.people on delete cascade, name text not null check (char_length(btrim(name)) between 1 and 60),
+  kind text not null default 'racha' check (kind in ('racha', 'meta')),
   starts date not null, ends date not null, made timestamptz not null default now(), check (ends > starts and ends <= starts + 366)
 );
 create table habitos.racers (
@@ -88,7 +89,7 @@ begin
       from habitos.notes n join habitos.people p on p.user_id = case when n.sender = me then n.recipient else n.sender end
       where (n.sender = me and not n.gone_from) or (n.recipient = me and not n.gone_to) order by n.sent desc limit 1000) x), '[]'),
     -- Quien aún no acepta ve quién participa, pero no cómo va cada quien.
-    'races', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'starts', r.starts, 'ends', r.ends, 'by', (select p.name from habitos.people p where p.user_id = r.creator), 'joined', m.joined, 'pick', m.pick,
+    'races', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'kind', r.kind, 'starts', r.starts, 'ends', r.ends, 'by', (select p.name from habitos.people p where p.user_id = r.creator), 'joined', m.joined, 'pick', m.pick,
         'people', (select jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.name, 'me', p.user_id = me, 'joined', x.joined, 'score', case when m.joined and x.joined then x.score end) order by p.name) from habitos.racers x join habitos.people p on p.user_id = x.person where x.race = r.id)) order by r.ends desc)
       from habitos.racers m join habitos.races r on r.id = m.race where m.person = me), '[]'));
 end $$;
@@ -171,13 +172,13 @@ begin
   delete from habitos.notes n where n.id = note and n.gone_from and n.gone_to;
 end $$;
 
-create function habitos.start_race(race_id uuid, race_name text, first_day date, last_day date, my_pick text, invited uuid[]) returns void language plpgsql security definer set search_path = '' as $$
+create function habitos.start_race(race_id uuid, race_name text, first_day date, last_day date, my_pick text, invited uuid[], race_kind text default 'racha') returns void language plpgsql security definer set search_path = '' as $$
 declare me uuid := habitos.who(); them uuid;
 begin
   if coalesce(cardinality(invited), 0) not between 1 and 20 then raise exception 'Elige de 1 a 20 amigos' using errcode = 'P0001'; end if;
   if first_day not between current_date - 2 and current_date + 2 then raise exception 'Fecha no válida' using errcode = 'P0001'; end if;
   if (select count(*) from habitos.races r where r.creator = me and r.ends >= current_date) >= 20 then raise exception 'Tienes muchos retos activos. Espera a que termine alguno.' using errcode = 'P0001'; end if;
-  insert into habitos.races (id, creator, name, starts, ends) values (race_id, me, btrim(race_name), first_day, last_day) on conflict (id) do nothing;
+  insert into habitos.races (id, creator, name, kind, starts, ends) values (race_id, me, btrim(race_name), race_kind, first_day, last_day) on conflict (id) do nothing;
   if not found then return; end if;
   insert into habitos.racers (race, person, joined, pick) values (race_id, me, true, my_pick);
   foreach them in array invited loop
@@ -210,4 +211,4 @@ end $$;
 revoke execute on all functions in schema habitos from public;
 grant execute on function habitos.join_friends(text, boolean), habitos.circle(), habitos.ask_friend(text), habitos.answer_friend(uuid, boolean), habitos.leave_friend(uuid),
   habitos.share_with(uuid, jsonb, jsonb), habitos.send_note(uuid, uuid, text, text, timestamptz), habitos.read_note(uuid), habitos.drop_note(uuid),
-  habitos.start_race(uuid, text, date, date, text, uuid[]), habitos.join_race(uuid, text), habitos.score_race(uuid, jsonb), habitos.leave_race(uuid) to authenticated;
+  habitos.start_race(uuid, text, date, date, text, uuid[], text), habitos.join_race(uuid, text), habitos.score_race(uuid, jsonb), habitos.leave_race(uuid) to authenticated;

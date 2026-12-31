@@ -1,10 +1,21 @@
 'use client';
 import { useRef, useState } from 'react';
 import { paletteNames, paletteOf, type PaletteName, emptyState, readSheet, usedFiles, type AppState } from '@habitos/core';
+import { ChevronRight } from 'lucide-react';
 import { useUi } from './context';
+import { AsksDot, FriendsSheet, useFriends } from './Friends';
+import { LetterForm } from './Letters';
 import { Obsidian } from './Obsidian';
 import { getPhoto, putPhoto } from './photos';
 import { PlaceSwitch } from './Places';
+
+/** Aquí se agregan los amigos, se elige qué ven y se les escribe. */
+function FriendsBox() {
+  const { host } = useUi(), { friends, asks } = useFriends(), [open, setOpen] = useState(false), [to, setTo] = useState('');
+  if (host.friends === undefined) return null;
+  return <section><h2 className="inset-title">Amigos</h2><div className="inset"><button className="to-friends" onClick={() => setOpen(true)}><b>Tus amigos y tu ID</b><span>{asks.length ? (asks.length === 1 ? '1 solicitud' : `${asks.length} solicitudes`) : friends.length || 'Agregar'}<AsksDot /></span><ChevronRight size={18} strokeWidth={1.7} aria-hidden /></button></div><p className="inset-note">Agrégalos con su ID, elige qué pueden ver de ti y compite con ellos.</p>
+    {open && <FriendsSheet onClose={() => setOpen(false)} onWrite={(id) => { setOpen(false); setTo(id); }} />}{to && <LetterForm to={to} onClose={() => setTo('')} />}</section>;
+}
 
 export function Settings() {
   const { state, store, host, today, toast } = useUi();
@@ -37,6 +48,7 @@ export function Settings() {
   return (
     <div className="narrow inset-stack settings">
       <section><div className="inset"><label htmlFor="s-name"><b>Tu nombre</b><input id="s-name" value={s.name} maxLength={60} autoComplete="given-name" placeholder="Escríbelo aquí" onChange={(e) => store.setSettings({ name: e.target.value })} /></label></div></section>
+      <FriendsBox />
       <section><h2 className="inset-title">Apariencia</h2><div className="inset"><div><b>Colores</b><div className="seg" role="group" aria-label="Colores">{(Object.keys(paletteNames) as PaletteName[]).map((p) => <button key={p} aria-pressed={paletteOf(s) === p} onClick={() => store.setSettings({ palette: p })}>{paletteNames[p]}</button>)}</div></div>{Choice({ k: 'theme', label: 'Modo', options: [['dark', 'Oscuro'], ['light', 'Claro']] })}{Choice({ k: 'motion', label: 'Animaciones', options: [['system', 'Normales'], ['reduced', 'Reducidas']] })}</div></section>
       {writing.length > 0 && <section><h2 className="inset-title">Diario</h2><div className="inset"><label htmlFor="j-habit"><b>Al escribir se marca</b><select id="j-habit" className="inset-select" value={writing.some((h) => h.id === s.writingHabit) ? s.writingHabit : ''} onChange={(e) => store.setSettings({ writingHabit: e.target.value || undefined })}><option value="">Ninguno</option>{writing.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label></div><p className="inset-note">Ese hábito se completa solo cada día que escribas una entrada.</p></section>}
       <section><h2 className="inset-title">Mapa</h2><PlaceSwitch /><p className="inset-note">Las calles se descargan de OpenFreeMap, que recibe la zona que miras, no tus entradas.</p></section>

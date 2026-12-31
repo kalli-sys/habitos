@@ -1,6 +1,6 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, Share, Switch, View } from 'react-native';
-import { askText, formatDay, formatNumber, inviteText, NOTHING, noteDay, ownShared, readCode, sharesNothing, showCode, twin, type Choice, type Friend, type FriendNote, type Shared } from '@habitos/core';
+import { askText, formatDay, formatNumber, inviteText, NOTHING, noteDay, ownShared, readCode, sharesNothing, showCode, twin, withMine, type Choice, type Friend, type FriendNote, type FriendStatus, type Shared } from '@habitos/core';
 import { friendLink, sb } from './cloud';
 import { WeekLine } from './marks';
 import { Pages } from './Pages';
@@ -9,7 +9,8 @@ import { Races } from './Races';
 import { Button, Field, Inset, InsetRow, Pad, s, Small, success, tap, Text, Title, useUi } from './ui';
 
 export function useFriends() {
-  const status = useSyncExternalStore(friendLink.subscribe, () => friendLink.status);
+  const { state, today } = useUi(), raw = useSyncExternalStore(friendLink.subscribe, () => friendLink.status);
+  const status = useMemo<FriendStatus>(() => (raw.circle ? { ...raw, circle: { ...raw.circle, races: withMine(raw.circle.races, state, today) } } : raw), [raw, state, today]);
   return { link: status.on ? friendLink : null, status, friends: status.circle?.friends.filter((f) => f.state === 'friend') ?? [], asks: status.circle?.friends.filter((f) => f.state === 'asks') ?? [] };
 }
 export const demo = process.env.EXPO_PUBLIC_DEMO_FRIENDS === '1';
@@ -74,12 +75,12 @@ function Sharing({ f }: { f: Friend }) {
 export function FriendView({ f, back, onDare, onWrite }: { f: Friend; back: () => void; onDare: () => void; onWrite: () => void }) {
   const { status } = useFriends(), [sure, setSure] = useState(false), t = useTask(), sent = status.circle?.notes.filter((n) => n.mine && n.with === f.id) ?? [], x = f.shares;
   return <View style={{ gap: 26 }}>
-    <View style={[s.row, { justifyContent: 'space-between' }]}><Pad label="‹ Amigos" name="Volver a tus amigos" onPress={back} style={{ paddingHorizontal: 18 }} /><View style={[s.row, { gap: 8 }]}><Pad label="Retar" onPress={onDare} style={{ paddingHorizontal: 16 }} /><Pad lit label="Escribirle" onPress={onWrite} style={{ paddingHorizontal: 16 }} /></View></View>
+    <View style={[s.row, { justifyContent: 'space-between' }]}><Pad label="‹ Amigos" name="Volver a tus amigos" onPress={back} style={{ paddingHorizontal: 18 }} /><View style={[s.row, { gap: 8 }]}><Pad label="Competir" onPress={onDare} style={{ paddingHorizontal: 16 }} /><Pad lit label="Escribirle" onPress={onWrite} style={{ paddingHorizontal: 16 }} /></View></View>
     <Title size={30}>{f.name}</Title>
     {x && (x.summary || x.sleep !== undefined || x.habits.length > 0 || x.goals.length > 0) ? <Compare x={x} name={f.name} /> : <Text dim>{firstName(f.name)} todavía no comparte nada contigo.</Text>}
     <Sharing f={f} />
     {sent.length > 0 && <Pages items={sent} label="notas enviadas">{(shown) => <Inset title="Notas que le enviaste">{shown.map((n) => <SentNote key={n.id} n={n} />)}</Inset>}</Pages>}
-    {sure ? <View style={{ gap: 12 }}><Text>Dejarán de verse lo que comparten, y se retiran las notas sin abrir de los dos y cada quien sale de los retos que creó el otro. ¿Quitar a {f.name}?</Text><View style={s.wrap}><Button danger label="Sí, quitar" disabled={t.busy} onPress={() => void t.run(() => friendLink.leave(f.id)).then((ok) => { if (ok) back(); })} /><Button label="Cancelar" onPress={() => setSure(false)} /></View><Bad>{t.error}</Bad></View> : <Quiet bad label="Quitar de mis amigos" onPress={() => setSure(true)} />}
+    {sure ? <View style={{ gap: 12 }}><Text>Dejarán de verse lo que comparten, y se retiran las notas sin abrir de los dos y cada quien sale de las competencias que creó el otro. ¿Quitar a {f.name}?</Text><View style={s.wrap}><Button danger label="Sí, quitar" disabled={t.busy} onPress={() => void t.run(() => friendLink.leave(f.id)).then((ok) => { if (ok) back(); })} /><Button label="Cancelar" onPress={() => setSure(false)} /></View><Bad>{t.error}</Bad></View> : <Quiet bad label="Quitar de mis amigos" onPress={() => setSure(true)} />}
   </View>;
 }
 function SentNote({ n }: { n: FriendNote }) {

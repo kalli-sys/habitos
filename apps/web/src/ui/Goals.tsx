@@ -1,15 +1,18 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { Check, Minus, Pencil, Plus, Target, Trash2 } from 'lucide-react';
+import { Check, Minus, Pencil, Plus, Target, Trash2, Trophy } from 'lucide-react';
 import { AREA_IDS, areaNames, formatDay, formatNumber, goalCalendar, goalDayText, goalPace, goalProgress, goalUnitFor, isBinary, MONTHS_SHORT, paceNames, type AreaId, type Goal, type GoalYear } from '@habitos/core';
 import { PctRing } from './charts';
 import { useUi } from './context';
+import { FriendsSheet, useFriends } from './Friends';
 import { Sheet } from './HabitDialogs';
 import { Pages } from './Pages';
 import { Panel } from './panels';
+import { GoalInvites, GoalRace, GoalRaceLine } from './Races';
 
 export function Goals() {
   const { state, store, idx, today, editGoal, toast } = useUi();
+  const { link } = useFriends(), [race, setRace] = useState(false);
   const [area, setArea] = useState<AreaId | ''>(''), [view, setView] = useState(''), seen = state.goals.find((g) => g.id === view);
   const all = state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) })), areas = AREA_IDS.filter((a) => all.some((x) => x.g.area === a));
   const list = all.filter((x) => !area || x.g.area === area), open = list.filter((x) => !x.p.done), done = list.filter((x) => x.p.done);
@@ -21,14 +24,14 @@ export function Goals() {
         <small className="chip-s">{areaNames[g.area]}{h && `, con ${h.name}`}</small><b>{g.name}</b>
         <span className="goal-num">{steps ? <><strong>{g.steps.filter((s) => s.done).length}</strong> de {g.steps.length} etapas</> : <><strong>{formatNumber(p.value)}</strong> de {formatNumber(g.target)} {g.unit}</>}</span>
         {pace && <span className="muted">{paceNames[pace]}</span>}
-        <span className="bar"><i style={{ width: `${p.pct}%` }} /></span></button>
+        <GoalRaceLine goal={g.id} /><span className="bar"><i style={{ width: `${p.pct}%` }} /></span></button>
         <div className="between"><span className="muted">{p.pct}%{g.due && !p.done ? (p.daysLeft! < 0 ? ` · venció el ${formatDay(g.due, { day: 'numeric', month: 'long' })}` : ` · hasta ${formatDay(g.due, { month: 'long', year: 'numeric' })}`) : ''}</span>
           {!h && !steps && <span className="pm"><button className="round" aria-label={`Restar 1 a ${g.name}`} disabled={!g.manual} onClick={() => add(g, -1)}><Minus size={17} /></button><button className="round lit" aria-label={`Sumar 1 a ${g.name}`} onClick={() => add(g, 1)}><Plus size={17} /></button></span>}</div></article>
     );
   };
   if (!all.length) return <Panel title="Objetivos" icon={Target}><div className="starter"><h3>¿Qué quieres lograr?</h3><p className="muted">Pon una cifra a tu meta y vincúlala con un hábito. Cada registro la hará avanzar.</p><button className="btn accent" onClick={() => editGoal(null)}><Plus size={17} />Crear una meta</button></div></Panel>;
-  return <div className="stack">{all.length > 4 && areas.length > 1 && <div className="chips scrollx"><button className="chip" aria-pressed={!area} onClick={() => setArea('')}>Todas</button>{areas.map((a) => <button key={a} className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>{areaNames[a]}</button>)}</div>}
-    <Pages items={open} label="metas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages><button className="btn" onClick={() => editGoal(null)}><Plus size={17} />Nueva meta</button>{done.length > 0 && <><h2>Cumplidas</h2><Pages items={done} label="metas cumplidas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages></>}{seen && <GoalView goal={seen} onClose={() => setView('')} onEdit={() => { setView(''); editGoal(seen); }} />}</div>;
+  return <div className="stack"><GoalInvites />{all.length > 4 && areas.length > 1 && <div className="chips scrollx"><button className="chip" aria-pressed={!area} onClick={() => setArea('')}>Todas</button>{areas.map((a) => <button key={a} className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>{areaNames[a]}</button>)}</div>}
+    <Pages items={open} label="metas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages><div className="row goal-do"><button className="btn" onClick={() => editGoal(null)}><Plus size={17} />Nueva meta</button>{link && open.length > 0 && <button className="btn" onClick={() => setRace(true)}><Trophy size={17} strokeWidth={1.7} />Competir</button>}</div>{race && <FriendsSheet goal="" onClose={() => setRace(false)} />}{done.length > 0 && <><h2>Cumplidas</h2><Pages items={done} label="metas cumplidas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages></>}{seen && <GoalView goal={seen} onClose={() => setView('')} onEdit={() => { setView(''); editGoal(seen); }} />}</div>;
 }
 
 const long = (d: string) => formatDay(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -47,6 +50,7 @@ function GoalView({ goal: g, onClose, onEdit }: { goal: Goal; onClose: () => voi
       <div className="gv-key"><p aria-live="polite"><b>{day === today ? 'Hoy' : long(day)}</b>{at && <span>{goalDayText(at, g, h, formatNumber)}</span>}</p></div>
       <Pages items={years} label="años">{(shown) => <div className="gv-years">{shown.map((y) => <DotYear key={y.year} y={y} day={day} onDay={setDay} />)}</div>}</Pages>
       <p className="gv-legend"><span><i data-s="done" />Cumplido</span>{h && !isBinary(h.kind) && <span><i data-s="some" />Con avance</span>}<span><i data-s="empty" />Sin registro</span></p>
+      <GoalRace goal={g} done={p.done} />
       <button className="btn wide" onClick={onEdit}><Pencil size={17} strokeWidth={1.7} />Editar meta</button>
     </div></Sheet>
   );

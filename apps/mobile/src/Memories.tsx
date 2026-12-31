@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Play } from 'lucide-react-native';
@@ -19,7 +19,7 @@ function ThisDay() {
   );
 }
 
-export function Memories({ letters }: { letters?: ReactNode }) {
+export function Memories() {
   const { state, idx, today, c } = useUi(), router = useRouter();
   const [show, setShow] = useState<{ name: string; year?: number; slides: Slide[] } | null>(null);
   const list = useMemo(() => memoriesOf(state, today), [state, today]), years = useMemo(() => yearsOf(state, today), [state, today]), year = years[0];
@@ -30,7 +30,6 @@ export function Memories({ letters }: { letters?: ReactNode }) {
       {year !== undefined && <Card style={{ gap: 14 }}><View><Text dim>{today.slice(5) < '12-15' && year === Number(today.slice(0, 4)) ? 'Lo que llevas de' : 'Tu año'}</Text><Big size={84}>{year}</Big></View>
         <View style={s.wrap}><Pad lit label="Ver resumen" onPress={() => playYear(year)} style={{ paddingHorizontal: 20 }} /><Pad label="Qué incluir" onPress={() => router.push('/resumen')} style={{ paddingHorizontal: 18 }} /></View>
         {years.length > 1 && <View style={s.wrap} accessibilityLabel="Años anteriores">{years.slice(1, 13).map((y) => <Chip key={y} label={String(y)} on={false} onPress={() => playYear(y)} />)}</View>}</Card>}
-      {letters}
       <View style={{ gap: 14 }}><Title size={20}>Meses y salidas</Title>
         {list.length ? <Pages items={list} label="recopilaciones" gap={14}>{(shown) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{shown.map((m) => { const pic = m.photos[0]; return <Pressable key={m.kind + m.id} accessibilityRole="button" accessibilityLabel={`Ver ${m.title}, ${m.note}`} onPress={() => open(m)} style={({ pressed }) => ({ flexGrow: 1, flexBasis: '44%', maxWidth: 260, aspectRatio: 0.8, borderRadius: 24, overflow: 'hidden', backgroundColor: c.card, boxShadow: c.panel, justifyContent: 'flex-end', transform: [{ scale: pressed ? 0.98 : 1 }] })}>
           {pic && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}><Photo id={pic} style={{ width: '100%', height: '100%' }} /></View>}

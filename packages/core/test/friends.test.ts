@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFriendLink, createStore, emptyState, ANY, noteDay, NOTHING, raceScore, raceText, racesOf, standings, type Race, notesIn, opensAt, ownShared, readCircle, readCode, sampleState, sharedOf, sharedSchema, showCode, twin, type FriendApi } from '../src';
+import { createFriendLink, createStore, emptyState, ANY, noteDay, NOTHING, raceScore, raceText, racesOf, standings, type Race, notesIn, opensAt, ownShared, readCircle, readCode, sampleState, sharedOf, sharedSchema, showCode, twin, goalPick, openGoals, pickedGoal, raceOfGoal, withMine, type FriendApi } from '../src';
 import { demoFriends } from '../src/friends-demo';
 
 const box = () => { const m = new Map<string, string>(); return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => void m.set(k, v) }; };
@@ -36,14 +36,24 @@ describe('amigos', () => {
     expect(raceScore(store.getState(), h.id, { starts: '2026-12-17', ends: '2026-12-18' }, today)).toEqual({ day: '2026-12-18', run: 2, best: 2 });
   });
   it('ordena, empata y nunca señala a quien va atrás', () => {
-    const p = (name: string, best: number, me = false) => ({ id: name, name, me, joined: true, score: { day: today, run: best, best } }), r = (...people: Race['people']): Race => ({ id: 'r', name: 'R', starts: '2026-12-20', ends: '2027-01-02', by: 'Ana', joined: true, people });
+    const p = (name: string, best: number, me = false) => ({ id: name, name, me, joined: true, score: { day: today, run: best, best } }), r = (...people: Race['people']): Race => ({ id: 'r', kind: 'racha', name: 'R', starts: '2026-12-20', ends: '2027-01-02', by: 'Ana', joined: true, people });
     expect(standings(r(p('A', 3), p('B', 5), p('C', 3), { ...p('D', 9), joined: false })).map((x) => [x.name, x.place])).toEqual([['B', 1], ['A', 2], ['C', 2]]);
     expect(raceText(r(p('Yo', 5, true), p('B', 2)), today)).toBe('Vas adelante, con 5 días'); expect(raceText(r(p('Yo', 1, true), p('B', 2)), today)).toBe('Va adelante B, con 2 días'); expect(raceText(r(p('Yo', 1, true), p('B', 1)), '2027-01-03')).toBe('Empate, con 1 día'); expect(raceText(r(p('Yo', 0, true), p('B', 0)), today)).toContain('nadie');
     expect(racesOf([{ ...r(), id: 'fin', ends: '2026-12-30' }, r(), { ...r(), id: 'inv', joined: false }, { ...r(), id: 'vieja', joined: false, ends: '2026-12-01' }], today).map((x) => x.id)).toEqual(['inv', 'r', 'fin']);
   });
+  it('una competencia de metas cuenta lo que faltaba al entrar y termina en su fecha', async () => {
+    const M = '00000000-0000-4000-8000-0000000000aa', { link, api, store } = open(); await link.start(api, 'yo'); const g = { ...full.goals[0]!, id: M, habitId: undefined, steps: [], target: 10, manual: 6, days: undefined }; store.saveGoal(g); const get = () => store.getState();
+    expect(openGoals(get(), today).some((x) => x.id === M)).toBe(true); const pick = goalPick(get(), M, today); expect(pickedGoal(pick)).toBe(M); expect(pick.endsWith(':0.6')).toBe(true);
+    await link.race({ id: 'm', kind: 'meta', name: 'Metas', starts: today, ends: '2027-03-01', pick, people: [link.status.circle!.friends[0]!.id] });
+    const mine = () => raceOfGoal(withMine(link.status.circle!.races, get(), today), M, today)!; expect(mine().kind).toBe('meta'); expect(mine().people.find((p) => p.me)!.score!.best).toBe(0);
+    store.saveGoal({ ...get().goals.find((x) => x.id === M)!, manual: 8 }); expect(mine().people.find((p) => p.me)!.score!.best).toBe(50); expect(raceText(mine(), today)).toBe('Vas adelante, con 50%');
+    // Lo de hoy no cuenta si terminó ayer.
+    expect(raceScore(get(), pick, { starts: '2026-12-01', ends: '2026-12-30' }, today)!.best).toBe(0);
+    store.saveGoal({ ...get().goals.find((x) => x.id === M)!, manual: 15 }); expect(mine().people.find((p) => p.me)!.score!.best).toBe(100); expect(openGoals(get(), today).some((x) => x.id === M)).toBe(false); store.removeGoal(M); expect(raceScore(get(), pick, mine() ?? { starts: today, ends: today }, today)).toBeNull(); link.stop();
+  });
   it('crea un reto, acepta otro y manda su racha', async () => {
-    const { link, api, store } = open(); await link.start(api, 'yo'); const c = () => link.status.circle!, mine = (id: string) => c().races.find((r) => r.id === id)?.people.find((p) => p.me)?.score, [a, b] = racesOf(c().races, today); expect(a!.joined).toBe(false); expect(a!.people.every((p) => !p.score)).toBe(true); expect(mine(b!.id)?.best).toBeGreaterThan(0);
-    await link.joinRace(a!.id, full.habits[0]!.id); expect(mine(a!.id)?.day).toBe(today); await link.race({ id: 'n', name: 'Nuevo', starts: today, ends: '2027-01-06', pick: ANY, people: [c().friends[0]!.id] }); expect(mine('n')).toBeTruthy();
+    const { link, api, store } = open(); await link.start(api, 'yo'); const c = () => link.status.circle!, mine = (id: string) => c().races.find((r) => r.id === id)?.people.find((p) => p.me)?.score, [a, , b] = racesOf(c().races, today); expect(a!.joined).toBe(false); expect(a!.people.every((p) => !p.score)).toBe(true); expect(mine(b!.id)?.best).toBeGreaterThan(0);
+    await link.joinRace(a!.id, full.habits[0]!.id); expect(mine(a!.id)?.day).toBe(today); await link.race({ id: 'n', kind: 'racha', name: 'Nuevo', starts: today, ends: '2027-01-06', pick: ANY, people: [c().friends[0]!.id] }); expect(mine('n')).toBeTruthy();
     const before = mine('n')!.run; full.habits.forEach((h) => store.setDay(h.id, today, null)); await link.refresh(); expect(mine('n')!.run).toBe(0); expect(before).toBeLessThanOrEqual(1); await link.leaveRace('n'); expect(mine('n')).toBeUndefined(); link.stop();
   });
   it('acepta, escribe, abre y retira', async () => {

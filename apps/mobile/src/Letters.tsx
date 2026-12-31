@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Mail, MailOpen, X } from 'lucide-react-native';
-import { addDays, formatDay, friendNoteEntry, letterDates, letterEntry, letterEntryId, letterState, lettersOf, noteDay, notesIn, opensAt, raceInvites, readyLetters, waitText, type Entry, type FriendNote, type Letter } from '@habitos/core';
+import { addDays, formatDay, friendNoteEntry, letterDates, letterEntry, letterEntryId, letterState, lettersOf, noteDay, notesIn, opensAt, readyLetters, waitText, type Entry, type FriendNote, type Letter } from '@habitos/core';
 import { friendLink } from './cloud';
 import { DateField } from './DateField';
 import { useFriends } from './Friends';
@@ -27,7 +27,7 @@ function Envelope({ width = 72 }: { width?: number }) {
 
 /** `to` vacío es para uno mismo; si no, el identificador de un amigo. */
 export function LetterForm({ opens, to: first = '' }: { opens?: string; to?: string }) {
-  const { today, c, toast } = useUi(), router = useRouter(), dates = letterDates(today), { friends } = useFriends();
+  const { today, c, toast } = useUi(), router = useRouter(), dates = letterDates(today), { friends, link } = useFriends();
   const [d, setD] = useState<Draft>(() => { const old = draft.get(); return { title: old?.title ?? '', text: old?.text ?? '', opens: opens ?? (old && old.opens > today ? old.opens : dates[2]!.day) }; }), [error, setError] = useState('');
   const [to, setTo] = useState(first), [now, setNow] = useState(first !== ''), [busy, setBusy] = useState(false), [id] = useState(randomUUID), friend = friends.find((f) => f.id === to), soon = Boolean(friend) && now;
   const set = (p: Partial<Draft>) => { const next = { ...d, ...p }; setD(next); setError(''); draft.set(next.title.trim() || next.text.trim() ? next : null); };
@@ -42,6 +42,7 @@ export function LetterForm({ opens, to: first = '' }: { opens?: string; to?: str
   return (
     <View style={{ gap: 18 }}>
       {friends.length > 0 && <View style={{ gap: 10 }}><Text dim size={14}>Para</Text><View style={s.wrap}><Chip label="Mi yo del futuro" on={!friend} onPress={() => aim('')} /></View><Pages items={friends} label="amigos">{(shown) => <View style={s.wrap}>{shown.map((f) => <Chip key={f.id} label={f.name} on={to === f.id} onPress={() => aim(f.id)} />)}</View>}</Pages></View>}
+      {!friends.length && link && <Text dim size={15}>También puedes escribirle a un amigo. Se agregan en Ajustes.</Text>}
       <TextInput accessibilityLabel="Título (opcional)" placeholder="Título (opcional)" placeholderTextColor={c.ink3} value={d.title} maxLength={120} onChangeText={(title) => set({ title })} style={{ ...box, minHeight: 50, ...typeface({ fontSize: 18 }) }} />
       <TextInput multiline accessibilityLabel={friend ? 'Tu nota' : 'Tu carta'} placeholder={friend ? `¿Qué le quieres decir a ${friend.name}?` : '¿Cómo estás hoy?\n¿Qué esperas que haya pasado cuando leas esto?'} placeholderTextColor={c.ink3} value={d.text} maxLength={50_000} onChangeText={(text) => set({ text })} style={{ ...box, minHeight: 220, textAlignVertical: 'top', ...typeface({ fontSize: 18, lineHeight: 27 }) }} />
       <View style={{ gap: 10 }}><Text dim size={14}>{friend ? 'La puede abrir' : 'Se abre'}</Text><View style={s.wrap}>{friend && <Chip label="Al recibirla" on={now} onPress={() => { tap(); setNow(true); }} />}{dates.map((x) => <Chip key={x.day} label={x.label} on={!soon && d.opens === x.day} onPress={() => { tap(); setNow(false); set({ opens: x.day }); }} />)}</View></View>
@@ -92,15 +93,20 @@ function Row({ title, note, state: st, onPress }: { title: string; note: string;
   return <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 76, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 20, backgroundColor: onPress ? c.card : c.sunk, boxShadow: onPress ? c.panel : undefined, borderWidth: 1.5, borderColor: st === 'ready' ? c.lime : 'transparent', opacity: pressed ? 0.75 : 1 })}><I size={24} strokeWidth={1.4} color={st === 'ready' ? c.label : c.ink3} /><View style={{ flex: 1, gap: 3 }}><Text bold>{title}</Text><Text dim size={14.5}>{note}</Text></View></Pressable>;
 }
 export function Letters() {
-  const { state, today } = useUi(), router = useRouter(), { status, asks } = useFriends(), news = asks.length + raceInvites(status.circle?.races ?? [], today).length, list = lettersOf(state.letters, today), notes = notesIn(status.circle?.notes ?? []), [pick, setPick] = useState<Letter | null>(null), [note, setNote] = useState<FriendNote | null>(null), write = () => router.push('/carta');
+  const { state, today } = useUi(), router = useRouter(), { status } = useFriends(), list = lettersOf(state.letters, today), notes = notesIn(status.circle?.notes ?? []), [pick, setPick] = useState<Letter | null>(null), [note, setNote] = useState<FriendNote | null>(null), write = () => router.push('/carta');
   return (
-    <View style={{ gap: 14 }}><View style={[s.row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}><Title size={20} style={{ flexGrow: 1 }}>Cartas</Title><View style={[s.row, { gap: 8 }]}><Pad label={news ? `Amigos (${news})` : 'Amigos'} name={news ? `Amigos, ${news === 1 ? '1 pendiente' : `${news} pendientes`}` : 'Amigos'} onPress={() => router.push('/amigos')} style={{ paddingHorizontal: 18 }} /><Pad label="Escribir" name="Escribir una carta" onPress={write} style={{ paddingHorizontal: 18 }} /></View></View>
+    <View style={{ gap: 14 }}><Pad lit label="Escribir" name="Escribir una carta" onPress={write} style={{ alignSelf: 'flex-start', paddingHorizontal: 22 }} />
       {list.length ? <Pages items={list} label="cartas" gap={12}>{(shown) => shown.map((l) => { const st = letterState(l, today); return <Row key={l.id} state={st} title={l.title || (st === 'opened' ? 'Carta leída' : 'Carta sellada')} note={st === 'opened' ? `Escrita el ${long(l.written)}` : st === 'ready' ? 'Ya puedes abrirla' : `${waitText(l.opens, today)}, se abre el ${long(l.opens)}`} onPress={() => setPick(l)} />; })}</Pages>
         : <Pressable accessibilityRole="button" onPress={write}><Card style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}><Envelope /><View style={{ flex: 1, gap: 4 }}><Text bold>Escribe hoy, léela después</Text><Text dim size={15}>Elige el día en que se abrirá. Mientras tanto queda sellada.</Text></View></Card></Pressable>}
       {notes.length > 0 && <><Label style={{ paddingLeft: 16, marginTop: 8 }}>De tus amigos</Label><Pages items={notes} label="notas de amigos" gap={12}>{(shown) => shown.map((n) => { const st = n.opened ? 'opened' : n.ready ? 'ready' : 'sealed'; return <Row key={n.id} state={st} title={n.title || `Nota de ${n.name}`} note={st === 'sealed' ? `${waitText(noteDay(n), today)}, se abre el ${long(noteDay(n))}` : `${n.title ? `De ${n.name}. ` : ''}${st === 'ready' ? 'Ya puedes abrirla' : `Escrita el ${long(noteDay({ opens: n.sent }))}`}`} onPress={st === 'sealed' ? undefined : () => setNote(n)} />; })}</Pages></>}
       {pick && (letterState(pick, today) === 'sealed' ? <Sealed l={pick} onClose={() => setPick(null)} /> : <Reading id={pick.id} onClose={() => setPick(null)} />)}{note && <FriendReading n={note} onClose={() => setNote(null)} />}
     </View>
   );
+}
+/** Arriba del diario, junto a Ajustes: no ocupa un renglón. */
+export function LettersButton() {
+  const { state, today, c } = useUi(), router = useRouter(), { status } = useFriends(), n = readyLetters(state.letters, today).length + (status.circle?.notes ?? []).filter((x) => !x.mine && x.ready && !x.opened).length;
+  return <Pressable accessibilityRole="button" accessibilityLabel={n ? `Cartas, ${n} sin abrir` : 'Cartas'} onPress={() => router.push('/cartas')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 13, paddingRight: n ? 11 : 16, borderRadius: 22, backgroundColor: c.key, boxShadow: c.lift, opacity: pressed ? 0.7 : 1 })}><Mail size={18} strokeWidth={1.6} color={c.ink2} /><Text size={15.5} maxFontSizeMultiplier={1.2}>Cartas</Text>{n > 0 && <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: c.glow }}><Text size={12} maxFontSizeMultiplier={1.1} style={{ color: c.onOk, lineHeight: 16 }}>{n}</Text></View>}</Pressable>;
 }
 /** En Inicio aparece solo el día en que una carta se puede abrir, o cuando llega la nota de un amigo. */
 export function LetterNotice() {

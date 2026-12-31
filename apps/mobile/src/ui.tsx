@@ -88,9 +88,9 @@ export function Small({ style, size = 13, ...p }: TextProps & { size?: number })
   return <RNText {...p} style={[{ color: c.ink3, fontSize: size, letterSpacing: -size * 0.02 }, style, { fontFamily: MONO, fontWeight: undefined }]} />;
 }
 /** Etiqueta corta en mayúsculas. */
-export function Label({ style, children }: { style?: StyleProp<TextStyle>; children: ReactNode }) {
+export function Label({ style, children, numberOfLines }: { numberOfLines?: number; style?: StyleProp<TextStyle>; children: ReactNode }) {
   const { c } = useUi();
-  return <RNText style={[{ fontFamily: MONO, fontSize: 11.5, letterSpacing: 0.7, textTransform: 'uppercase', color: c.ink3 }, style]}>{children}</RNText>;
+  return <RNText numberOfLines={numberOfLines} style={[{ fontFamily: MONO, fontSize: 11.5, letterSpacing: 0.7, textTransform: 'uppercase', color: c.ink3 }, style]}>{children}</RNText>;
 }
 /** Espacio que tiene un cuadro de Inicio; fuera del tablero no hay límite. */
 export const Room = createContext<{ width: number; height?: number }>({ width: Infinity });

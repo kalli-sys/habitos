@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Flame, PenLine, Share2, UserPlus } from 'lucide-react';
-import { askText, formatDay, formatNumber, inviteText, NOTHING, noteDay, ownShared, readCode, sharesNothing, showCode, twin, type Choice, type Friend, type FriendNote, type FriendStatus, type Shared } from '@habitos/core';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ChevronLeft, ChevronRight, Copy, PenLine, Share2, Trophy, UserPlus } from 'lucide-react';
+import { askText, formatDay, formatNumber, inviteText, NOTHING, noteDay, ownShared, readCode, sharesNothing, showCode, twin, withMine, type Choice, type Friend, type FriendNote, type FriendStatus, type Shared } from '@habitos/core';
 import { useUi } from './context';
 import { Sheet, streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
@@ -11,7 +11,8 @@ import { RaceForm, Races, RaceView } from './Races';
 const OFF: FriendStatus = { on: false, busy: false, circle: null }, none = () => () => {};
 /** null cuando no hay cuenta con la que tener amigos. */
 export function useFriends() {
-  const { host } = useUi(), link = host.friends ?? null, status = useSyncExternalStore(link?.subscribe ?? none, () => link?.status ?? OFF, () => OFF);
+  const { host, state, today } = useUi(), link = host.friends ?? null, raw = useSyncExternalStore(link?.subscribe ?? none, () => link?.status ?? OFF, () => OFF);
+  const status = useMemo<FriendStatus>(() => (raw.circle ? { ...raw, circle: { ...raw.circle, races: withMine(raw.circle.races, state, today) } } : raw), [raw, state, today]);
   return { link: status.on ? link : null, status, friends: status.circle?.friends.filter((f) => f.state === 'friend') ?? [], asks: status.circle?.friends.filter((f) => f.state === 'asks') ?? [] };
 }
 const long = (d: string) => formatDay(d, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -19,18 +20,21 @@ const long = (d: string) => formatDay(d, { day: 'numeric', month: 'long', year: 
 export function useTask() { const [busy, setBusy] = useState(false), [error, setError] = useState(''); return { busy, error, setError, run: async (f: () => Promise<unknown>): Promise<boolean> => { setBusy(true); setError(''); try { await f(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); } } }; }
 export const Face = ({ name }: { name: string }) => <span className="fr-face" aria-hidden>{[...name][0]?.toLocaleUpperCase('es')}</span>;
 
-/** Amigos y retos en una sola hoja. `race` la abre en un reto y «Volver» la cierra. */
-export function FriendsSheet({ race: first, onClose, onWrite }: { race?: string; onClose: () => void; onWrite?: (id: string) => void }) {
-  const { host } = useUi(), { link, status, friends } = useFriends(), [at, setAt] = useState<{ friend?: string; race?: string; dare?: string }>({ race: first }), f = friends.find((x) => x.id === at.friend), r = status.circle?.races.find((x) => x.id === at.race), top = useRef<HTMLDivElement>(null);
+/** Amigos y competencias en una sola hoja. Con `race` o `goal` se abre ahí mismo y «Volver» la cierra. */
+export function FriendsSheet({ race: first, goal, onClose, onWrite }: { race?: string; /** Para competir con una meta; vacío, para elegirla. */ goal?: string; onClose: () => void; onWrite?: (id: string) => void }) {
+  const { host } = useUi(), { link, status, friends } = useFriends(), [at, setAt] = useState<{ friend?: string; race?: string; dare?: string }>({ race: first, dare: goal === undefined ? undefined : '' }), direct = first !== undefined || goal !== undefined, f = friends.find((x) => x.id === at.friend), r = status.circle?.races.find((x) => x.id === at.race), top = useRef<HTMLDivElement>(null);
   useEffect(() => { void link?.refresh(); }, [link]);
   const go = (to: typeof at) => { setAt(to); requestAnimationFrame(() => { top.current?.closest('dialog')?.scrollTo(0, 0); top.current?.focus({ preventScroll: true }); }); };
-  return <Sheet title={r ? r.name : at.dare !== undefined ? 'Nuevo reto' : f ? f.name : 'Amigos'} onClose={onClose}><div className="fr" ref={top} tabIndex={-1}>
+  return <Sheet title={r ? r.name : at.dare !== undefined ? 'Nueva competencia' : f ? f.name : 'Amigos'} onClose={onClose}><div className="fr" ref={top} tabIndex={-1}>
     {!link ? <p className="muted">{host.friends ? 'Para tener tu ID y agregar amigos, entra a tu cuenta desde Ajustes.' : 'Tu ID y tus amigos aparecerán aquí cuando esta app esté conectada a la nube. Mientras tanto, todo lo tuyo se queda en este dispositivo.'}</p>
-      : r ? <RaceView key={r.id} r={r} back={() => (first ? onClose() : go({}))} /> : at.dare !== undefined ? <RaceForm to={at.dare} back={() => go(at.dare ? { friend: at.dare } : {})} onDone={(id) => go({ race: id })} />
+      : r ? <RaceView key={r.id} r={r} back={() => (direct ? onClose() : go({}))} /> : at.dare !== undefined ? <RaceForm to={at.dare} goal={goal} onFriends={() => { onClose(); host.go('ajustes'); }} back={() => (direct ? onClose() : go(at.dare ? { friend: at.dare } : {}))} onDone={(id) => go({ race: id })} />
         : f ? <FriendView key={f.id} f={f} back={() => go({})} onDare={() => go({ dare: f.id })} onWrite={onWrite && (() => onWrite(f.id))} /> : <Circle onPick={(id) => go({ friend: id })} onRace={(id) => go({ race: id })} onNew={() => go({ dare: '' })} />}
     {status.error && <p className="error" role="alert">{status.error}</p>}
   </div></Sheet>;
 }
+
+/** Cuántas solicitudes de amistad esperan respuesta. */
+export function AsksDot() { const n = useFriends().asks.length; return n ? <em className="news"><span className="sr">{n === 1 ? ', 1 solicitud de amistad' : `, ${n} solicitudes de amistad`}</span></em> : null; }
 
 function Circle({ onPick, onRace, onNew }: { onPick: (id: string) => void; onRace: (id: string) => void; onNew: () => void }) {
   const { host } = useUi(), { link, status, friends, asks } = useFriends(), [text, setText] = useState(''), [note, setNote] = useState(''), [sure, setSure] = useState(false), t = useTask(), me = status.circle?.me, sent = status.circle?.friends.filter((f) => f.state === 'sent') ?? [];
@@ -85,11 +89,11 @@ function Sharing({ f }: { f: Friend }) {
 function FriendView({ f, back, onDare, onWrite }: { f: Friend; back: () => void; onDare: () => void; onWrite?: () => void }) {
   const { link, status } = useFriends(), [sure, setSure] = useState(false), t = useTask(), sent = status.circle?.notes.filter((n) => n.mine && n.with === f.id) ?? [], who = firstName(f.name);
   return <>
-    <div className="between fr-bar"><button className="btn" onClick={back}><ChevronLeft size={18} strokeWidth={1.7} />Amigos</button><span className="lt-do"><button className="btn" onClick={onDare}><Flame size={17} strokeWidth={1.7} />Retar</button>{onWrite && <button className="btn accent" onClick={onWrite}><PenLine size={17} strokeWidth={1.7} />Escribirle</button>}</span></div>
+    <div className="between fr-bar"><button className="btn" onClick={back}><ChevronLeft size={18} strokeWidth={1.7} />Amigos</button><span className="lt-do"><button className="btn" onClick={onDare}><Trophy size={17} strokeWidth={1.7} />Competir</button>{onWrite && <button className="btn accent" onClick={onWrite}><PenLine size={17} strokeWidth={1.7} />Escribirle</button>}</span></div>
     {f.shares && (f.shares.summary || f.shares.sleep !== undefined || f.shares.habits.length > 0 || f.shares.goals.length > 0) ? <Compare s={f.shares} name={f.name} /> : <p className="muted">{who} todavía no comparte nada contigo.</p>}
     <Sharing f={f} />
     {sent.length > 0 && <section><h3 className="inset-title">Notas que le enviaste</h3><Pages items={sent} label="notas enviadas">{(shown) => <div className="inset">{shown.map((n) => <SentNote key={n.id} n={n} />)}</div>}</Pages></section>}
-    <section>{sure ? <div className="fr-sure"><p>Dejarán de verse lo que comparten, y se retiran las notas sin abrir de los dos y cada quien sale de los retos que creó el otro. ¿Quitar a {f.name}?</p><div className="row"><button className="btn danger" disabled={t.busy} onClick={() => void t.run(() => link!.leave(f.id)).then((ok) => { if (ok) back(); })}>Sí, quitar</button><button className="btn" onClick={() => setSure(false)}>Cancelar</button></div>{t.error && <p className="error" role="alert">{t.error}</p>}</div> : <button className="linkish bad" onClick={() => setSure(true)}>Quitar de mis amigos</button>}</section>
+    <section>{sure ? <div className="fr-sure"><p>Dejarán de verse lo que comparten, y se retiran las notas sin abrir de los dos y cada quien sale de las competencias que creó el otro. ¿Quitar a {f.name}?</p><div className="row"><button className="btn danger" disabled={t.busy} onClick={() => void t.run(() => link!.leave(f.id)).then((ok) => { if (ok) back(); })}>Sí, quitar</button><button className="btn" onClick={() => setSure(false)}>Cancelar</button></div>{t.error && <p className="error" role="alert">{t.error}</p>}</div> : <button className="linkish bad" onClick={() => setSure(true)}>Quitar de mis amigos</button>}</section>
   </>;
 }
 function SentNote({ n }: { n: FriendNote }) {

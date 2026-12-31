@@ -53,7 +53,7 @@ begin
   begin perform habitos.join_race(r, 'x'); raise exception 'FALLO: entró sin invitación'; exception when raise_exception then if sqlerrm like 'FALLO%' then raise; end if; end;
   begin perform 1 from habitos.racers; raise exception 'FALLO: se leen los retos directamente'; exception when insufficient_privilege then null; end;
   perform yo(2); perform habitos.leave_race(r); assert habitos.circle() -> 'races' = '[]', 'no pudo salir'; perform yo(1); assert jsonb_array_length(habitos.circle() #> '{races,0,people}') = 1, 'sigue en la lista'; perform habitos.leave_race(r); assert habitos.circle() -> 'races' = '[]', 'quedó un reto vacío';
-  perform habitos.start_race(r2, 'Otro', d, d + 7, 'all', array[p(2)]); perform yo(2); perform habitos.join_race(r2, 'all'); perform habitos.leave_friend(p(1)); assert habitos.circle() -> 'races' = '[]', 'sigue en el reto de quien ya no es su amigo';
+  assert habitos.circle() -> 'races' = '[]'; perform habitos.start_race(r2, 'Otro', d, d + 7, 'all', array[p(2)], 'meta'); assert habitos.circle() #>> '{races,0,kind}' = 'meta', 'no guarda de qué es la competencia'; perform yo(2); perform habitos.join_race(r2, 'all'); perform habitos.leave_friend(p(1)); assert habitos.circle() -> 'races' = '[]', 'sigue en el reto de quien ya no es su amigo';
 end $$;
 reset role; insert into auth.mfa_factors (user_id, status) values (p(1), 'verified'); set role authenticated;
 do $$ begin perform yo(1); begin perform habitos.circle(); raise exception 'FALLO: amigos sin el segundo paso'; exception when insufficient_privilege then null; end; end $$;

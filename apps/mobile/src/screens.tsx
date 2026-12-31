@@ -11,7 +11,8 @@ import { Emotions, Goals, Health, Stats, Wheel } from './sections';
 import { Hold, Pages, Roll, ToTop, useToTop } from './Pages';
 import { Entries, Favorites, Photos } from './Journal';
 import { GoalMap } from './GoalMap';
-import { Letters } from './Letters';
+import { useFriends } from './Friends';
+import { LettersButton } from './Letters';
 import { Memories } from './Memories';
 import { Places } from './Places';
 import { Vision } from './Vision';
@@ -24,7 +25,7 @@ export function TabScreen({ id }: { id: TabId }) {
   const router = useRouter();
   const inset = useSafeAreaInsets();
   const wide = useWindowDimensions().width >= WIDE;
-  const { state, today } = useUi();
+  const { state, today } = useUi(), asks = useFriends().asks.length;
   const tab = TABS.find((t) => t.id === id)!, subs = openSubs(tab);
   const [sub, setSub] = useState(subs[0]!.id);
   // Un enlace puede pedir una subpestaña; `at` distingue dos peticiones iguales.
@@ -34,7 +35,7 @@ export function TabScreen({ id }: { id: TabId }) {
   const cur = subs.find((x) => x.id === sub)!;
   const views: Record<string, ReactNode> = {
     'inicio/resumen': <Home />, 'habitos/hoy': <MyHabits />, 'habitos/estadisticas': <Stats />,
-    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/lugares': <Places />, 'diario/recuerdos': <Memories letters={<Letters />} />, 'diario/favoritos': <Favorites />,
+    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/lugares': <Places />, 'diario/recuerdos': <Memories />, 'diario/favoritos': <Favorites />,
   };
   const { box, toTop, roll, onScroll } = useToTop(inset.top + 60);
   const [held, setHeld] = useState(false);
@@ -42,11 +43,11 @@ export function TabScreen({ id }: { id: TabId }) {
   const [y] = useState(() => new Animated.Value(0)), shown = y.interpolate({ inputRange: [34, 58], outputRange: [0, 1], extrapolate: 'clamp' });
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}><Roll.Provider value={roll}><Hold.Provider value={setHeld}><ToTop.Provider value={toTop}><Animated.ScrollView ref={box} scrollEnabled={!held} onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: Platform.OS !== 'web', listener: onScroll })} scrollEventThrottle={16} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: inset.top + 20, paddingBottom: wide ? 40 : inset.bottom + 112, paddingHorizontal: 18, gap: 18, width: '100%', maxWidth: 980, alignSelf: 'center' }}>
-      <View style={[s.row, { alignItems: 'flex-start' }]}>
-        <View style={{ flex: 1, gap: 4 }}><View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Label>{subs.length > 1 ? `Habitos / ${tab.label} / ${cur.label}` : `Habitos / ${tab.label}`}</Label></View><Title size={34}>{home ? `${greeting(new Date().getHours())}${state.settings.name.trim() && `, ${state.settings.name.trim()}`}` : tab.label}</Title>
-          <Text dim>{home ? capital(formatDay(today)) : cur.hint}</Text>{home && !state.settings.name.trim() && <Pressable accessibilityRole="button" onPress={() => router.push('/ajustes')} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text dim style={{ textDecorationLine: 'underline' }}>¿Cómo te llamas?</Text></Pressable>}</View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/ajustes')} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.key, boxShadow: c.lift }}><Settings size={19} strokeWidth={1.6} color={c.ink} /></Pressable>
+      <View style={{ gap: 4 }}><View style={[s.row, { alignItems: 'flex-start' }]}>
+        <View style={{ flex: 1, gap: 4 }}><View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Label numberOfLines={1}>{subs.length > 1 ? `Habitos / ${tab.label} / ${cur.label}` : `Habitos / ${tab.label}`}</Label></View><Title size={34}>{home ? `${greeting(new Date().getHours())}${state.settings.name.trim() && `, ${state.settings.name.trim()}`}` : tab.label}</Title></View>
+        {id === 'diario' && <LettersButton />}<Pressable accessibilityRole="button" accessibilityLabel={asks ? `Ajustes, ${asks === 1 ? '1 solicitud' : `${asks} solicitudes`} de amistad` : 'Ajustes'} onPress={() => router.push('/ajustes')} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.key, boxShadow: c.lift }}><Settings size={19} strokeWidth={1.6} color={c.ink} />{asks > 0 && <View style={{ position: 'absolute', top: 2, right: 2, width: 10, height: 10, borderRadius: 5, backgroundColor: c.glow }} />}</Pressable>
       </View>
+        <Text dim>{home ? capital(formatDay(today)) : cur.hint}</Text>{home && !state.settings.name.trim() && <Pressable accessibilityRole="button" onPress={() => router.push('/ajustes')} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text dim style={{ textDecorationLine: 'underline' }}>¿Cómo te llamas?</Text></Pressable>}</View>
       {subs.length > 1 && <Segment tabs label={tab.label} value={sub} options={subs.map((x) => [x.id, x.label])} onPick={setSub} style={{ width: '100%', maxWidth: 480 }} />}
       {error && <Card><Text accessibilityRole="alert">{error}</Text></Card>}
       {views[`${id}/${sub}`]}

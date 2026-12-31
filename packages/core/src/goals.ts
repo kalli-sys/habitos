@@ -2,7 +2,7 @@ import { addDays, diffDays, weekday, type DayKey } from './dates';
 import { isBinary, isMet, type Habit, type LogIndex } from './habits';
 import type { Goal } from './schema';
 
-export interface GoalProgress { value: number; pct: number; done: boolean; daysLeft: number | null }
+export interface GoalProgress { value: number; /** 1 es cumplida; puede pasar de ahí. */ ratio: number; pct: number; done: boolean; daysLeft: number | null }
 
 /** Avance de una meta: lo anotado a mano más lo que registra su hábito vinculado desde el inicio. */
 export function goalProgress(g: Goal, habits: Habit[], idx: LogIndex, today: DayKey): GoalProgress {
@@ -18,7 +18,7 @@ export function goalProgress(g: Goal, habits: Habit[], idx: LogIndex, today: Day
   // Las etapas mandan cuando no hay otra forma de medir el avance.
   const steps = g.steps.length && !h && !g.manual ? g.steps.filter((s) => s.done).length / g.steps.length : null;
   const ratio = steps ?? value / g.target;
-  return { value, pct: Math.min(100, Math.floor(ratio * 100)), done: ratio >= 1, daysLeft: g.due ? diffDays(g.due, today) : null };
+  return { value, ratio, pct: Math.min(100, Math.floor(ratio * 100)), done: ratio >= 1, daysLeft: g.due ? diffDays(g.due, today) : null };
 }
 
 /** Solo se vinculan unidades compatibles: un hábito de marcar cuenta días y los demás conservan su unidad. */

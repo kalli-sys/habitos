@@ -92,11 +92,11 @@ En móvil, Obsidian recibe la imagen de las hojas que se escriban con la conexi�
 
 ## Amigos y notas
 
-Cada cuenta tiene un ID de ocho caracteres. Con él se envía una solicitud; al aceptarla, cada quien elige qué puede ver el otro (constancia y racha, promedio de sueño, hábitos y metas uno por uno) y puede escribirle una nota que se abre al recibirla o en una fecha. Está en Diario › Recuerdos › Cartas.
+Cada cuenta tiene un ID de ocho caracteres. Con él se envía una solicitud; al aceptarla, cada quien elige qué puede ver el otro (constancia y racha, promedio de sueño, hábitos y metas uno por uno) y puede escribirle una nota que se abre al recibirla o en una fecha. Los amigos se agregan en Ajustes › Amigos; las cartas y notas se abren con el botón Cartas, arriba del Diario.
 
 - Lógica en `packages/core/src/friends.ts`; reglas en `supabase/migrations/20261231000100_amigos.sql`. Nadie lee esas tablas directamente: todo pasa por funciones que revisan quién pregunta. El servidor no entrega el texto ni el título de una nota antes de su fecha.
 - Un amigo recibe una copia con resultados, preparada en el dispositivo del dueño; nunca los registros, el diario ni el ánimo.
-- Retos de racha (`races` en la misma migración): se invita a uno o varios amigos, cada quien elige qué hábito cuenta para sí y gana la mejor racha dentro de las fechas. Descansos y pausas no la rompen. Cada dispositivo calcula y manda la suya, con dos días de margen al terminar. También se ven en Hábitos › Estadísticas.
+- Competencias (`races` en la misma migración), de racha o de metas. En las de metas cada quien elige una suya desde Metas y se compara qué parte avanzó de lo que le faltaba al entrar. En las de racha, cada quien elige qué hábito cuenta y gana la mejor racha dentro de las fechas. Descansos y pausas no la rompen. Cada dispositivo calcula y manda la suya, con dos días de margen al terminar. También se ven en Hábitos › Estadísticas.
 - Necesita la nube encendida. La vista previa usa amigos de ejemplo (`friends-demo.ts`); en móvil, `EXPO_PUBLIC_DEMO_FRIENDS=1` hace lo mismo solo para revisar pantallas.
 - No hay notificaciones: la nota aparece en Inicio y en Cartas al abrir la app.
 
