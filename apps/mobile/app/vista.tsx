@@ -1,3 +1,3 @@
-import { EditView } from '../src/Routines';
+import { AddWidgets } from '../src/Routines';
 
-export default function Screen() { return <EditView />; }
+export default function Screen() { return <AddWidgets />; }

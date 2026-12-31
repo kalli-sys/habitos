@@ -142,7 +142,9 @@ export const boardSchema = z.object({
   id: z.uuid(), name: z.string().trim().min(1, 'Escribe un nombre').max(60), year: z.number().int().min(2000, 'Escribe un año válido').max(2200, 'Escribe un año válido'), background: z.string().max(40),
   items: z.array(boardItemSchema).max(200, 'Este tablero ya tiene 200 elementos'), strokes: z.array(strokeSchema).max(2000), updatedAt: stamp,
 });
-export const widgetSchema = z.object({ id: z.string().max(40), size: z.enum(['s', 'm', 'l']) });
+export const widgetSchema = z.object({ id: z.string().max(40), size: z.enum(['s', 'm', 'l']),
+  /** Columnas de doce en pantallas amplias. */ cols: z.number().int().min(1).max(12).optional(), /** Alto elegido, en píxeles; sin él, el de su contenido. */ height: z.number().int().min(100).max(2000).optional(),
+  /** En el teléfono, a la mitad del ancho. */ half: z.boolean().optional() });
 
 export const DEFAULT_AREAS = [
   ['salud', 'Salud'], ['crecimiento', 'Crecimiento'], ['carrera', 'Carrera'], ['familia', 'Familia'],

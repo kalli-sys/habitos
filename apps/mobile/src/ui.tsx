@@ -1,5 +1,5 @@
 import { Children, createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState as Lifecycle, Platform, Pressable, StyleSheet, Text as RNText, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps } from 'react-native';
+import { AccessibilityInfo, AppState as Lifecycle, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
 import {
@@ -92,9 +92,13 @@ export function Label({ style, children }: { style?: StyleProp<TextStyle>; child
   const { c } = useUi();
   return <RNText style={[{ fontFamily: MONO, fontSize: 11.5, letterSpacing: 0.7, textTransform: 'uppercase', color: c.ink3 }, style]}>{children}</RNText>;
 }
+/** Espacio que tiene un cuadro de Inicio; fuera del tablero no hay límite. */
+export const Room = createContext<{ width: number; height?: number }>({ width: Infinity });
+export const useSlim = () => useContext(Room).width < 250;
 export function Card({ style, ...p }: ViewProps) {
-  const { c } = useUi();
-  return <View {...p} style={[{ backgroundColor: c.card, borderRadius: 26, padding: 20, gap: 14, boxShadow: c.panel }, fade(c.top, c.card, 46), style]} />;
+  const { c } = useUi(), room = useContext(Room), slim = room.width < 250, box = [{ backgroundColor: c.card, borderRadius: 26, padding: slim ? 15 : 20, gap: slim ? 10 : 14, boxShadow: c.panel, borderBottomWidth: 1, borderColor: `${c.glow}55` }, fade(c.top, c.card, 46), style];
+  // Con un alto elegido, lo que no cabe se recorre dentro del cuadro.
+  return room.height ? <View style={[box, { height: room.height, padding: 0, overflow: 'hidden' }]}><ScrollView nestedScrollEnabled contentContainerStyle={{ padding: 20, gap: 14 }}><Room.Provider value={{ width: room.width }}>{p.children}</Room.Provider></ScrollView></View> : <View {...p} style={box} />;
 }
 export function Panel({ title, meta, children, style }: { title: string; meta?: string; children: ReactNode; style?: ViewProps['style'] }) {
   return <Card style={style}><View style={s.row}><Title size={17.5} style={{ flex: 1 }}>{title}</Title>{meta && <Small>{meta}</Small>}</View>{children}</Card>;

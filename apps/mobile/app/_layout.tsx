@@ -39,7 +39,7 @@ function Screens() {
       <Stack screenOptions={{ headerShown: false, animation: still ? 'none' : 'default', contentStyle: { backgroundColor: c.bg }, headerStyle: { backgroundColor: c.card }, headerTintColor: c.ink, headerShadowVisible: false, headerBackTitle: 'Volver', headerTitleStyle: { ...(typeface({ fontWeight: '600' }) as { fontFamily?: string; fontWeight?: '600' }) } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="registrar" options={{ ...modal, title: '¿Qué quieres registrar?' }} />
-        <Stack.Screen name="vista" options={{ ...modal, title: 'Editar vista' }} />
+        <Stack.Screen name="vista" options={{ ...modal, title: 'Agregar cuadros' }} />
         <Stack.Screen name="nuevo" options={{ ...modal, title: 'Nuevo hábito' }} />
         <Stack.Screen name="habito/[id]" options={{ ...modal, title: '' }} />
         <Stack.Screen name="habito/editar" options={{ ...modal, title: 'Editar hábito' }} />

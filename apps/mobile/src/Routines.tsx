@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Timer as TimerIcon, X, type LucideIcon } from 'lucide-react-native';
-import { areaNames, canTime, clockText, DEFAULT_WIDGETS, logTimer, moveItem, routineToday, sizeNames, timeText, undoDay, widgetHabit, WIDGETS, type Routine, type WidgetSize } from '@habitos/core';
+import { areaNames, canTime, clockText, DEFAULT_WIDGETS, logTimer, moveItem, routineToday, shownWidgets, timeText, undoDay, widgetHabit, WIDGETS, type Routine } from '@habitos/core';
 import { PctRing } from './marks';
 import { HabitRow } from './panels';
 import { store } from './storage';
@@ -56,25 +56,19 @@ export function TimerBar() {
   return <View accessibilityRole="timer" accessibilityLabel={`Temporizador de ${h.name}`} style={[s.row, { width: '100%', maxWidth: 420, padding: 8, paddingLeft: 12, borderRadius: 34, borderWidth: 1, borderColor: c.line, backgroundColor: c.raised }]}><PctRing size={44} value={Math.max(0, left) / (timer.minutes * 60_000)}><TimerIcon size={16} color={c.glow} /></PctRing><View style={{ flex: 1 }}><Text bold size={15}>{h.name}</Text><Small size={11}>se registra al terminar</Small></View><Big size={28}>{clockText(left)}</Big><IconButton icon={X} label="Cancelar temporizador" onPress={stopTimer} /></View>;
 }
 
-/** Qué se ve en el inicio y en qué orden. Cada cambio se guarda al momento. */
-export function EditView() {
-  const { state, c } = useUi();
-  const wide = useWindowDimensions().width >= 720;
-  const list = (state.widgets ?? DEFAULT_WIDGETS).filter((w) => WIDGETS.some((x) => x.id === w.id)), set = store.setWidgets;
-  const free = WIDGETS.filter((w) => !list.some((x) => x.id === w.id));
-  const lacks = (id: string) => { const n = WIDGETS.find((x) => x.id === id)!.needs; return n && !widgetHabit(id, state.habits) ? `Aparecerá cuando tengas un hábito con cantidad en ${areaNames[n]}` : null; };
-  const line = { minHeight: 60, borderBottomWidth: 1, borderBottomColor: c.line, gap: 0 };
+/** Qué cuadros se pueden sumar al inicio. Los que esperan un hábito se quitan desde aquí, porque todavía no se ven. */
+export function AddWidgets() {
+  const { state, c, toast } = useUi(), router = useRouter(), list = state.widgets ?? DEFAULT_WIDGETS, set = store.setWidgets;
+  const free = WIDGETS.filter((w) => !list.some((x) => x.id === w.id)), nameOf = (id: string) => WIDGETS.find((w) => w.id === id)!.name;
+  const lacks = (id: string) => { const n = WIDGETS.find((x) => x.id === id)!.needs; return n && !widgetHabit(id, state.habits) ? `Aparecerá cuando tengas un hábito con cantidad en ${areaNames[n]}` : null; }, waiting = shownWidgets(list).filter((w) => lacks(w.id));
+  const line = { minHeight: 66, borderBottomWidth: 1, borderBottomColor: c.line, gap: 0 };
   return (
     <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, paddingBottom: 60, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
-      {list.map((w, i) => { const name = WIDGETS.find((x) => x.id === w.id)!.name, need = lacks(w.id); return (
-        <View key={w.id} style={[s.row, line]}><View style={{ flex: 1 }}><Text bold>{name}</Text>{need && <Small>{need}</Small>}</View>
-          {wide && (['s', 'm', 'l'] as WidgetSize[]).map((z, k) => <Pressable key={z} accessibilityRole="button" accessibilityLabel={`${name}: ${sizeNames[z]}`} accessibilityState={{ selected: w.size === z }} onPress={() => { tap(); set(list.map((y) => (y === w ? { ...y, size: z } : y))); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: [12, 20, 30][k], height: 16, borderRadius: 4, borderWidth: 1.5, borderColor: w.size === z ? c.glow : c.ink3, backgroundColor: w.size === z ? c.glow : 'transparent' }} /></Pressable>)}
-          <IconButton icon={ArrowUp} label={`Subir ${name}`} disabled={!i} onPress={() => set(moveItem(list, i, i - 1))} /><IconButton icon={ArrowDown} label={`Bajar ${name}`} disabled={i === list.length - 1} onPress={() => set(moveItem(list, i, i + 1))} />
-          <IconButton icon={X} label={`Quitar ${name}`} onPress={() => set(list.filter((y) => y !== w))} /></View>); })}
-      {!list.length && <Text dim>Tu inicio está vacío. Agrega algo de la lista.</Text>}
-      {free.length > 0 && <Title size={18} style={{ marginTop: 28, marginBottom: 4 }}>Agregar</Title>}
-      {free.map((w) => <View key={w.id} style={[s.row, line, { minHeight: 66 }]}><View style={{ flex: 1 }}><Text bold>{w.name}</Text><Small>{lacks(w.id) ?? w.about}</Small></View><IconButton icon={Plus} label={`Agregar ${w.name}`} onPress={() => { tap(); set([...list, { id: w.id, size: w.size }]); }} /></View>)}
-      {state.widgets && <Pad label="Volver a la vista inicial" onPress={() => set(undefined)} style={{ marginTop: 24, alignSelf: 'center', paddingHorizontal: 22 }} />}
+      {!free.length && <Text dim>Ya tienes todos los cuadros en tu inicio.</Text>}
+      {free.map((w) => <View key={w.id} style={[s.row, line]}><View style={{ flex: 1 }}><Text bold>{w.name}</Text><Small>{lacks(w.id) ?? w.about}</Small></View><IconButton icon={Plus} label={`Agregar ${w.name}`} onPress={() => { tap(); set([...list, { id: w.id, size: w.size }]); }} /></View>)}
+      {waiting.length > 0 && <Title size={18} style={{ marginTop: 28, marginBottom: 4 }}>En espera</Title>}
+      {waiting.map((w) => <View key={w.id} style={[s.row, line]}><View style={{ flex: 1 }}><Text bold>{nameOf(w.id)}</Text><Small>{lacks(w.id)}</Small></View><IconButton icon={X} label={`Quitar ${nameOf(w.id)}`} onPress={() => set(list.filter((y) => y.id !== w.id))} /></View>)}
+      {state.widgets && <Pad label="Volver a la vista inicial" onPress={() => { set(undefined); toast('Volviste a la vista inicial', () => set(list)); router.back(); }} style={{ marginTop: 24, alignSelf: 'center', paddingHorizontal: 22 }} />}
     </ScrollView>
   );
 }

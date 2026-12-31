@@ -23,7 +23,7 @@ npm run typecheck
 Web y móvil comparten estas secciones, y todo se guarda en el dispositivo:
 
 - Desde cualquier pantalla, el botón **+** registra agua, ánimo o texto libre y crea hábitos, metas y entradas. En Inicio y Hábitos se elige uno de los últimos siete días para marcarlo.
-- Inicio: una sola pantalla. «Editar vista», al final, agrega, quita, ordena y cambia de tamaño lo que se ve. Los registros por día están en Hábitos, Estadísticas.
+- Inicio: una sola pantalla. «Editar vista», al final, permite arrastrar los cuadros, cambiar su tamaño desde la esquina, agregarlos y quitarlos. El acomodo está en `packages/core/src/board.ts`: doce columnas, y cada cuadro cae en el primer hueco donde cabe según su orden. Los registros por día están en Hábitos, Estadísticas.
 - Hábitos: Hoy, Todos, Rutinas (orden, horario y temporizador) y Estadísticas.
 - Metas: objetivos vinculados con hábitos y mapa de metas: un árbol que se acomoda solo (enfoque, áreas con el avance de su meta, ideas). Hacia la derecha donde hay espacio, hacia abajo en el teléfono; el orden y la rama se cambian al editar cada idea. Vision Board: tableros por año con fotos, frases, notas y dibujo, vinculados con metas y exportables como imagen.
 - Bienestar: agua, sueño, ejercicio, ánimo, energía y rueda de la vida.

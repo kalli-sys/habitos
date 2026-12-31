@@ -9,10 +9,13 @@ type Box = ComponentRef<typeof View>;
 export const ToTop = createContext<(list: Box) => void>(() => {});
 /** Detiene el desplazamiento de la pantalla mientras se mueve algo dentro de ella, como el mapa. */
 export const Hold = createContext<(on: boolean) => void>(() => {});
+/** Dónde va el desplazamiento de la pantalla y cómo moverlo, para arrastrar algo más allá de la orilla. */
+export const Roll = createContext<{ y: () => number; to: (y: number) => void }>({ y: () => 0, to: () => {} });
 export function useToTop(gap: number) {
   const box = useRef<ComponentRef<typeof ScrollView>>(null), y = useRef(0);
   const toTop = (list: Box) => (box.current as unknown as Box | null)?.measureInWindow((_x, start) => list.measureInWindow((_l, at) => { const off = at - start - gap; if (off < 0) box.current?.scrollTo({ y: Math.max(0, y.current + off), animated: false }); }));
-  return { box, toTop, onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => { y.current = e.nativeEvent.contentOffset.y; } };
+  const [roll] = useState(() => ({ y: () => y.current, to: (to: number) => box.current?.scrollTo({ y: Math.max(0, to), animated: false }) }));
+  return { box, toTop, roll, onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => { y.current = e.nativeEvent.contentOffset.y; } };
 }
 
 /**

@@ -22,3 +22,4 @@ export * from './stickers';
 export * from './lock';
 export * from './tree';
 export * from './record';
+export * from './board';
