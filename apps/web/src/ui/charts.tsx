@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   addDays, dayColumns, dayIntensity, formatDay, statusNames, statusOn, weekStart, weekday,
   type DayStatus, type Habit, type LogIndex,
-  progressOn,
+ 
 } from '@habitos/core';
 
 /** Anillo de avance con la cifra al centro. */
@@ -33,10 +33,6 @@ export function DotChart({ habits, idx, today, day, onPick }: { habits: Habit[];
   );
 }
 
-/** Los últimos siete días en una línea: cada tramo se llena según lo que se cumplió y el último es el día elegido. */
-export function Week({ h, idx, today }: { h: Habit; idx: LogIndex; today: string }) {
-  return <span className="week-line" aria-hidden>{Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d, i) => { const st = statusOn(h, idx, d, today), p = st === 'completed' ? 1 : progressOn(h, idx, d); return <i key={i} data-s={st} data-today={i === 6 || undefined}><b style={{ '--p': p } as React.CSSProperties} /></i>; })}</span>;
-}
 /** Corona de rayitas que se llena con el avance. */
 export const Dial = ({ pct }: { pct: number }) => <svg className="dial" viewBox="0 0 160 160" aria-hidden>{Array.from({ length: 60 }, (_, i) => <line key={i} x1="80" y1="3" x2="80" y2="13" transform={`rotate(${i * 6} 80 80)`} data-on={(i + 0.5) / 60 <= pct / 100} style={{ transitionDelay: `${i * 9}ms` }} />)}</svg>;
 

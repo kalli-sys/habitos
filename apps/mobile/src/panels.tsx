@@ -7,7 +7,7 @@ import { colsOf, DEFAULT_WIDGETS, shownWidgets,
   type Habit,
   shownEntries, } from '@habitos/core';
 import { TimeField } from './TimeField';
-import { DotChart, Gauge, PctRing, Week, YearMap } from './marks';
+import { DotChart, Gauge, HabitRing, PctRing, YearMap } from './marks';
 import { RoutinesCard } from './Routines';
 import { Board } from './Board';
 import { Empty } from './screens';
@@ -17,7 +17,7 @@ import { MemoryCard } from './Memories';
 import { QuickForm } from './Quick';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
-import { Bar, Big, Card, icons, Small, Pad, Panel, Room, s, success, tap, Text, Tile, useSlim, Title, typeface, useUi, fade, Label } from './ui';
+import { HabitIcon, Bar, Big, Card, icons, Small, Pad, Panel, Room, s, success, tap, Text, Tile, useSlim, Title, typeface, useUi, fade, Label } from './ui';
 import { Pages } from './Pages';
 
 const units: Record<string, string> = { días: 'día', semanas: 'semana', meses: 'mes' };
@@ -53,13 +53,15 @@ export function HabitRow({ h, note, side, day }: { h: Habit; note?: string; /** 
   const log = useLogging(day);
   const met = isMet(h, idx, today), binary = isBinary(h.kind), ceiling = h.kind === 'limit' || h.kind === 'reduction';
   const detail = note ?? (binary ? ruleText(scheduleOn(h, today).rule) : amountText(h, valueOn(h, idx, today) ?? 0, targetOn(h, today)));
+  // En el teléfono la racha no cabe sin bajar de renglón; está en el detalle.
+  const st = streakOf(h, idx, now), wide = useWindowDimensions().width >= 720;
   const open = () => router.push({ pathname: '/habito/[id]', params: { id: h.id } });
   return (
-    <View style={[s.row, { minHeight: 78, gap: 10 }]}>
+    <View style={[s.row, { minHeight: 82, gap: 10 }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${h.name}, ${detail}. Ver detalle`} onPress={open} style={{ flex: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Tile h={h} />
+        {note ? <Tile h={h} /> : <HabitRing value={ceiling ? null : progressOn(h, idx, today)} met={met}>{(color) => <HabitIcon h={h} color={color} />}</HabitRing>}
         <View style={{ flex: 1, gap: 3 }}><Text bold dim={met && !note} style={{ fontSize: 17 }}>{h.name}</Text>
-          <Small>{detail}</Small>{!note && !side && <Week h={h} day={today} />}</View></Pressable>
+          <Small>{detail}{wide && !note && !side && st.current > 1 ? ` · ${streakText(st.current, st.unit)}` : ''}</Small></View></Pressable>
       {side}
       {!note && <Pressable onPress={() => (met && !binary ? open() : log(h))} accessibilityRole={binary ? 'checkbox' : 'button'} accessibilityState={binary ? { checked: met } : undefined}
         accessibilityLabel={binary ? `${h.name} completado` : met ? `${h.name} completado. Cambiar cantidad` : ceiling ? `Registrar ${h.name}` : `Sumar ${formatNumber(h.step)} ${h.unit} a ${h.name}`}

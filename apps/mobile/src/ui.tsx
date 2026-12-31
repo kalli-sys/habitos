@@ -166,6 +166,7 @@ export function InsetRow({ label, icon: I, bad, on, value, wrap, children, onPre
 export function Group({ label, children }: { label: string; children: ReactNode }) {
   return <View style={{ gap: 9 }}><Label>{label}</Label><View style={s.wrap}>{children}</View></View>;
 }
+export const HabitIcon = ({ h, color }: { h: Habit; color: string }) => { const I = icons[h.icon] ?? Check; return <I size={20} strokeWidth={1.6} color={color} />; };
 export function Tile({ h, done }: { h: Habit; done?: boolean }) {
   const { c } = useUi();
   const I = icons[h.icon] ?? Check;

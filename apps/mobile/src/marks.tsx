@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, ScrollView, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { addDays, dayColumns, dayIntensity, formatDay, MONTHS_SHORT, progressOn, statusOn, weekStart, type DayStatus, type GoalDayState, type GoalYear, type Habit } from '@habitos/core';
+import { addDays, dayColumns, dayIntensity, formatDay, MONTHS_SHORT, statusOn, weekStart, type DayStatus, type GoalDayState, type GoalYear, type Habit } from '@habitos/core';
 import { Small, tap, Title, useUi } from './ui';
 
 /** Anillo de avance con contenido al centro. */
@@ -42,25 +42,18 @@ export function DotChart({ habits, day, onPick, wide }: { habits: Habit[]; day: 
   );
 }
 
-/** Los últimos siete días en una línea: cada tramo se llena según lo que se cumplió y el último es el día elegido. */
-export function Week({ h, day }: { h: Habit; day?: string }) {
-  const { idx, today: now, c } = useUi(), today = day ?? now;
-  return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 8, marginTop: 6, width: '100%', maxWidth: 300 }}>{Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d, i) => {
-      const st = statusOn(h, idx, d, today), last = i === 6, quiet = !last && (st === 'rest' || st === 'paused' || st === 'none');
-      return <View key={i} style={{ flex: 1, height: last ? 7 : 5, borderRadius: 4, overflow: 'hidden', alignItems: quiet ? 'center' : undefined, justifyContent: 'center', backgroundColor: quiet ? 'transparent' : c.track, borderWidth: last && st !== 'completed' ? 1 : 0, borderColor: `${c.ink}38` }}>{quiet ? <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: c.track }} /> : <Fill to={st === 'completed' ? 1 : progressOn(h, idx, d)} color={c.glow} soft={!last} />}</View>;
-    })}</View>
-  );
-}
 /** Siete días ya calculados, como los que manda un amigo. -1 es un día que no tocaba. */
 export function WeekLine({ week, color }: { week: number[]; color?: string }) {
   const { c } = useUi();
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 8, marginTop: 5, width: '100%', maxWidth: 340 }}>{week.map((p, i) => p < 0 ? <View key={i} style={{ flex: 1, alignItems: 'center' }}><View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: c.track }} /></View> : <View key={i} style={{ flex: 1, height: 5, borderRadius: 4, overflow: 'hidden', backgroundColor: c.track }}><View style={{ width: `${Math.min(1, p) * 100}%`, height: 5, borderRadius: 4, backgroundColor: color ?? c.glow }} /></View>)}</View>;
 }
-function Fill({ to, color, soft }: { to: number; color: string; soft?: boolean }) {
-  const { still } = useUi(), [v] = useState(() => new Animated.Value(to));
-  useEffect(() => { if (still) v.setValue(to); else Animated.timing(v, { toValue: to, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [still, to, v]);
-  return <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 4, backgroundColor: color, opacity: soft ? 0.62 : 1, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />;
+const Arc = Animated.createAnimatedComponent(Circle), AROUND = 2 * Math.PI * 24;
+/** El avance del día alrededor del icono: se llena al sumar y se completa al cumplir. Los límites no llevan avance. */
+export function HabitRing({ value, met, children }: { value: number | null; met: boolean; children: (color: string) => ReactNode }) {
+  const { c, still } = useUi(), to = Math.min(1, value ?? 0), [v] = useState(() => new Animated.Value(to));
+  useEffect(() => { if (still) v.setValue(to); else Animated.timing(v, { toValue: to, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [still, to, v]);
+  return <View style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center' }}><Svg width={52} height={52} viewBox="0 0 52 52" style={{ position: 'absolute' }}><Circle cx="26" cy="26" r="24" fill="none" stroke={c.track} strokeWidth="3" />{to > 0 && <Arc cx="26" cy="26" r="24" fill="none" stroke={c.glow} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${AROUND} ${AROUND}`} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [AROUND, 0] })} transform="rotate(-90 26 26)" />}</Svg>
+    <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: met ? `${c.glow}30` : c.key, boxShadow: met ? undefined : c.lift }}>{children(met ? c.glow : c.ink)}</View></View>;
 }
 /** Corona de rayitas que se llena con el avance. */
 export function Dial({ pct, size }: { pct: number; size: number }) {
