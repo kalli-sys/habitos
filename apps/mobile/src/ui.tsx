@@ -1,5 +1,5 @@
 import { Children, createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState as Lifecycle, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps } from 'react-native';
+import { AccessibilityInfo, AppState as Lifecycle, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, useWindowDimensions, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
 import {
@@ -145,11 +145,11 @@ export function Glass() {
 }
 /** Control segmentado: una sola opción a la vez. */
 export function Segment<T extends string>({ options, value, onPick, label, tabs, style }: { options: [T, string][]; value: T; onPick: (v: T) => void; label?: string; tabs?: boolean; style?: ViewProps['style'] }) {
-  const { c } = useUi();
+  const { c } = useUi(), narrow = useWindowDimensions().width < 360;
   return (
     <View accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={label} style={[{ flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: c.sunk, boxShadow: c.well }, style]}>{options.map(([v, l]) => {
       const on = v === value;
-      return <Pressable key={v} accessibilityRole={tabs ? 'tab' : 'button'} accessibilityLabel={l} accessibilityState={{ selected: on }} hitSlop={{ top: 5, bottom: 5 }} onPress={() => { if (!on) { tap(); onPick(v); } }} style={{ flex: tabs ? 1 : undefined, minHeight: 36, paddingHorizontal: tabs ? 4 : 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.key : 'transparent', boxShadow: on ? c.lift : undefined }}><Text size={15} bold={on} numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: on ? c.ink : c.ink2 }}>{l}</Text></Pressable>;
+      return <Pressable key={v} accessibilityRole={tabs ? 'tab' : 'button'} accessibilityLabel={l} accessibilityState={{ selected: on }} hitSlop={{ top: 5, bottom: 5 }} onPress={() => { if (!on) { tap(); onPick(v); } }} style={{ flexGrow: tabs ? 1 : 0, flexShrink: 1, minHeight: 36, paddingHorizontal: tabs ? (options.length > 4 ? 3 : 6) : 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.key : 'transparent', boxShadow: on ? c.lift : undefined }}><Text size={tabs && options.length > 4 ? (narrow ? 13 : 14) : 15} bold={on} numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: on ? c.ink : c.ink2 }}>{l}</Text></Pressable>;
     })}</View>
   );
 }

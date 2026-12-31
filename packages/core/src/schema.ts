@@ -48,6 +48,8 @@ export const settingsSchema = z.object({
   writingHabit: z.uuid().optional(),
   /** Agrega la ubicación del dispositivo a cada entrada nueva. Apagado hasta que la persona lo pida. */
   placeNew: z.boolean().optional(),
+  /** Partes que no se incluyen en el resumen del año. */
+  recapSkip: z.array(z.string().max(20)).max(12).optional(),
   /** PIN de los cuadernos privados: solo su huella, nunca el número. */
   lock: z.object({ salt: z.string().max(80), hash: z.string().max(200), tries: z.number().int().min(0).optional(), until: z.number().optional(), reset: z.number().optional() }).optional(),
 });

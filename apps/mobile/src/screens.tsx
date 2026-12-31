@@ -10,6 +10,7 @@ import { Routines } from './Routines';
 import { Emotions, GoalMap, Goals, Health, Stats, Wheel } from './sections';
 import { Hold, Pages, Roll, ToTop, useToTop } from './Pages';
 import { Entries, Favorites, Photos } from './Journal';
+import { Memories } from './Memories';
 import { Places } from './Places';
 import { Vision } from './Vision';
 import { Button, Card, Glass, Label, Panel, s, Segment, Text, Title, useUi } from './ui';
@@ -28,7 +29,7 @@ export function TabScreen({ id }: { id: TabId }) {
   const cur = subs.find((x) => x.id === sub)!;
   const views: Record<string, ReactNode> = {
     'inicio/resumen': <Home />, 'habitos/hoy': <MyHabits />, 'habitos/estadisticas': <Stats />,
-    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/lugares': <Places />, 'diario/favoritos': <Favorites />,
+    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/lugares': <Places />, 'diario/recuerdos': <Memories />, 'diario/favoritos': <Favorites />,
   };
   const { box, toTop, roll, onScroll } = useToTop(inset.top + 60);
   const [held, setHeld] = useState(false);

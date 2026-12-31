@@ -12,6 +12,7 @@ import { streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
 import { RoutinesCard } from './Routines';
 import { QuickForm } from './Quick';
+import { MemoryCard } from './Memories';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
 import { Board } from './Board';
@@ -282,6 +283,7 @@ export function Home() {
       case 'checkin': return <CheckIn energy={colsOf((state.widgets ?? DEFAULT_WIDGETS).find((w) => w.id === id)!) > 5} />;
       case 'line': return <OneLine />;
       case 'journal': return <JournalCard />;
+      case 'memory': return <MemoryCard />;
       case 'map': return active.length > 0 && <Panel title="Mapa de constancia" className="map-panel" icon={Activity} meta="últimos 12 meses"><YearMap habits={active} idx={idx} today={today} /></Panel>;
       default: return null;
     }

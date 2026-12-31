@@ -6,7 +6,7 @@ import { App } from '../src/ui/App';
 import type { Host } from '../src/ui/context';
 import type { Desktop } from '../src/ui/desktop';
 import { putPhoto } from '../src/ui/photos';
-import { sampleBoard, sampleEntry, samplePage, sampleRoutines, sampleSheet, scenes } from './sample-board';
+import { sampleBoard, sampleEntry, sampleMemories, samplePage, sampleRoutines, sampleSheet, scenes } from './sample-board';
 
 const memory = new Map<string, string>();
 const kv: KeyValue = {
@@ -18,7 +18,7 @@ const old = kv.get('habitos.vista');
 if (old && !old.includes('00000000-0000-4000-8000-') && !kv.get('habitos.vista2')) kv.set('habitos.vista2', old);
 // Se lee antes de abrir el almacén, que ya convierte las notas anteriores.
 const raw = kv.get('habitos.vista2');
-const store = createStore(kv, { uuid: () => crypto.randomUUID(), key: 'habitos.vista2', initial: () => ({ ...sampleState(dayOf(new Date())), boards: [sampleBoard], entries: [...sampleState(dayOf(new Date())).entries, sampleEntry(dayOf(new Date()))] }) });
+const store = createStore(kv, { uuid: () => crypto.randomUUID(), key: 'habitos.vista2', initial: () => ({ ...sampleState(dayOf(new Date())), boards: [sampleBoard], entries: [...sampleState(dayOf(new Date())).entries, sampleEntry(dayOf(new Date())), ...sampleMemories(dayOf(new Date()))] }) });
 // Quien ya tenía el ejemplo recibe también las secciones nuevas, una sola vez y sin tocar lo demás.
 if (raw && raw.includes('"00000000-0000-4000-8000-000000000001"') && !raw.includes('"boards":')) {
   const s = store.getState(), has = new Set(s.habits.map((h) => h.id));
@@ -49,6 +49,8 @@ if (raw && !kv.get('habitos.vista2.hoja')) {
   if (s.entries.some((e) => e.id === trip.id && !e.pages.length)) store.replace({ ...s, entries: s.entries.map((e) => (e.id === trip.id && !e.pages.length ? { ...e, pages: [samplePage] } : e)) });
 }
 kv.set('habitos.vista2.hoja', '1');
+// Los recuerdos llegaron después: el ejemplo recibe momentos de otras fechas, una sola vez y solo si sigue siendo el ejemplo.
+if (!kv.get('habitos.vista2.recuerdos')) { const s = store.getState(); if (raw && s.habits.some((h) => h.id.startsWith('00000000-0000-4000')) && !s.entries.some((e) => e.id.endsWith('000000000311'))) store.replace({ ...s, entries: [...s.entries, ...sampleMemories(dayOf(new Date()))] }); kv.set('habitos.vista2.recuerdos', '1'); }
 // Portada de ejemplo, solo si nadie le ha puesto otra.
 if (!kv.get('habitos.vista2.portada')) { const n = store.getState().notebooks.find((x) => x.id === '00000000-0000-4000-8000-000000000351'); if (n && !n.cover && !n.color) store.saveNotebook({ ...n, color: '#34507A', cover: 'ejemplo-monte' }); kv.set('habitos.vista2.portada', '1'); }
 // Los colores verdes se muestran como eran, en oscuro, la primera vez; después manda lo que la persona elija.

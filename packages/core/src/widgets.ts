@@ -24,6 +24,7 @@ const all: WidgetInfo[] = [
   { id: 'checkin', name: 'Cómo estás', about: 'Ánimo y energía', size: 'm', min: 4 },
   { id: 'line', name: 'Una línea al día', about: 'Nota de hoy y las más recientes', size: 'm', half: true },
   { id: 'journal', name: 'Diario', about: 'Tu entrada más reciente', size: 's', half: true },
+  { id: 'memory', name: 'Un día como hoy', about: 'Lo que escribiste en esta fecha', size: 's', half: true },
   { id: 'map', name: 'Mapa de constancia', about: 'Actividad de los últimos doce meses', size: 'l', min: 6 },
 ];
 export const WIDGETS = all.filter((w) => !w.hidden);

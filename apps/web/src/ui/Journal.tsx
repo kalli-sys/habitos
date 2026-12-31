@@ -6,6 +6,7 @@ import { useUi } from './context';
 import { EntryPage } from './EntryPage';
 import { Leaf } from './Ink';
 import { inkFiles, Shot } from './journal-parts';
+import { Memories } from './Memories';
 import { Pages, type Spot } from './Pages';
 import { BookCover, BookLock, NotebookSheet } from './Notebooks';
 import { PinLock, usePrivate } from './Pin';
@@ -15,7 +16,7 @@ import { Places, type PlacesView } from './Places';
 
 type View = { name: 'list' } | { name: 'page'; entry: Entry; isNew: boolean; leaf?: number };
 
-export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites' | 'places'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<false | 'text' | 'ink'> }) {
+export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites' | 'places' | 'memories'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<false | 'text' | 'ink'> }) {
   const { state, today } = useUi();
   const [view, setView] = useState<View>({ name: 'list' }), y = useRef(0), [spot] = useState<Spot>(() => ({ key: '', n: 0 })), [zone] = useState<PlacesView>(() => ({}));
   const back = () => { setView({ name: 'list' }); requestAnimationFrame(() => window.scrollTo(0, y.current)); };
@@ -30,6 +31,7 @@ export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favor
   useEffect(() => { const closed = was.current && !open; was.current = open; if (closed && shut) back(); }, [open, shut]);
   if (view.name === 'page') return <EntryPage key={place} start={view.entry} isNew={view.isNew} leaf={view.leaf} onBack={back} />;
   if (mode === 'places') return <Places view={zone} onOpen={read} />;
+  if (mode === 'memories') return <Memories spot={spot} onOpen={read} />;
   if (mode === 'photos') return <Photos spot={spot} onOpen={read} onWrite={() => write()} />;
   if (mode === 'favorites') return <Favorites spot={spot} onOpen={read} />;
   return <Entries spot={spot} onOpen={read} onWrite={write} />;

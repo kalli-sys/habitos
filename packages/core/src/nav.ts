@@ -38,7 +38,7 @@ export const TABS: Tab[] = [
     { id: 'entradas', label: 'Entradas', hint: 'Lo que quieres recordar.' },
     { id: 'fotografias', label: 'Fotos', hint: 'Las fotos de tus entradas, por mes.' },
     { id: 'lugares', label: 'Mapa', hint: 'Dónde escribiste y a dónde saliste.' },
-    { id: 'recuerdos', label: 'Recuerdos', phase: 13, about: 'Un día como hoy, resúmenes de cada mes y recopilaciones de tus viajes.' },
+    { id: 'recuerdos', label: 'Recuerdos', hint: 'Lo que viviste, para volver a verlo.' },
     { id: 'favoritos', label: 'Favoritos', hint: 'Los momentos que marcaste con el corazón.' },
   ] },
 ];

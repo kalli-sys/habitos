@@ -1,4 +1,4 @@
-import { addDays, emptySheet, newEntry, sampleState, type InkPage, type InkSheet, type Board, type DayKey } from '@habitos/core';
+import { addDays, emptySheet, monthsBefore, newEntry, sampleState, type InkPage, type InkSheet, type Board, type DayKey } from '@habitos/core';
 
 const svg = (w: number, h: number, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 /** Ilustraciones de ejemplo: ocupan el lugar de las fotos de la persona. */
@@ -32,4 +32,12 @@ export const sampleEntry = (today: DayKey) => newEntry(id(304), addDays(today, -
   title: 'Fin de semana junto al mar', text: 'Salimos temprano y llegamos con el sol. **Todo se sintió más lento.**', photos: ['ejemplo-mar', 'ejemplo-monte'], pages: [samplePage], mood: 5, place: 'Costa de Oaxaca', geo: { lat: 15.8610, lng: -97.0720 }, tags: ['Viajes'], notebook: '00000000-0000-4000-8000-000000000351',
   at: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z',
 });
+/** Momentos de otras fechas, para que Recuerdos tenga algo que mostrar. */
+export const sampleMemories = (today: DayKey) => [
+  newEntry(id(311), monthsBefore(today, 12), { title: 'Cerramos el año en la montaña', text: 'Subimos temprano. Arriba no había señal y nadie la extrañó.', photos: ['ejemplo-monte'], mood: 5, place: 'Valle de Bravo', geo: { lat: 19.1951, lng: -100.1331 }, tags: ['Viajes'], favorite: true }),
+  newEntry(id(312), monthsBefore(today, 1), { title: 'La casa por fin huele a café', text: 'Acomodamos los libros y abrimos todas las ventanas.', photos: ['ejemplo-casa'], mood: 4, place: 'Coyoacán', tags: ['Casa'] }),
+  newEntry(id(313), addDays(monthsBefore(today, 1), -9), { text: 'Terminé el libro que llevaba meses en la mesa. Me gustó más el camino que el final.', mood: 4 }),
+  newEntry(id(314), addDays(monthsBefore(today, 3), 2), { title: 'Primera vez en Guanajuato', text: 'Nos perdimos en los callejones a propósito.', photos: ['ejemplo-casa', 'ejemplo-monte'], mood: 5, place: 'Guanajuato', geo: { lat: 21.0190, lng: -101.2574 }, tags: ['Viajes'], favorite: true }),
+  newEntry(id(315), addDays(monthsBefore(today, 3), 3), { title: 'Desayuno en la plaza', text: 'Pan dulce, dos cafés y ninguna prisa.', mood: 5, place: 'Guanajuato', geo: { lat: 21.0170, lng: -101.2530 }, tags: ['Viajes'] }),
+].map((e) => ({ ...e, at: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' }));
 export const sampleRoutines = sampleState('2026-12-25').routines;
