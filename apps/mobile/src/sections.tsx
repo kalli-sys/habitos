@@ -14,6 +14,7 @@ import { Sheet, useCloseSheet } from './Sheet';
 import { store } from './storage';
 import { Bar, Big, Card, Chip, Small, Pad, Panel, s, tap, Text, Title, useUi } from './ui';
 import { Pages } from './Pages';
+import { RaceCards } from './Races';
 
 const useGo = () => {
   const router = useRouter();
@@ -168,6 +169,7 @@ export function Stats() {
         <View style={{ flex: 1, gap: 18, flexDirection: roomy ? 'row' : 'column' }}>
           {figure('Racha', st.current, streakText(st.current, st.unit).split(' ')[1]!, st.best ? st.current / st.best : 0, st.best > st.current ? `La mejor: ${streakText(st.best, st.unit)}` : st.best ? 'Es tu mejor racha' : 'Empieza hoy')}
           {figure('Completados', now.done, now.due ? `de ${now.due}` : '', (now.pct ?? 0) / 100, by === null ? '' : by ? <><Text size={13.5} style={{ color: by > 0 ? c.label : c.ink2 }}>{by > 0 ? '+' : '−'}{Math.abs(by)}</Text> {Math.abs(by) === 1 ? 'punto' : 'puntos'} que el mes anterior</> : 'Igual que el mes anterior')}</View></Card>
+      {!one && <RaceCards />}
       <Panel title={capital(formatDay(month, { month: 'long', year: 'numeric' }))}>
         <View style={s.row}><Pad label="‹ Anterior" name="Mes anterior" onPress={() => setMonth(monthStart(last))} style={{ flex: 1 }} /><Pad label="Siguiente ›" name="Mes siguiente" disabled={end >= today} onPress={() => setMonth(addDays(end, 1))} style={{ flex: 1 }} /></View>
         {one ? <View><View style={{ flexDirection: 'row' }}>{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <Small key={i} style={{ width: `${100 / 7}%`, textAlign: 'center' }}>{d}</Small>)}</View><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{Array.from({ length: weekday(month) }, (_, i) => <View key={i} style={{ width: `${100 / 7}%` }} />)}

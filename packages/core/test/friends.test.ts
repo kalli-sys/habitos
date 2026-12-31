@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFriendLink, createStore, emptyState, noteDay, NOTHING, notesIn, opensAt, ownShared, readCircle, readCode, sampleState, sharedOf, sharedSchema, showCode, twin, type FriendApi } from '../src';
+import { createFriendLink, createStore, emptyState, ANY, noteDay, NOTHING, raceScore, raceText, racesOf, standings, type Race, notesIn, opensAt, ownShared, readCircle, readCode, sampleState, sharedOf, sharedSchema, showCode, twin, type FriendApi } from '../src';
 import { demoFriends } from '../src/friends-demo';
 
 const box = () => { const m = new Map<string, string>(); return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => void m.set(k, v) }; };
@@ -28,6 +28,23 @@ describe('amigos', () => {
   it('no manda datos de otra cuenta ni a medio sincronizar', async () => {
     let ok = true; const { link, api, store, calls } = open(() => ok); await link.start(api, 'yo'); const id = link.status.circle!.friends[0]!.id; await link.share(id, { ...NOTHING, summary: true }); ok = false;
     store.replace(emptyState()); await link.refresh(); expect(calls).toHaveLength(1); await expect(link.share(id, { ...NOTHING, sleep: true })).rejects.toThrow('sincronizarse'); link.stop(); await expect(link.ask('ABCDEFGH')).rejects.toThrow('cuenta');
+  });
+  it('la racha del reto cuenta solo sus días y respeta descansos y lo pendiente', () => {
+    const store = createStore(box(), { uuid: () => crypto.randomUUID(), now, initial: emptyState }), base = full.habits.find((h) => h.name === 'Leer')!, h = { ...base, start: '2026-12-01', schedules: [{ ...base.schedules[0]!, from: '2026-12-01', rule: { type: 'weekdays' as const, days: [0, 1, 2, 3, 4] } }], pauses: [{ from: '2026-12-22', to: '2026-12-22' }] }; store.saveHabit(h);
+    const r = { starts: '2026-12-17', ends: '2027-01-15' }, mark = (...d: number[]) => d.forEach((x) => store.setDay(h.id, `2026-12-${x}`, 99)), score = (p = h.id) => raceScore(store.getState(), p, r, today);
+    mark(14, 15, 16); expect(score()).toMatchObject({ run: 0, best: 0 }); mark(17, 18, 21, 23, 24, 25); expect(score()).toMatchObject({ run: 0, best: 6 }); mark(28, 29, 30); expect(score()).toEqual({ day: today, run: 9, best: 9 }); mark(31); expect(score()).toMatchObject({ run: 10 }); expect(score(ANY)).toMatchObject({ best: 10 }); expect(score('otro')).toBeNull();
+    expect(raceScore(store.getState(), h.id, { starts: '2026-12-17', ends: '2026-12-18' }, today)).toEqual({ day: '2026-12-18', run: 2, best: 2 });
+  });
+  it('ordena, empata y nunca señala a quien va atrás', () => {
+    const p = (name: string, best: number, me = false) => ({ id: name, name, me, joined: true, score: { day: today, run: best, best } }), r = (...people: Race['people']): Race => ({ id: 'r', name: 'R', starts: '2026-12-20', ends: '2027-01-02', by: 'Ana', joined: true, people });
+    expect(standings(r(p('A', 3), p('B', 5), p('C', 3), { ...p('D', 9), joined: false })).map((x) => [x.name, x.place])).toEqual([['B', 1], ['A', 2], ['C', 2]]);
+    expect(raceText(r(p('Yo', 5, true), p('B', 2)), today)).toBe('Vas adelante, con 5 días'); expect(raceText(r(p('Yo', 1, true), p('B', 2)), today)).toBe('Va adelante B, con 2 días'); expect(raceText(r(p('Yo', 1, true), p('B', 1)), '2027-01-03')).toBe('Empate, con 1 día'); expect(raceText(r(p('Yo', 0, true), p('B', 0)), today)).toContain('nadie');
+    expect(racesOf([{ ...r(), id: 'fin', ends: '2026-12-30' }, r(), { ...r(), id: 'inv', joined: false }, { ...r(), id: 'vieja', joined: false, ends: '2026-12-01' }], today).map((x) => x.id)).toEqual(['inv', 'r', 'fin']);
+  });
+  it('crea un reto, acepta otro y manda su racha', async () => {
+    const { link, api, store } = open(); await link.start(api, 'yo'); const c = () => link.status.circle!, mine = (id: string) => c().races.find((r) => r.id === id)?.people.find((p) => p.me)?.score, [a, b] = racesOf(c().races, today); expect(a!.joined).toBe(false); expect(a!.people.every((p) => !p.score)).toBe(true); expect(mine(b!.id)?.best).toBeGreaterThan(0);
+    await link.joinRace(a!.id, full.habits[0]!.id); expect(mine(a!.id)?.day).toBe(today); await link.race({ id: 'n', name: 'Nuevo', starts: today, ends: '2027-01-06', pick: ANY, people: [c().friends[0]!.id] }); expect(mine('n')).toBeTruthy();
+    const before = mine('n')!.run; full.habits.forEach((h) => store.setDay(h.id, today, null)); await link.refresh(); expect(mine('n')!.run).toBe(0); expect(before).toBeLessThanOrEqual(1); await link.leaveRace('n'); expect(mine('n')).toBeUndefined(); link.stop();
   });
   it('acepta, escribe, abre y retira', async () => {
     const { link, api, kv, store } = open(); await link.start(api, 'yo'); const c = () => link.status.circle!, mateo = c().friends.find((f) => f.state === 'asks')!; await link.answer(mateo.id, true);

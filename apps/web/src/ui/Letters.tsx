@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookHeart, Mail, MailOpen, PenLine, Send, Users, X } from 'lucide-react';
-import { addDays, formatDay, friendNoteEntry, letterDates, letterEntry, letterEntryId, letterState, lettersOf, noteDay, notesIn, opensAt, readyLetters, waitText, type Entry, type FriendNote, type Letter } from '@habitos/core';
+import { addDays, formatDay, friendNoteEntry, letterDates, letterEntry, letterEntryId, letterState, lettersOf, noteDay, notesIn, opensAt, raceInvites, readyLetters, waitText, type Entry, type FriendNote, type Letter } from '@habitos/core';
 import { useUi } from './context';
 import { FriendsSheet, useFriends } from './Friends';
 import { Sheet } from './HabitDialogs';
@@ -86,9 +86,9 @@ function FromFriends() {
 }
 
 export function Letters({ onWrite }: { onWrite: (to?: string) => void }) {
-  const { state, today, host } = useUi(), { asks } = useFriends(), list = lettersOf(state.letters, today), [pick, setPick] = useState<Letter | null>(null), [people, setPeople] = useState(false);
+  const { state, today, host } = useUi(), { asks, status } = useFriends(), news = asks.length + raceInvites(status.circle?.races ?? [], today).length, list = lettersOf(state.letters, today), [pick, setPick] = useState<Letter | null>(null), [people, setPeople] = useState(false);
   return (
-    <><section className="letters"><div className="between"><h2>Cartas</h2><span className="lt-do">{host.friends !== undefined && <button className="btn" onClick={() => setPeople(true)}><Users size={17} strokeWidth={1.7} />Amigos{asks.length > 0 && <i aria-label={asks.length === 1 ? '1 solicitud' : `${asks.length} solicitudes`}>{asks.length}</i>}</button>}<button className="btn" onClick={() => onWrite()}><PenLine size={17} strokeWidth={1.7} />Escribir</button></span></div>
+    <><section className="letters"><div className="between"><h2>Cartas</h2><span className="lt-do">{host.friends !== undefined && <button className="btn" onClick={() => setPeople(true)}><Users size={17} strokeWidth={1.7} />Amigos{news > 0 && <i aria-label={news === 1 ? '1 pendiente' : `${news} pendientes`}>{news}</i>}</button>}<button className="btn" onClick={() => onWrite()}><PenLine size={17} strokeWidth={1.7} />Escribir</button></span></div>
       {list.length ? <Pages items={list} label="cartas">{(shown) => <ul>{shown.map((l) => { const s = letterState(l, today), I = s === 'opened' ? MailOpen : Mail; return <li key={l.id}><button data-s={s} onClick={() => setPick(l)}><I size={24} strokeWidth={1.4} aria-hidden /><span><b>{l.title || (s === 'opened' ? 'Carta leída' : 'Carta sellada')}</b><small>{s === 'opened' ? `Escrita el ${long(l.written)}` : s === 'ready' ? 'Ya puedes abrirla' : `${waitText(l.opens, today)}, se abre el ${long(l.opens)}`}</small></span></button></li>; })}</ul>}</Pages>
         : <button className="card lt-first" onClick={() => onWrite()}><Envelope /><span><b>Escribe hoy, léela después</b><small>Elige el día en que se abrirá. Mientras tanto queda sellada.</small></span></button>}
       <FromFriends />

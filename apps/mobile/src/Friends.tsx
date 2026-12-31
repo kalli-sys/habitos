@@ -5,6 +5,7 @@ import { friendLink, sb } from './cloud';
 import { WeekLine } from './marks';
 import { Pages } from './Pages';
 import { streakText } from './panels';
+import { Races } from './Races';
 import { Button, Field, Inset, InsetRow, Pad, s, Small, success, tap, Text, Title, useUi } from './ui';
 
 export function useFriends() {
@@ -13,15 +14,15 @@ export function useFriends() {
 }
 export const demo = process.env.EXPO_PUBLIC_DEMO_FRIENDS === '1';
 const long = (d: string) => formatDay(d, { day: 'numeric', month: 'long', year: 'numeric' }), firstName = (n: string) => n.split(/\s+/)[0]!;
-function useTask() { const [busy, setBusy] = useState(false), [error, setError] = useState(''); return { busy, error, setError, run: async (f: () => Promise<unknown>): Promise<boolean> => { setBusy(true); setError(''); try { await f(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); } } }; }
-const Bad = ({ children }: { children: string }) => { const { c } = useUi(); return children ? <Text accessibilityRole="alert" size={15} style={{ color: c.bad }}>{children}</Text> : null; };
-const Quiet = ({ label, bad, onPress }: { label: string; bad?: boolean; onPress: () => void }) => { const { c } = useUi(); return <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text size={15.5} style={{ color: bad ? c.bad : c.ink2, textDecorationLine: 'underline' }}>{label}</Text></Pressable>; };
+export function useTask() { const [busy, setBusy] = useState(false), [error, setError] = useState(''); return { busy, error, setError, run: async (f: () => Promise<unknown>): Promise<boolean> => { setBusy(true); setError(''); try { await f(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); } } }; }
+export const Bad = ({ children }: { children: string }) => { const { c } = useUi(); return children ? <Text accessibilityRole="alert" size={15} style={{ color: c.bad }}>{children}</Text> : null; };
+export const Quiet = ({ label, bad, onPress }: { label: string; bad?: boolean; onPress: () => void }) => { const { c } = useUi(); return <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text size={15.5} style={{ color: bad ? c.bad : c.ink2, textDecorationLine: 'underline' }}>{label}</Text></Pressable>; };
 function Person({ name, note, children }: { name: string; note?: string; children?: ReactNode }) {
   const { c } = useUi();
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 9 }}><View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: c.key }}><Text>{[...name][0]?.toLocaleUpperCase('es')}</Text></View><View style={{ flexGrow: 1, flexBasis: 130, flexShrink: 1 }}><Text>{name}</Text>{note && <Text size={14} style={{ color: c.ink3 }}>{note}</Text>}</View>{children && <View style={{ flexDirection: 'row', gap: 8 }}>{children}</View>}</View>;
 }
 
-export function Friends({ onPick }: { onPick: (id: string) => void }) {
+export function Friends({ onPick, onRace, onNew }: { onPick: (id: string) => void; onRace: (id: string) => void; onNew: () => void }) {
   const { c } = useUi(), { link, status, friends, asks } = useFriends(), [text, setText] = useState(''), [note, setNote] = useState(''), [sure, setSure] = useState(false), t = useTask(), me = status.circle?.me, sent = status.circle?.friends.filter((f) => f.state === 'sent') ?? [];
   useEffect(() => { void link?.refresh(); }, [link]);
   if (!link) return <Text dim>{sb ? 'Para tener tu ID y agregar amigos, entra a tu cuenta desde Ajustes.' : 'Tu ID y tus amigos aparecerán aquí cuando esta app esté conectada a la nube. Mientras tanto, todo lo tuyo se queda en este dispositivo.'}</Text>;
@@ -33,6 +34,7 @@ export function Friends({ onPick }: { onPick: (id: string) => void }) {
     <View style={{ gap: 12 }}><View style={{ flexDirection: 'row' }}><Field label="ID de tu amigo" value={text} maxLength={80} autoCapitalize="characters" autoCorrect={false} autoComplete="off" placeholder="XXXX-XXXX" onChangeText={(x) => { setText(x); t.setError(''); }} onSubmitEditing={() => void add()} /></View><Button label="Agregar" disabled={t.busy || !text.trim()} onPress={() => void add()} /><Bad>{t.error}</Bad>{note !== '' && <Text accessibilityLiveRegion="polite" size={15} style={{ color: c.label }}>{note}</Text>}</View>
     {asks.length > 0 && <Pages items={asks} label="solicitudes">{(shown) => <Inset title="Quieren ser tus amigos">{shown.map((f) => <Person key={f.id} name={f.name}><Pad lit label="Aceptar" name={`Aceptar a ${f.name}`} disabled={t.busy} onPress={() => void t.run(() => link.answer(f.id, true))} style={{ paddingHorizontal: 16 }} /><Pad label="Rechazar" name={`Rechazar a ${f.name}`} disabled={t.busy} onPress={() => void t.run(() => link.answer(f.id, false))} style={{ paddingHorizontal: 16 }} /></Person>)}</Inset>}</Pages>}
     {friends.length ? <Pages items={friends} label="amigos">{(shown) => <Inset title="Tus amigos">{shown.map((f) => <Pressable key={f.id} accessibilityRole="button" onPress={() => onPick(f.id)}><Person name={f.name} note={f.shares ? 'Comparte contigo' : 'Todavía no comparte nada'} /></Pressable>)}</Inset>}</Pages> : <Text dim>Comparte tu ID con alguien, o escribe el suyo arriba.</Text>}
+    <Races onPick={onRace} onNew={onNew} />
     {sent.length > 0 && <Pages items={sent} label="solicitudes enviadas">{(shown) => <Inset title="Solicitudes que enviaste">{shown.map((f) => <Person key={f.id} name={f.name}><Pad label="Cancelar" name={`Cancelar la solicitud a ${f.name}`} disabled={t.busy} onPress={() => void t.run(() => link.leave(f.id))} style={{ paddingHorizontal: 16 }} /></Person>)}</Inset>}</Pages>}
     {sure ? <View style={{ gap: 12 }}><Text>Tu ID actual dejará de servir para agregarte. Tus amigos se quedan.</Text><View style={s.wrap}><Button label="Cambiar ID" disabled={t.busy} onPress={() => void t.run(() => link.newCode()).then((ok) => { if (ok) { setSure(false); setNote('Tienes un ID nuevo.'); } })} /><Button label="Cancelar" onPress={() => setSure(false)} /></View></View> : <Quiet label="Cambiar mi ID" onPress={() => setSure(true)} />}
     <Bad>{status.error ?? ''}</Bad>
@@ -69,15 +71,15 @@ function Sharing({ f }: { f: Friend }) {
     <Bad>{t.error}</Bad><Text size={14.5} style={{ color: k.ink3, paddingHorizontal: 16 }}>{sharesNothing(c) ? 'Ahora no ve nada.' : 'Ve solo lo encendido, con su avance.'} Tu diario, tu ánimo y tus cartas nunca se comparten.</Text></View>;
 }
 
-export function FriendView({ f, back, onWrite }: { f: Friend; back: () => void; onWrite: () => void }) {
+export function FriendView({ f, back, onDare, onWrite }: { f: Friend; back: () => void; onDare: () => void; onWrite: () => void }) {
   const { status } = useFriends(), [sure, setSure] = useState(false), t = useTask(), sent = status.circle?.notes.filter((n) => n.mine && n.with === f.id) ?? [], x = f.shares;
   return <View style={{ gap: 26 }}>
-    <View style={[s.row, { justifyContent: 'space-between' }]}><Pad label="‹ Amigos" name="Volver a tus amigos" onPress={back} style={{ paddingHorizontal: 18 }} /><Pad lit label="Escribirle" onPress={onWrite} style={{ paddingHorizontal: 20 }} /></View>
+    <View style={[s.row, { justifyContent: 'space-between' }]}><Pad label="‹ Amigos" name="Volver a tus amigos" onPress={back} style={{ paddingHorizontal: 18 }} /><View style={[s.row, { gap: 8 }]}><Pad label="Retar" onPress={onDare} style={{ paddingHorizontal: 16 }} /><Pad lit label="Escribirle" onPress={onWrite} style={{ paddingHorizontal: 16 }} /></View></View>
     <Title size={30}>{f.name}</Title>
     {x && (x.summary || x.sleep !== undefined || x.habits.length > 0 || x.goals.length > 0) ? <Compare x={x} name={f.name} /> : <Text dim>{firstName(f.name)} todavía no comparte nada contigo.</Text>}
     <Sharing f={f} />
     {sent.length > 0 && <Pages items={sent} label="notas enviadas">{(shown) => <Inset title="Notas que le enviaste">{shown.map((n) => <SentNote key={n.id} n={n} />)}</Inset>}</Pages>}
-    {sure ? <View style={{ gap: 12 }}><Text>Dejarán de verse lo que comparten, y se retiran las notas sin abrir de los dos. ¿Quitar a {f.name}?</Text><View style={s.wrap}><Button danger label="Sí, quitar" disabled={t.busy} onPress={() => void t.run(() => friendLink.leave(f.id)).then((ok) => { if (ok) back(); })} /><Button label="Cancelar" onPress={() => setSure(false)} /></View><Bad>{t.error}</Bad></View> : <Quiet bad label="Quitar de mis amigos" onPress={() => setSure(true)} />}
+    {sure ? <View style={{ gap: 12 }}><Text>Dejarán de verse lo que comparten, y se retiran las notas sin abrir de los dos y cada quien sale de los retos que creó el otro. ¿Quitar a {f.name}?</Text><View style={s.wrap}><Button danger label="Sí, quitar" disabled={t.busy} onPress={() => void t.run(() => friendLink.leave(f.id)).then((ok) => { if (ok) back(); })} /><Button label="Cancelar" onPress={() => setSure(false)} /></View><Bad>{t.error}</Bad></View> : <Quiet bad label="Quitar de mis amigos" onPress={() => setSure(true)} />}
   </View>;
 }
 function SentNote({ n }: { n: FriendNote }) {

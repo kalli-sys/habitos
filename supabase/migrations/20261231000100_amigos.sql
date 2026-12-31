@@ -29,6 +29,18 @@ create table habitos.notes (
   gone_from boolean not null default false, gone_to boolean not null default false, check (sender <> recipient)
 );
 create index on habitos.notes (sender, sent); create index on habitos.notes (recipient, sent);
+-- Retos de racha. Cada quien elige qué cuenta para sí (`pick`, que solo ve su dueño) y su dispositivo manda el resultado.
+create table habitos.races (
+  id uuid primary key, creator uuid not null references habitos.people on delete cascade, name text not null check (char_length(btrim(name)) between 1 and 60),
+  starts date not null, ends date not null, made timestamptz not null default now(), check (ends > starts and ends <= starts + 366)
+);
+create table habitos.racers (
+  race uuid not null references habitos.races on delete cascade, person uuid not null references habitos.people on delete cascade, joined boolean not null default false,
+  pick text check (char_length(pick) <= 80), score jsonb check (score is null or (jsonb_typeof(score) = 'object' and octet_length(score::text) < 500)), primary key (race, person)
+);
+create index on habitos.racers (person); create index on habitos.races (creator);
+alter table habitos.races enable row level security; alter table habitos.racers enable row level security;
+revoke all on habitos.races, habitos.racers from public, anon, authenticated;
 alter table habitos.people enable row level security; alter table habitos.friends enable row level security;
 alter table habitos.shares enable row level security; alter table habitos.notes enable row level security;
 revoke all on habitos.people, habitos.friends, habitos.shares, habitos.notes from public, anon, authenticated;
@@ -74,7 +86,11 @@ begin
       select jsonb_build_object('id', n.id, 'with', p.user_id, 'name', p.name, 'mine', n.sender = me, 'opens', n.opens, 'sent', n.sent, 'ready', n.opens <= now(),
         'title', case when n.sender = me or n.opens <= now() then n.title else '' end, 'opened', case when n.recipient = me then n.opened end) as note
       from habitos.notes n join habitos.people p on p.user_id = case when n.sender = me then n.recipient else n.sender end
-      where (n.sender = me and not n.gone_from) or (n.recipient = me and not n.gone_to) order by n.sent desc limit 1000) x), '[]'));
+      where (n.sender = me and not n.gone_from) or (n.recipient = me and not n.gone_to) order by n.sent desc limit 1000) x), '[]'),
+    -- Quien aún no acepta ve quién participa, pero no cómo va cada quien.
+    'races', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'starts', r.starts, 'ends', r.ends, 'by', (select p.name from habitos.people p where p.user_id = r.creator), 'joined', m.joined, 'pick', m.pick,
+        'people', (select jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.name, 'me', p.user_id = me, 'joined', x.joined, 'score', case when m.joined and x.joined then x.score end) order by p.name) from habitos.racers x join habitos.people p on p.user_id = x.person where x.race = r.id)) order by r.ends desc)
+      from habitos.racers m join habitos.races r on r.id = m.race where m.person = me), '[]'));
 end $$;
 
 -- Solicitud con el ID de la otra persona. Devuelve qué pasó; el límite diario evita que alguien pruebe códigos.
@@ -110,6 +126,8 @@ begin
   delete from habitos.friends f where (f.a = me and f.b = them) or (f.a = them and f.b = me);
   delete from habitos.shares s where (s.owner = me and s.friend = them) or (s.owner = them and s.friend = me);
   delete from habitos.notes n where n.opened is null and ((n.sender = me and n.recipient = them) or (n.sender = them and n.recipient = me));
+  -- Cada quien sale de los retos que creó el otro.
+  delete from habitos.racers x using habitos.races r where r.id = x.race and ((r.creator = me and x.person = them) or (r.creator = them and x.person = me));
 end $$;
 
 -- Con `picked` vacío se deja de compartir.
@@ -153,6 +171,43 @@ begin
   delete from habitos.notes n where n.id = note and n.gone_from and n.gone_to;
 end $$;
 
+create function habitos.start_race(race_id uuid, race_name text, first_day date, last_day date, my_pick text, invited uuid[]) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := habitos.who(); them uuid;
+begin
+  if coalesce(cardinality(invited), 0) not between 1 and 20 then raise exception 'Elige de 1 a 20 amigos' using errcode = 'P0001'; end if;
+  if first_day not between current_date - 2 and current_date + 2 then raise exception 'Fecha no válida' using errcode = 'P0001'; end if;
+  if (select count(*) from habitos.races r where r.creator = me and r.ends >= current_date) >= 20 then raise exception 'Tienes muchos retos activos. Espera a que termine alguno.' using errcode = 'P0001'; end if;
+  insert into habitos.races (id, creator, name, starts, ends) values (race_id, me, btrim(race_name), first_day, last_day) on conflict (id) do nothing;
+  if not found then return; end if;
+  insert into habitos.racers (race, person, joined, pick) values (race_id, me, true, my_pick);
+  foreach them in array invited loop
+    perform 1 from habitos.friends f where f.accepted and ((f.a = me and f.b = them) or (f.a = them and f.b = me)) for share;
+    if not found then raise exception 'Solo puedes retar a tus amigos' using errcode = 'P0001'; end if;
+    insert into habitos.racers (race, person) values (race_id, them) on conflict do nothing;
+  end loop;
+end $$;
+create function habitos.join_race(race_id uuid, my_pick text) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := habitos.who();
+begin
+  update habitos.racers x set joined = true, pick = my_pick, score = null from habitos.races r where r.id = x.race and x.race = race_id and x.person = me and not x.joined and r.ends >= current_date - 1;
+  if not found then raise exception 'Este reto ya no está disponible' using errcode = 'P0001'; end if;
+end $$;
+-- Hay dos días de margen para que llegue lo último que cada quien registró.
+create function habitos.score_race(race_id uuid, result jsonb) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := habitos.who();
+begin
+  update habitos.racers x set score = result from habitos.races r where r.id = x.race and x.race = race_id and x.person = me and x.joined and r.ends >= current_date - 2;
+end $$;
+-- Rechazar, salir o quitar de la lista. El reto se borra cuando ya no queda nadie; si sale quien lo creó, se retiran las invitaciones sin responder.
+create function habitos.leave_race(race_id uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := habitos.who();
+begin
+  delete from habitos.racers x where x.race = race_id and x.person = me; if not found then return; end if;
+  delete from habitos.racers x using habitos.races r where r.id = race_id and x.race = r.id and r.creator = me and not x.joined;
+  delete from habitos.races r where r.id = race_id and not exists (select 1 from habitos.racers x where x.race = r.id and x.joined);
+end $$;
+
 revoke execute on all functions in schema habitos from public;
 grant execute on function habitos.join_friends(text, boolean), habitos.circle(), habitos.ask_friend(text), habitos.answer_friend(uuid, boolean), habitos.leave_friend(uuid),
-  habitos.share_with(uuid, jsonb, jsonb), habitos.send_note(uuid, uuid, text, text, timestamptz), habitos.read_note(uuid), habitos.drop_note(uuid) to authenticated;
+  habitos.share_with(uuid, jsonb, jsonb), habitos.send_note(uuid, uuid, text, text, timestamptz), habitos.read_note(uuid), habitos.drop_note(uuid),
+  habitos.start_race(uuid, text, date, date, text, uuid[]), habitos.join_race(uuid, text), habitos.score_race(uuid, jsonb), habitos.leave_race(uuid) to authenticated;

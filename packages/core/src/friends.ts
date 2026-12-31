@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addDays, dayOf, type DayKey } from './dates';
+import { addDays, dayOf, diffDays, type DayKey } from './dates';
 import { CLOUD_SCHEMA } from './cloud-supabase';
 import { stable } from './cloud';
 import { goalProgress } from './goals';
-import { activeDayStreak, consistency, progressOn, statusOn, streakOf } from './habits';
+import { activeDayStreak, consistency, dayIntensity, progressOn, statusOn, streakOf } from './habits';
 import { digest } from './obsidian';
 import { plainWords } from './quick';
 import { logIndex, type AppState, type Store } from './store';
@@ -42,6 +42,45 @@ const norm = (s: string) => plainWords(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(
 /** Lo propio que se llama igual, si existe. */
 export const twin = <T extends { name: string }>(list: T[], x: { name: string }): T | undefined => { const k = norm(x.name); return k ? list.find((y) => norm(y.name) === k) : undefined; };
 
+// Retos de racha --------------------------------------------------------------------------
+/** Qué cuenta para quien participa: cualquier hábito del día, o el identificador de uno suyo. */
+export const ANY = 'todos';
+export const scoreSchema = z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), run: count, best: count });
+export type Score = z.infer<typeof scoreSchema>;
+export interface Racer { id: string; name: string; me: boolean; joined: boolean; score?: Score }
+export interface Race { id: string; name: string; starts: DayKey; ends: DayKey; by: string; joined: boolean; pick?: string; people: Racer[] }
+/** Días seguidos dentro del reto. Igual que en el resto de la app: descansos, pausas y lo pendiente de hoy no rompen la racha ni la aumentan. null si ese hábito ya no existe. */
+export function raceScore(s: AppState, pick: string, r: Pick<Race, 'starts' | 'ends'>, today: DayKey): Score | null {
+  const idx = logIndex(s), h = s.habits.find((x) => x.id === pick), active = s.habits.filter((x) => !x.archived), last = r.ends < today ? r.ends : today; if (pick !== ANY && !h) return null;
+  let run = 0, best = 0;
+  for (let d = r.starts; d <= last; d = addDays(d, 1)) {
+    const st = h ? statusOn(h, idx, d, today) : null, v = h ? (st === 'completed' ? 1 : st === 'missed' || st === 'partial' ? 0 : null) : dayIntensity(active, idx, d, today);
+    if (v) best = Math.max(best, ++run); else if (v === 0 && d !== today) run = 0;
+  }
+  return { day: last, run, best };
+}
+/** De la mejor racha a la menor; con el mismo resultado se comparte el lugar. */
+export function standings(r: Race): (Racer & { place: number })[] {
+  const list = r.people.filter((p) => p.joined).sort((a, b) => (b.score?.best ?? 0) - (a.score?.best ?? 0) || (b.score?.run ?? 0) - (a.score?.run ?? 0) || a.name.localeCompare(b.name, 'es'));
+  return list.map((p) => ({ ...p, place: 1 + list.filter((x) => (x.score?.best ?? 0) > (p.score?.best ?? 0)).length }));
+}
+export const raceOver = (r: Pick<Race, 'ends'>, today: DayKey) => r.ends < today;
+const days = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
+export const raceTime = (r: Pick<Race, 'ends'>, today: DayKey) => (raceOver(r, today) ? 'Terminó' : r.ends === today ? 'Termina hoy' : diffDays(r.ends, today) === 1 ? 'Falta un día' : `Faltan ${diffDays(r.ends, today)} días`);
+/** Una línea sobre cómo va. Habla de quien va adelante, nunca de quien va atrás. */
+export function raceText(r: Race, today: DayKey): string {
+  const all = standings(r), first = all.filter((p) => p.place === 1), best = first[0]?.score?.best ?? 0, over = raceOver(r, today), names = (l: Racer[]) => l.map((p) => (p.me ? 'tú' : p.name)).join(' y ');
+  if (!best) return over ? 'Terminó sin rachas registradas' : 'Todavía nadie empieza su racha';
+  if (first.length === all.length && all.length > 1) return `Empate, con ${days(best)}`;
+  if (first.length > 2) return `${first.length} personas comparten el primer lugar, con ${days(best)}`;
+  if (first.length === 2) return `${over ? 'Ganaron' : 'Van adelante'} ${names(first)}, con ${days(best)}`;
+  return first[0]!.me ? `${over ? 'Ganaste' : 'Vas adelante'}, con ${days(best)}` : `${over ? 'Ganó' : 'Va adelante'} ${first[0]!.name}, con ${days(best)}`;
+}
+/** Primero las invitaciones, luego los que siguen y al final los terminados. */
+export const racesOf = (list: Race[], today: DayKey) => { const rank = (r: Race) => (raceOver(r, today) ? 2 : r.joined ? 1 : 0); return list.filter((r) => r.joined || !raceOver(r, today)).sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? (a.ends < b.ends ? 1 : -1) : a.ends < b.ends ? -1 : 1)); };
+export const raceInvites = (list: Race[], today: DayKey) => list.filter((r) => !r.joined && !raceOver(r, today));
+export const RACE_SPANS = [{ label: '1 semana', days: 7 }, { label: '2 semanas', days: 14 }, { label: '1 mes', days: 30 }, { label: '3 meses', days: 90 }];
+
 // ID ------------------------------------------------------------------------------------
 /** Como se muestra: K7MP-2QXR. */
 export const showCode = (c: string) => (c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c);
@@ -53,7 +92,7 @@ export const inviteText = (code: string) => `Agrégame en Habitos. Mi ID es ${sh
 export interface Friend { id: string; name: string; state: 'friend' | 'sent' | 'asks'; mine: Choice; shares?: Shared }
 /** `title` llega vacío mientras no se pueda abrir. El texto se pide aparte. */
 export interface FriendNote { id: string; with: string; name: string; mine: boolean; title: string; opens: string; sent: string; ready: boolean; opened?: string }
-export interface Circle { me: { code: string; name: string } | null; friends: Friend[]; notes: FriendNote[] }
+export interface Circle { me: { code: string; name: string } | null; friends: Friend[]; notes: FriendNote[]; races: Race[] }
 export type AskResult = 'sent' | 'friend' | 'already' | 'self' | 'none' | 'many';
 export const askText: Record<AskResult, string> = { sent: 'Solicitud enviada. Cuando la acepte aparecerá aquí.', friend: 'Ya son amigos.', already: 'Ya son amigos.', self: 'Ese es tu propio ID.', none: 'No encontramos ese ID. Revisa que esté completo.', many: 'Hiciste muchos intentos hoy. Prueba de nuevo mañana.' };
 export interface FriendApi {
@@ -67,13 +106,18 @@ export interface FriendApi {
   send(n: { id: string; to: string; title: string; text: string; opens?: string }): Promise<void>;
   read(id: string): Promise<string>;
   drop(id: string): Promise<void>;
+  race(r: { id: string; name: string; starts: DayKey; ends: DayKey; pick: string; people: string[] }): Promise<void>;
+  joinRace(id: string, pick: string): Promise<void>;
+  score(id: string, s: Score): Promise<void>;
+  leaveRace(id: string): Promise<void>;
 }
 const circleSchema = z.object({
   me: z.object({ code: z.string().max(20), name: z.string().max(60) }).nullable(),
   friends: z.array(z.object({ id: z.string(), name: z.string().max(60), state: z.enum(['friend', 'sent', 'asks']), mine: choiceSchema.nullish().catch(null), shares: sharedSchema.nullish().catch(null) })),
   notes: z.array(z.object({ id: z.string(), with: z.string(), name: z.string().max(60), mine: z.boolean(), title: z.string().max(120), opens: z.string(), sent: z.string(), ready: z.boolean(), opened: z.string().nullish() })),
+  races: z.array(z.object({ id: z.string(), name: z.string().max(60), starts: z.string(), ends: z.string(), by: z.string().max(60), joined: z.boolean(), pick: z.string().nullish(), people: z.array(z.object({ id: z.string(), name: z.string().max(60), me: z.boolean(), joined: z.boolean(), score: scoreSchema.nullish().catch(null) })) })).default([]),
 });
-export const readCircle = (v: unknown): Circle => { const c = circleSchema.parse(v), who = (n: string) => n.trim() || 'Sin nombre'; return { me: c.me, friends: c.friends.map((f) => ({ ...f, name: who(f.name), mine: f.mine ?? NOTHING, shares: f.shares ?? undefined })), notes: c.notes.map((n) => ({ ...n, name: who(n.name), opened: n.opened ?? undefined })) }; };
+export const readCircle = (v: unknown): Circle => { const c = circleSchema.parse(v), who = (n: string) => n.trim() || 'Sin nombre'; return { me: c.me, friends: c.friends.map((f) => ({ ...f, name: who(f.name), mine: f.mine ?? NOTHING, shares: f.shares ?? undefined })), notes: c.notes.map((n) => ({ ...n, name: who(n.name), opened: n.opened ?? undefined })), races: c.races.map((r) => ({ ...r, by: who(r.by), pick: r.pick ?? undefined, people: r.people.map((p) => ({ ...p, name: who(p.name), score: p.score ?? undefined })) })) }; };
 
 export function supabaseFriends(sb: SupabaseClient): FriendApi {
   const db = sb.schema(CLOUD_SCHEMA);
@@ -87,6 +131,7 @@ export function supabaseFriends(sb: SupabaseClient): FriendApi {
   return {
     join: (my_name, fresh = false) => call('join_friends', { my_name, fresh }), circle: () => call('circle'), ask: (their_code) => call('ask_friend', { their_code }), answer: (them, yes) => call('answer_friend', { them, yes }), leave: (them) => call('leave_friend', { them }),
     share: (them, picked, content) => call('share_with', { them, picked, content }), send: (n) => call('send_note', { note: n.id, them: n.to, note_title: n.title, note_body: n.text, opens_at: n.opens ?? null }), read: (note) => call('read_note', { note }), drop: (note) => call('drop_note', { note }),
+    race: (r) => call('start_race', { race_id: r.id, race_name: r.name, first_day: r.starts, last_day: r.ends, my_pick: r.pick, invited: r.people }), joinRace: (race_id, my_pick) => call('join_race', { race_id, my_pick }), score: (race_id, result) => call('score_race', { race_id, result }), leaveRace: (race_id) => call('leave_race', { race_id }),
   };
 }
 
@@ -117,6 +162,13 @@ export function createFriendLink(store: Store, kv: { get(k: string): string | nu
       const data = sharedOf(store.getState(), f.mine, today()), print = digest(stable(data)); if (sent[f.id] === print) continue;
       await a.share(f.id, f.mine, data); if (!live()) return; sent[f.id] = print; keep();
     }
+    let moved = false;
+    for (const r of status.circle?.races ?? []) {
+      if (!r.joined || !r.pick || diffDays(today(), r.ends) > 1) continue;
+      const score = raceScore(store.getState(), r.pick, r, today()), had = r.people.find((p) => p.me)?.score; if (!score || (had && had.run === score.run && had.best === score.best && had.day === score.day)) continue;
+      await a.score(r.id, score); if (!live()) return; moved = true;
+    }
+    if (moved) await load(a, live);
   }
   const act = <T,>(f: (a: FriendApi) => Promise<T>) => queue(async (a, live) => { const r = await f(a); try { await load(a, live); } catch { /* lo pedido sí se hizo; la lista se pone al día después */ } return r; });
   const refresh = () => (api ? queue(async (a, live) => { try { const name = store.getState().settings.name; if (!status.circle?.me || status.circle.me.name !== name.trim()) await a.join(name); await load(a, live); await publish(a, live); } catch (x) { if (live()) set({ error: (x as Error).message }); } }).catch(() => {}) : Promise.resolve());
@@ -139,6 +191,7 @@ export function createFriendLink(store: Store, kv: { get(k: string): string | nu
     leave: (id: string) => act(async (a) => { await a.leave(id); delete sent[id]; }),
     share: (id: string, c: Choice) => { if (o.safe && !o.safe() && !sharesNothing(c)) return Promise.reject(new Error('Espera a que termine de sincronizarse tu cuenta.')); return act(async (a) => { const none = sharesNothing(c), data = none ? null : sharedOf(store.getState(), c, today()); await a.share(id, none ? null : c, data); if (data) sent[id] = digest(stable(data)); else delete sent[id]; }); },
     send: (n: Parameters<FriendApi['send']>[0]) => act((a) => a.send(n)), read: (id: string) => act((a) => a.read(id)), drop: (id: string) => act((a) => a.drop(id)),
+    race: async (r: Parameters<FriendApi['race']>[0]) => { await act((a) => a.race(r)); await refresh(); }, joinRace: async (id: string, pick: string) => { await act((a) => a.joinRace(id, pick)); await refresh(); }, leaveRace: (id: string) => act((a) => a.leaveRace(id)),
   };
 }
 export type FriendLink = ReturnType<typeof createFriendLink>;

@@ -11,6 +11,7 @@ import { streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
 import { DayList, DayStrip, Fold, Panel, Starter } from './panels';
 import { Routines } from './Routines';
+import { RaceCards } from './Races';
 import { Pages } from './Pages';
 
 /** Los hábitos del día, las rutinas y la lista completa, en una sola pantalla. */
@@ -70,6 +71,7 @@ export function Stats() {
         <dl><div><dt>Racha</dt><dd>{st.current}<small>{streakText(st.current, st.unit).split(' ')[1]}</small></dd><i className="thin" aria-hidden><b style={{ width: `${st.best ? Math.min(100, (st.current / st.best) * 100) : 0}%` }} /></i><p>{st.best > st.current ? `La mejor: ${streakText(st.best, st.unit)}` : st.best ? 'Es tu mejor racha' : 'Empieza hoy'}</p></div>
           <div><dt>Completados</dt><dd>{now.done}{now.due > 0 && <small>de {now.due}</small>}</dd><i className="thin" aria-hidden><b style={{ width: `${a ?? 0}%` }} /></i>{a !== null && b !== null && <p>{a === b ? 'Igual que el mes anterior' : <><em data-up={a > b}>{a > b ? '+' : '−'}{Math.abs(a - b)}</em> {Math.abs(a - b) === 1 ? 'punto' : 'puntos'} que el mes anterior</>}</p>}</div></dl>
       </section>
+      {!one && <RaceCards />}
       <section className="card">
         <header><h2 className="cap">{formatDay(month, { month: 'long', year: 'numeric' })}</h2><span className="row">
           <button className="icon-btn" aria-label="Mes anterior" onClick={() => setMonth(monthStart(addDays(month, -1)))}><ChevronLeft size={20} /></button>

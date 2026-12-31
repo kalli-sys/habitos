@@ -96,6 +96,7 @@ Cada cuenta tiene un ID de ocho caracteres. Con él se envía una solicitud; al 
 
 - Lógica en `packages/core/src/friends.ts`; reglas en `supabase/migrations/20261231000100_amigos.sql`. Nadie lee esas tablas directamente: todo pasa por funciones que revisan quién pregunta. El servidor no entrega el texto ni el título de una nota antes de su fecha.
 - Un amigo recibe una copia con resultados, preparada en el dispositivo del dueño; nunca los registros, el diario ni el ánimo.
+- Retos de racha (`races` en la misma migración): se invita a uno o varios amigos, cada quien elige qué hábito cuenta para sí y gana la mejor racha dentro de las fechas. Descansos y pausas no la rompen. Cada dispositivo calcula y manda la suya, con dos días de margen al terminar. También se ven en Hábitos › Estadísticas.
 - Necesita la nube encendida. La vista previa usa amigos de ejemplo (`friends-demo.ts`); en móvil, `EXPO_PUBLIC_DEMO_FRIENDS=1` hace lo mismo solo para revisar pantallas.
 - No hay notificaciones: la nota aparece en Inicio y en Cartas al abrir la app.
 
