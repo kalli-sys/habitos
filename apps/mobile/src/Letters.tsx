@@ -103,11 +103,8 @@ export function Letters() {
     </View>
   );
 }
-/** Arriba del diario, junto a Ajustes: no ocupa un renglón. */
-export function LettersButton() {
-  const { state, today, c } = useUi(), router = useRouter(), { status } = useFriends(), n = readyLetters(state.letters, today).length + (status.circle?.notes ?? []).filter((x) => !x.mine && x.ready && !x.opened).length;
-  return <Pressable accessibilityRole="button" accessibilityLabel={n ? `Cartas, ${n} sin abrir` : 'Cartas'} onPress={() => router.push('/cartas')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 13, paddingRight: n ? 11 : 16, borderRadius: 22, backgroundColor: c.key, boxShadow: c.lift, opacity: pressed ? 0.7 : 1 })}><Mail size={18} strokeWidth={1.6} color={c.ink2} /><Text size={15.5} maxFontSizeMultiplier={1.2}>Cartas</Text>{n > 0 && <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: c.glow }}><Text size={12} maxFontSizeMultiplier={1.1} style={{ color: c.onOk, lineHeight: 16 }}>{n}</Text></View>}</Pressable>;
-}
+/** Cartas y notas que ya se pueden abrir y nadie ha leído. */
+export const useUnread = () => { const { state, today } = useUi(), { status } = useFriends(); return readyLetters(state.letters, today).length + (status.circle?.notes ?? []).filter((x) => !x.mine && x.ready && !x.opened).length; };
 /** En Inicio aparece solo el día en que una carta se puede abrir, o cuando llega la nota de un amigo. */
 export function LetterNotice() {
   const { state, today } = useUi(), { status } = useFriends(), l = readyLetters(state.letters, today)[0], n = notesIn(status.circle?.notes ?? []).find((x) => x.ready && !x.opened), [id, setId] = useState(''), [note, setNote] = useState<FriendNote | null>(null);

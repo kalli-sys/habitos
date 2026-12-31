@@ -36,6 +36,7 @@ export const TABS: Tab[] = [
   ] },
   { id: 'diario', label: 'Diario', area: 'journal', subs: [
     { id: 'entradas', label: 'Entradas', hint: 'Lo que quieres recordar.' },
+    { id: 'cartas', label: 'Cartas', hint: 'Escribe hoy, para leerlo después.' },
     { id: 'fotografias', label: 'Fotos', hint: 'Las fotos de tus entradas, por mes.' },
     { id: 'lugares', label: 'Mapa', hint: 'Dónde escribiste y a dónde saliste.' },
     { id: 'recuerdos', label: 'Recuerdos', hint: 'Lo que viviste, para volver a verlo.' },

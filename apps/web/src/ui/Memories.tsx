@@ -31,10 +31,10 @@ export function Memories({ spot, onOpen }: { spot: Spot; onOpen: (id: string) =>
   const open = (m: Memory) => setShow({ name: m.kind === 'month' ? `${m.title} ${m.note}` : m.title, slides: storyOf(m, state, idx, today) });
   return (
     <div className="memories">
-      <ThisDay onOpen={onOpen} />
       {year && <section className="card mem-year"><div><p className="muted">{today.slice(5) < '12-15' && year === Number(today.slice(0, 4)) ? 'Lo que llevas de' : 'Tu año'}</p><h2>{year}</h2></div>
         <div className="mem-year-do"><button className="btn accent" onClick={() => playYear(year)}><Play size={17} fill="currentColor" strokeWidth={0} aria-hidden />Ver resumen</button><button className="btn" onClick={() => setPick(true)}><SlidersHorizontal size={17} strokeWidth={1.7} aria-hidden />Qué incluir</button></div>
         {years.length > 1 && <div className="chips" role="group" aria-label="Años anteriores">{years.slice(1, 13).map((y) => <button key={y} className="chip" onClick={() => playYear(y)}>{y}</button>)}</div>}</section>}
+      <ThisDay onOpen={onOpen} />
       <section className="mem-all"><h2>Meses y salidas</h2>
         {list.length ? <Pages items={list} label="recopilaciones" filter="recuerdos" spot={spot}>{(shown) => <ul className="mem-grid">{shown.map((m) => <li key={m.kind + m.id}><button data-photo={m.photos.length > 0} onClick={() => open(m)}><Cover id={m.photos[0]} /><span><b>{m.title}</b><small>{m.note}</small></span><i aria-hidden><Play size={15} fill="currentColor" strokeWidth={0} /></i></button></li>)}</ul>}</Pages>
           : <p className="muted">Con dos entradas en un mes, o una con foto, se arma aquí su recopilación.</p>}

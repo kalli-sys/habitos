@@ -1,5 +1,5 @@
-import { Children, createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState as Lifecycle, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, useWindowDimensions, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps } from 'react-native';
+import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, AppState as Lifecycle, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, useWindowDimensions, View, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
 import {
@@ -144,14 +144,22 @@ export function Glass() {
   return Platform.OS === 'android' ? <View style={[box, { backgroundColor: `${c.bg}F5` }]} /> : <><BlurView intensity={60} tint={state.settings.theme === 'light' ? 'light' : 'dark'} style={box} /><View style={[box, { backgroundColor: `${c.bg}8C` }]} /></>;
 }
 /** Control segmentado: una sola opción a la vez. */
-export function Segment<T extends string>({ options, value, onPick, label, tabs, style }: { options: [T, string][]; value: T; onPick: (v: T) => void; label?: string; tabs?: boolean; style?: ViewProps['style'] }) {
-  const { c } = useUi(), narrow = useWindowDimensions().width < 360;
-  return (
-    <View accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={label} style={[{ flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: c.sunk, boxShadow: c.well }, style]}>{options.map(([v, l]) => {
-      const on = v === value;
-      return <Pressable key={v} accessibilityRole={tabs ? 'tab' : 'button'} accessibilityLabel={l} accessibilityState={{ selected: on }} hitSlop={{ top: 5, bottom: 5 }} onPress={() => { if (!on) { tap(); onPick(v); } }} style={{ flexGrow: tabs ? 1 : 0, flexShrink: 1, minHeight: 36, paddingHorizontal: tabs ? (options.length > 4 ? 3 : 6) : 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.key : 'transparent', boxShadow: on ? c.lift : undefined }}><Text size={tabs && options.length > 4 ? (narrow ? 13 : 14) : 15} bold={on} numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: on ? c.ink : c.ink2 }}>{l}</Text></Pressable>;
-    })}</View>
-  );
+const sideFade = (side: 'left' | 'right', color: string) => { const g = `linear-gradient(${side === 'left' ? 270 : 90}deg, ${color}00, ${color})`; return (Platform.OS === 'web' ? { backgroundImage: g } : { experimental_backgroundImage: g }) as ViewStyle; };
+export function Segment<T extends string>({ options, value, onPick, label, tabs, counts, style }: { options: [T, string][]; value: T; onPick: (v: T) => void; label?: string; tabs?: boolean; /** Pendientes por opción. */ counts?: Partial<Record<string, number>>; style?: ViewProps['style'] }) {
+  const { c } = useUi(), narrow = useWindowDimensions().width < 360, many = Boolean(tabs) && options.length > 5, five = tabs && options.length > 4 && !many;
+  const box = useRef<ComponentRef<typeof ScrollView>>(null), at = useRef<Record<string, { x: number; width: number }>>({}), size = useRef({ view: 0, all: 0, x: 0 }), [more, setMore] = useState({ l: false, r: false });
+  const look = () => { const { view, all, x } = size.current, l = x > 4, r = view > 0 && x + view < all - 4; setMore((m) => (m.l === l && m.r === r ? m : { l, r })); };
+  const reveal = () => { const p = at.current[value]; if (p && size.current.view) box.current?.scrollTo({ x: Math.max(0, p.x - (size.current.view - p.width) / 2), animated: false }); };
+  useEffect(reveal, [value]);
+  const row = options.map(([v, l]) => {
+    const on = v === value, n = counts?.[v] ?? 0;
+    return <Pressable key={v} accessibilityRole={tabs ? 'tab' : 'button'} accessibilityLabel={n ? `${l}, ${n} sin abrir` : l} accessibilityState={{ selected: on }} hitSlop={{ top: 5, bottom: 5 }} onLayout={many ? (e) => { at.current[v] = e.nativeEvent.layout; if (on) reveal(); } : undefined} onPress={() => { if (!on) { tap(); onPick(v); } }} style={{ flexDirection: 'row', gap: 6, flexGrow: tabs ? 1 : 0, flexShrink: many ? 0 : 1, minHeight: 36, paddingHorizontal: many ? 13 : tabs ? (five ? 3 : 6) : 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.key : 'transparent', boxShadow: on ? c.lift : undefined }}><Text size={five ? (narrow ? 13 : 14) : 15} bold={on} numberOfLines={1} maxFontSizeMultiplier={1.4} style={{ color: on ? c.ink : c.ink2 }}>{l}</Text>{n > 0 && <View style={{ minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: c.glow }}><Text size={11.5} maxFontSizeMultiplier={1.1} style={{ color: c.onOk, lineHeight: 15 }}>{n}</Text></View>}</Pressable>;
+  });
+  const shell = { borderRadius: 14, backgroundColor: c.sunk, boxShadow: c.well };
+  if (!many) return <View accessibilityRole={tabs ? 'tablist' : undefined} accessibilityLabel={label} style={[{ flexDirection: 'row', padding: 4 }, shell, style]}>{row}</View>;
+  // Si no caben se deslizan: la elegida queda a la vista y el borde se desvanece donde hay más.
+  const edge = (side: 'left' | 'right') => <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, [side]: 0, width: 40, ...sideFade(side, c.sunk) }} />;
+  return <View style={[shell, { overflow: 'hidden' }, style, { maxWidth: 600 }]}><ScrollView ref={box} horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" accessibilityLabel={label} scrollEventThrottle={32} onLayout={(e) => { size.current.view = e.nativeEvent.layout.width; reveal(); look(); }} onContentSizeChange={(w) => { size.current.all = w; look(); }} onScroll={(e) => { size.current.x = e.nativeEvent.contentOffset.x; look(); }} contentContainerStyle={{ flexGrow: 1, padding: 4 }}>{row}</ScrollView>{more.l && edge('left')}{more.r && edge('right')}</View>;
 }
 /** Lista agrupada con separadores, como los ajustes del sistema. */
 export function Inset({ title, note, well, children }: { title?: string; note?: string; /** Hundido, para usarse dentro de una hoja. */ well?: boolean; children: ReactNode }) {

@@ -92,7 +92,7 @@ En móvil, Obsidian recibe la imagen de las hojas que se escriban con la conexi�
 
 ## Amigos y notas
 
-Cada cuenta tiene un ID de ocho caracteres. Con él se envía una solicitud; al aceptarla, cada quien elige qué puede ver el otro (constancia y racha, promedio de sueño, hábitos y metas uno por uno) y puede escribirle una nota que se abre al recibirla o en una fecha. Los amigos se agregan en Ajustes › Amigos; las cartas y notas se abren con el botón Cartas, arriba del Diario.
+Cada cuenta tiene un ID de ocho caracteres. Con él se envía una solicitud; al aceptarla, cada quien elige qué puede ver el otro (constancia y racha, promedio de sueño, hábitos y metas uno por uno) y puede escribirle una nota que se abre al recibirla o en una fecha. Los amigos se agregan en Ajustes › Amigos; las cartas y notas se abren en Diario › Cartas.
 
 - Lógica en `packages/core/src/friends.ts`; reglas en `supabase/migrations/20261231000100_amigos.sql`. Nadie lee esas tablas directamente: todo pasa por funciones que revisan quién pregunta. El servidor no entrega el texto ni el título de una nota antes de su fecha.
 - Un amigo recibe una copia con resultados, preparada en el dispositivo del dueño; nunca los registros, el diario ni el ánimo.

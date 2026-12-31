@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { PanelLeft, Plus, Settings as Gear } from 'lucide-react';
-import { paletteOf, dayProgress, formatDay, greeting, openSubs, resolveRoute, TABS, usedFiles, type Goal, type Habit, type Store } from '@habitos/core';
+import { paletteOf, dayProgress, formatDay, greeting, openSubs, resolveRoute, TABS, usedFiles, type Goal, type Habit, type Store, type Tab } from '@habitos/core';
 import { Link, logIndex, UiContext, useStoreState, useToday, type Host, type Ui } from './context';
 import { HabitForm, HabitSheet } from './HabitDialogs';
 import { tabIcons } from './icons';
@@ -12,7 +12,7 @@ import { QuickSheet } from './Quick';
 import { Planned, MyHabits, Stats } from './screens';
 import { TimerBar, type Timing } from './Routines';
 import { AsksDot } from './Friends';
-import { LettersButton } from './Letters';
+import { Letters, useUnread } from './Letters';
 import { Settings } from './Settings';
 import { Journal, type Compose } from './Journal';
 import { Emotions, Health } from './Wellness';
@@ -82,7 +82,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     'habitos/hoy': <MyHabits />, 'habitos/estadisticas': <Stats />,
     'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />,
     'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />,
-    'diario/entradas': <Journal key={`e${composed}`} mode="entries" compose={compose} />, 'diario/fotografias': <Journal key="p" mode="photos" />, 'diario/favoritos': <Journal key="f" mode="favorites" />, 'diario/lugares': <Journal key="m" mode="places" />, 'diario/recuerdos': <Journal key="r" mode="memories" />,
+    'diario/entradas': <Journal key={`e${composed}`} mode="entries" compose={compose} />, 'diario/fotografias': <Journal key="p" mode="photos" />, 'diario/favoritos': <Journal key="f" mode="favorites" />, 'diario/lugares': <Journal key="m" mode="places" />, 'diario/cartas': <Letters />, 'diario/recuerdos': <Journal key="r" mode="memories" />,
   };
   const error = store.saveError(), heading = settings ? 'Ajustes' : tab.label;
   const top = useRef<HTMLHeadingElement>(null), [small, setSmall] = useState(false);
@@ -105,8 +105,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
           <div className="top"><div><p className="crumb" aria-hidden>Habitos / {settings ? 'Ajustes' : openSubs(tab).length > 1 ? `${tab.label} / ${sub.label}` : tab.label}</p><h1 ref={top}>{settings ? 'Ajustes' : key === 'inicio/resumen' ? `${greeting(new Date().getHours())}${state.settings.name.trim() && `, ${state.settings.name.trim()}`}` : tab.label}</h1>
             <p className="muted">{settings ? 'Tu perfil, la apariencia y tus datos.' : key === 'inicio/resumen' ? <span className="cap">{formatDay(today)}</span> : sub.hint}</p>{!settings && key === 'inicio/resumen' && !state.settings.name.trim() && <Link tab="ajustes" className="linkish ask-name">¿Cómo te llamas?</Link>}</div>
             <Link tab="ajustes" className="gear"><span className="sr">Ajustes</span><Gear size={21} strokeWidth={1.6} /><AsksDot /></Link>
-            {!settings && tab.id === 'diario' && <LettersButton />}
-            {!settings && openSubs(tab).length > 1 && <nav className="subs" aria-label={`Secciones de ${tab.label}`}>{openSubs(tab).map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === sub.id ? 'page' : undefined}>{s.label}</Link>)}</nav>}</div>
+            {!settings && openSubs(tab).length > 1 && <Subs key={tab.id} tab={tab} at={sub.id} />}</div>
           {settings ? <Settings /> : screens[key] ?? <Planned sub={sub} />}
           {host.notice}
         </main>
@@ -121,6 +120,18 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
       </div>
     </UiContext.Provider>
   );
+}
+
+/** Las secciones de una pestaña. Si no caben se deslizan: la elegida queda a la vista y el borde se desvanece donde hay más. */
+function Subs({ tab, at }: { tab: Tab; at: string }) {
+  const box = useRef<HTMLElement>(null), n = useUnread(), list = openSubs(tab), [more, setMore] = useState('');
+  const look = () => { const b = box.current; if (b) setMore(`${b.scrollLeft > 4 ? 'l' : ''}${b.scrollLeft + b.clientWidth < b.scrollWidth - 4 ? 'r' : ''}`); };
+  useEffect(() => {
+    const b = box.current, on = b?.querySelector<HTMLElement>('[aria-current]'); if (!b) return;
+    if (on) b.scrollLeft = on.offsetLeft - (b.clientWidth - on.offsetWidth) / 2;
+    const o = new ResizeObserver(look); o.observe(b); return () => o.disconnect();
+  }, [at]);
+  return <nav ref={box} className="subs" data-many={list.length > 5 || undefined} data-more={more || undefined} onScroll={look} aria-label={`Secciones de ${tab.label}`}>{list.map((s) => <Link key={s.id} tab={tab.id} sub={s.id} aria-current={s.id === at ? 'page' : undefined}>{s.label}{s.id === 'cartas' && n > 0 && <i><span aria-hidden>{n}</span><span className="sr">, {n} sin abrir</span></i>}</Link>)}</nav>;
 }
 
 /** La barra lateral empieza reducida a iconos. Ampliarla se recuerda en este dispositivo y solo aplica donde hay espacio. */

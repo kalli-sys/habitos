@@ -50,7 +50,6 @@ function Screens() {
         <Stack.Screen name="tablero-nuevo" options={{ ...modal, title: 'Tablero' }} />
         <Stack.Screen name="elemento" options={{ ...modal, title: 'Elemento' }} />
         <Stack.Screen name="resumen" options={{ ...modal, title: 'Qué incluir en tu resumen' }} />
-        <Stack.Screen name="cartas" options={{ ...modal, title: 'Cartas' }} />
         <Stack.Screen name="carta" options={{ ...modal, title: 'Escribir una carta' }} />
         <Stack.Screen name="amigos" options={{ ...modal, title: 'Amigos' }} />
         <Stack.Screen name="rutina" options={{ ...modal, title: 'Rutina' }} />
