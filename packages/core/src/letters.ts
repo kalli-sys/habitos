@@ -25,6 +25,8 @@ export function waitText(opens: DayKey, today: DayKey): string {
   if (n < 60) return `Faltan ${n} días`;
   const m = Math.round(n / 30.44); return m < 24 ? `Faltan ${m} meses` : `Faltan ${Math.round(n / 365.25)} años`;
 }
+/** Copia en el diario de la nota de un amigo, el día en que se guarda. */
+export const friendNoteEntry = (n: { id: string; name: string; title: string }, text: string, today: DayKey): Entry => newEntry(letterEntryId(n.id), today, { title: n.title || `Nota de ${n.name}`.slice(0, 120), icon: '✉️', text: `${text}\n\n${n.name}`, tags: ['Carta'] });
 export const letterEntryId = (id: string) => fixedId(`carta/${id}`);
 /** Copia de la carta para el diario, en el día en que se escribió. Siempre es la misma entrada, así no se repite. */
 export const letterEntry = (l: Letter): Entry => newEntry(letterEntryId(l.id), l.written, { title: l.title || 'Carta a mi yo del futuro', icon: '✉️', text: l.text, tags: ['Carta'] });

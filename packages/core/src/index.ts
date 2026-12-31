@@ -26,3 +26,4 @@ export * from './board';
 export * from './memories';
 export * from './letters';
 export * from './assistant';
+export * from './friends';

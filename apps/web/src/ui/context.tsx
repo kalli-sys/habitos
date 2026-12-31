@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { dayOf, logIndex, type AppState, type Goal, type Habit, type LogIndex, type Store } from '@habitos/core';
+import { dayOf, logIndex, type AppState, type FriendLink, type Goal, type Habit, type LogIndex, type Store } from '@habitos/core';
 import type { Desktop } from './desktop';
 
 /** Lo que cambia según dónde corre la interfaz: Next.js o la vista previa en un solo archivo. */
@@ -21,6 +21,10 @@ export interface Host {
   /** Sustituye el aviso cuando no se puede leer la ubicación. */
   locateNote?: string;
   account: ReactNode;
+  /** Amigos. Falta donde no hay cuentas. */
+  friends?: FriendLink | null;
+  /** Aviso arriba de la lista de amigos. */
+  friendsNote?: string;
   /** Con cuenta: cierra la sesión y quita los datos de este dispositivo, sin borrarlos de la nube. */
   leave?: () => Promise<void>;
   notice?: ReactNode;

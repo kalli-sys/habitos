@@ -1,8 +1,9 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { BookHeart, Mail, MailOpen, PenLine, X } from 'lucide-react';
-import { addDays, formatDay, letterDates, letterEntry, letterEntryId, letterState, lettersOf, readyLetters, waitText, type Letter } from '@habitos/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BookHeart, Mail, MailOpen, PenLine, Send, Users, X } from 'lucide-react';
+import { addDays, formatDay, friendNoteEntry, letterDates, letterEntry, letterEntryId, letterState, lettersOf, noteDay, notesIn, opensAt, readyLetters, waitText, type Entry, type FriendNote, type Letter } from '@habitos/core';
 import { useUi } from './context';
+import { FriendsSheet, useFriends } from './Friends';
 import { Sheet } from './HabitDialogs';
 import { Pages } from './Pages';
 
@@ -15,42 +16,60 @@ const draft = {
   set(d: Draft | null) { try { if (d) localStorage.setItem(DRAFT, JSON.stringify(d)); else localStorage.removeItem(DRAFT); } catch { /* sin espacio: el texto sigue en pantalla */ } },
 };
 
-export function LetterForm({ opens, onClose }: { opens?: string; onClose: () => void }) {
-  const { store, today, toast } = useUi(), dates = letterDates(today), tomorrow = addDays(today, 1);
+/** `to` vacío es para uno mismo; si no, el identificador de un amigo. */
+export function LetterForm({ opens, to: first = '', onClose }: { opens?: string; to?: string; onClose: () => void }) {
+  const { host, store, today, toast } = useUi(), { link, friends } = useFriends(), dates = letterDates(today), tomorrow = addDays(today, 1);
   const [d, setD] = useState<Draft>(() => { const old = draft.get(), day = opens ?? (old && old.opens > today ? old.opens : dates[2]!.day); return { title: old?.title ?? '', text: old?.text ?? '', opens: day }; });
-  const [error, setError] = useState('');
+  const [to, setTo] = useState(first), [now, setNow] = useState(first !== ''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [id] = useState(() => crypto.randomUUID()), friend = friends.find((f) => f.id === to), soon = Boolean(friend) && now;
   const set = (p: Partial<Draft>) => { const next = { ...d, ...p }; setD(next); setError(''); draft.set(next.title.trim() || next.text.trim() ? next : null); };
-  function seal() {
-    try { const old = store.getState(); store.sealLetter({ id: crypto.randomUUID(), ...d }); draft.set(null); toast(`Carta sellada. Se abre el ${long(d.opens)}`, () => { draft.set(d); store.replace(old); }); onClose(); } catch (e) { setError((e as Error).message); }
+  const aim = (x: string) => { setTo(x); setError(''); if (x && !to) setNow(true); };
+  async function seal() {
+    try {
+      if (friend) { setBusy(true); await link!.send({ id, to: friend.id, title: d.title, text: d.text, opens: soon ? undefined : opensAt(d.opens) }); draft.set(null); toast(soon ? `Nota enviada a ${friend.name}` : `Nota enviada. ${friend.name} la podrá abrir el ${long(d.opens)}`); onClose(); return; }
+      const old = store.getState(); store.sealLetter({ id: crypto.randomUUID(), ...d }); draft.set(null); toast(`Carta sellada. Se abre el ${long(d.opens)}`, () => { draft.set(d); store.replace(old); }); onClose();
+    } catch (e) { setError((e as Error).message); setBusy(false); }
   }
   return (
-    <Sheet title="Carta a tu yo del futuro" onClose={onClose}><div className="form letter-form">
+    <Sheet title={friend ? `Nota para ${friend.name}` : 'Carta a tu yo del futuro'} onClose={onClose}><div className="form letter-form">
+      {friends.length > 0 && <fieldset><legend>Para</legend><div className="chips"><button type="button" className="chip" aria-pressed={!friend} onClick={() => aim('')}>Mi yo del futuro</button>{friends.length <= 8 ? friends.map((f) => <button type="button" key={f.id} className="chip" aria-pressed={to === f.id} onClick={() => aim(f.id)}>{f.name}</button>) : <select aria-label="Un amigo" className="chip" value={to} onChange={(e) => aim(e.target.value)}><option value="">Un amigo…</option>{friends.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>}</div></fieldset>}
       <input aria-label="Título (opcional)" className="letter-title" value={d.title} maxLength={120} placeholder="Título (opcional)" onChange={(e) => set({ title: e.target.value })} />
-      <textarea aria-label="Tu carta" value={d.text} maxLength={50_000} rows={9} placeholder={'¿Cómo estás hoy?\n¿Qué esperas que haya pasado cuando leas esto?'} onChange={(e) => set({ text: e.target.value })} />
-      <fieldset><legend>Se abre</legend><div className="chips">{dates.map((x) => <button type="button" key={x.day} className="chip" aria-pressed={d.opens === x.day} onClick={() => set({ opens: x.day })}>{x.label}</button>)}</div></fieldset>
-      <label className="field"><span>{d.opens > today ? `El ${long(d.opens)}` : 'Otra fecha'}</span><input type="date" min={tomorrow} max="2200-12-31" value={d.opens} onChange={(e) => { if (e.target.value) set({ opens: e.target.value }); }} /></label>
+      <textarea aria-label={friend ? 'Tu nota' : 'Tu carta'} value={d.text} maxLength={50_000} rows={9} placeholder={friend ? `¿Qué le quieres decir a ${friend.name}?` : '¿Cómo estás hoy?\n¿Qué esperas que haya pasado cuando leas esto?'} onChange={(e) => set({ text: e.target.value })} />
+      <fieldset><legend>{friend ? 'La puede abrir' : 'Se abre'}</legend><div className="chips">{friend && <button type="button" className="chip" aria-pressed={now} onClick={() => setNow(true)}>Al recibirla</button>}{dates.map((x) => <button type="button" key={x.day} className="chip" aria-pressed={!soon && d.opens === x.day} onClick={() => { setNow(false); set({ opens: x.day }); }}>{x.label}</button>)}</div></fieldset>
+      <label className="field"><span>{!soon && d.opens > today ? `El ${long(d.opens)}` : 'Otra fecha'}</span><input type="date" min={tomorrow} max="2120-12-31" value={soon ? '' : d.opens} onChange={(e) => { if (e.target.value) { setNow(false); set({ opens: e.target.value }); } }} /></label>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn accent" disabled={!d.text.trim() || d.opens <= today} onClick={seal}><Mail size={18} strokeWidth={1.7} />Sellar carta</button>
-      <p className="muted">Una vez sellada no podrás leerla ni cambiarla hasta ese día. Tampoco pasa a Obsidian.</p>
+      <button className="btn accent" disabled={busy || !d.text.trim() || (!soon && d.opens <= today)} onClick={() => void seal()}>{friend ? <Send size={18} strokeWidth={1.7} /> : <Mail size={18} strokeWidth={1.7} />}{friend ? (busy ? 'Enviando…' : 'Enviar nota') : 'Sellar carta'}</button>
+      <p className="muted">{friend ? (soon ? 'Solo esa persona la podrá leer.' : 'Solo esa persona la podrá leer. Hasta ese día sabrá que tiene una nota tuya, pero no qué dice. Puedes retirarla antes de que la abra.') : 'Una vez sellada no podrás leerla ni cambiarla hasta ese día. Tampoco pasa a Obsidian.'}{friend && host.friendsNote ? ' En esta vista previa no se envía de verdad.' : ''}</p>
     </div></Sheet>
   );
 }
 
-/** La carta abierta, a pantalla completa. */
-function Reading({ id, onClose }: { id: string; onClose: () => void }) {
-  const { state, store, today, toast, openEntry } = useUi(), box = useRef<HTMLDialogElement>(null), l = state.letters.find((x) => x.id === id);
-  const [open, setOpen] = useState(() => Boolean(l?.opened));
+/** Una carta o nota a pantalla completa: primero el sobre y luego el papel. */
+function Paper({ label, head, lead, meta, title, text, onOpen, error, foot, onClose }: { label: string; head: string; lead: string; meta: string; title: string; text: string | null; onOpen: () => void; error?: string; foot: React.ReactNode; onClose: () => void }) {
+  const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = box.current; if (d && !d.open) d.showModal(); }, []);
-  if (!l) return null;
-  const kept = state.entries.some((e) => e.id === letterEntryId(l.id));
   return (
-    <dialog ref={box} className="story letter" aria-label={l.title || 'Carta de tu yo del pasado'} onClose={onClose}><div className="lt-box">
+    <dialog ref={box} className="story letter" aria-label={label} onClose={onClose}><div className="lt-box">
       <button className="icon-btn lt-x" aria-label="Cerrar" onClick={() => box.current?.close()}><X size={21} strokeWidth={1.7} /></button>
-      {open ? <article className="lt-paper"><p className="muted">Escrita el {long(l.written)}</p>{l.title && <h2>{l.title}</h2>}<div className="lt-text">{l.text}</div>
-        <div className="row">{kept ? <button className="btn" onClick={() => { onClose(); openEntry(letterEntryId(l.id)); }}><BookHeart size={18} strokeWidth={1.6} />Ver en el diario</button> : <button className="btn accent" onClick={() => { store.saveEntry(letterEntry(l)); toast('Guardada en tu diario, en el día en que la escribiste', () => store.removeEntry(letterEntryId(l.id))); }}><BookHeart size={18} strokeWidth={1.6} />Guardar en el diario</button>}</div></article>
-        : <button className="lt-env" onClick={() => { try { store.openLetter(l.id); setOpen(true); } catch (e) { toast((e as Error).message); } }}><Envelope /><b>Tienes una carta</b><span>La escribiste el {long(l.written)}{l.opens < today ? ` para el ${long(l.opens)}` : ' para hoy'}.</span><em className="btn accent">Abrir</em></button>}
+      {text !== null ? <article className="lt-paper"><p className="muted">{meta}</p>{title && <h2>{title}</h2>}<div className="lt-text">{text}</div><div className="row">{foot}</div></article>
+        : <button className="lt-env" onClick={onOpen}><Envelope /><b>{head}</b><span>{lead}</span>{error && <span className="error" role="alert">{error}</span>}<em className="btn accent">Abrir</em></button>}
     </div></dialog>
   );
+}
+function Keep({ entry, done, onClose }: { entry: Entry; done: string; onClose: () => void }) {
+  const { state, store, toast, openEntry } = useUi(), kept = state.entries.some((e) => e.id === entry.id);
+  return kept ? <button className="btn" onClick={() => { onClose(); openEntry(entry.id); }}><BookHeart size={18} strokeWidth={1.6} />Ver en el diario</button> : <button className="btn accent" onClick={() => { store.saveEntry(entry); toast(done, () => store.removeEntry(entry.id)); }}><BookHeart size={18} strokeWidth={1.6} />Guardar en el diario</button>;
+}
+function Reading({ id, onClose }: { id: string; onClose: () => void }) {
+  const { state, store, today, toast } = useUi(), l = state.letters.find((x) => x.id === id), [open, setOpen] = useState(() => Boolean(l?.opened));
+  if (!l) return null;
+  return <Paper label={l.title || 'Carta de tu yo del pasado'} head="Tienes una carta" lead={`La escribiste el ${long(l.written)}${l.opens < today ? ` para el ${long(l.opens)}` : ' para hoy'}.`} meta={`Escrita el ${long(l.written)}`} title={l.title} text={open ? l.text : null} onOpen={() => { try { store.openLetter(l.id); setOpen(true); } catch (e) { toast((e as Error).message); } }} foot={<Keep entry={letterEntry(l)} done="Guardada en tu diario, en el día en que la escribiste" onClose={onClose} />} onClose={onClose} />;
+}
+/** La nota de un amigo. El texto se pide al abrirla. */
+function FriendReading({ n, onClose }: { n: FriendNote; onClose: () => void }) {
+  const { today } = useUi(), { link } = useFriends(), [text, setText] = useState<string | null>(null), [error, setError] = useState(''), sent = long(noteDay({ opens: n.sent }));
+  const read = useCallback(async () => { setError(''); try { if (!link) throw new Error('Entra a tu cuenta para leerla.'); setText(await link.read(n.id)); } catch (e) { setError((e as Error).message); } }, [link, n.id]);
+  const first = useRef(Boolean(n.opened)); useEffect(() => { if (first.current) { first.current = false; void read(); } }, [read]);
+  return <Paper label={`Nota de ${n.name}`} head={`Nota de ${n.name}`} lead={`La escribió el ${sent}.`} meta={`De ${n.name}, ${sent}`} title={n.title} text={text} error={error} onOpen={() => void read()} foot={text !== null && <><Keep entry={friendNoteEntry(n, text, today)} done="Guardada en tu diario, en el día de hoy" onClose={onClose} /><button className="btn" onClick={() => { void link?.drop(n.id).then(onClose, (e: Error) => setError(e.message)); }}>Eliminar</button>{error && <p className="error" role="alert">{error}</p>}</>} onClose={onClose} />;
 }
 const Envelope = () => <svg className="env" viewBox="0 0 120 84" aria-hidden><rect x="1" y="1" width="118" height="82" rx="10" /><path d="M3 6l57 42L117 6" /><circle cx="60" cy="47" r="9" /></svg>;
 
@@ -60,18 +79,28 @@ function Sealed({ l, onClose }: { l: Letter; onClose: () => void }) {
     {sure ? <><p>¿Eliminar esta carta sin leerla?</p><div className="row"><button className="btn danger" onClick={() => { const old = store.getState(); store.removeLetter(l.id); toast('Carta eliminada', () => store.replace(old)); onClose(); }}>Sí, eliminar</button><button className="btn" onClick={() => setSure(false)}>Cancelar</button></div></> : <button className="btn danger" onClick={() => setSure(true)}>Eliminar</button>}</div></Sheet>;
 }
 
-export function Letters({ onWrite }: { onWrite: () => void }) {
-  const { state, today } = useUi(), list = lettersOf(state.letters, today), [pick, setPick] = useState<Letter | null>(null);
+function FromFriends() {
+  const { today } = useUi(), { status } = useFriends(), list = notesIn(status.circle?.notes ?? []), [pick, setPick] = useState<FriendNote | null>(null);
+  if (!list.length) return null;
+  return <div className="lt-friends"><h3 className="inset-title">De tus amigos</h3><Pages items={list} label="notas de amigos">{(shown) => <ul>{shown.map((n) => { const s = n.opened ? 'opened' : n.ready ? 'ready' : 'sealed', I = n.opened ? MailOpen : Mail, body = <><I size={24} strokeWidth={1.4} aria-hidden /><span><b>{n.title || `Nota de ${n.name}`}</b><small>{s === 'sealed' ? `${waitText(noteDay(n), today)}, se abre el ${long(noteDay(n))}` : `${n.title ? `De ${n.name}. ` : ''}${s === 'ready' ? 'Ya puedes abrirla' : `Escrita el ${long(noteDay({ opens: n.sent }))}`}`}</small></span></>; return <li key={n.id}>{s === 'sealed' ? <div data-s={s}>{body}</div> : <button data-s={s} onClick={() => setPick(n)}>{body}</button>}</li>; })}</ul>}</Pages>{pick && <FriendReading n={pick} onClose={() => setPick(null)} />}</div>;
+}
+
+export function Letters({ onWrite }: { onWrite: (to?: string) => void }) {
+  const { state, today, host } = useUi(), { asks } = useFriends(), list = lettersOf(state.letters, today), [pick, setPick] = useState<Letter | null>(null), [people, setPeople] = useState(false);
   return (
-    <section className="letters"><div className="between"><h2>Cartas a tu yo del futuro</h2>{list.length > 0 && <button className="btn" onClick={onWrite}><PenLine size={17} strokeWidth={1.7} />Escribir</button>}</div>
+    <><section className="letters"><div className="between"><h2>Cartas</h2><span className="lt-do">{host.friends !== undefined && <button className="btn" onClick={() => setPeople(true)}><Users size={17} strokeWidth={1.7} />Amigos{asks.length > 0 && <i aria-label={asks.length === 1 ? '1 solicitud' : `${asks.length} solicitudes`}>{asks.length}</i>}</button>}<button className="btn" onClick={() => onWrite()}><PenLine size={17} strokeWidth={1.7} />Escribir</button></span></div>
       {list.length ? <Pages items={list} label="cartas">{(shown) => <ul>{shown.map((l) => { const s = letterState(l, today), I = s === 'opened' ? MailOpen : Mail; return <li key={l.id}><button data-s={s} onClick={() => setPick(l)}><I size={24} strokeWidth={1.4} aria-hidden /><span><b>{l.title || (s === 'opened' ? 'Carta leída' : 'Carta sellada')}</b><small>{s === 'opened' ? `Escrita el ${long(l.written)}` : s === 'ready' ? 'Ya puedes abrirla' : `${waitText(l.opens, today)}, se abre el ${long(l.opens)}`}</small></span></button></li>; })}</ul>}</Pages>
-        : <button className="card lt-first" onClick={onWrite}><Envelope /><span><b>Escribe hoy, léela después</b><small>Elige el día en que se abrirá. Mientras tanto queda sellada.</small></span></button>}
+        : <button className="card lt-first" onClick={() => onWrite()}><Envelope /><span><b>Escribe hoy, léela después</b><small>Elige el día en que se abrirá. Mientras tanto queda sellada.</small></span></button>}
+      <FromFriends />
       {pick && (letterState(pick, today) === 'sealed' ? <Sealed l={pick} onClose={() => setPick(null)} /> : <Reading id={pick.id} onClose={() => setPick(null)} />)}
     </section>
+      {people && <FriendsSheet onClose={() => setPeople(false)} onWrite={(to) => { setPeople(false); onWrite(to); }} />}</>
   );
 }
-/** En Inicio aparece solo el día en que una carta se puede abrir. */
+/** En Inicio aparece solo el día en que una carta se puede abrir, o cuando llega la nota de un amigo. */
 export function LetterNotice() {
-  const { state, today } = useUi(), l = readyLetters(state.letters, today)[0], [id, setId] = useState('');
-  return <>{l && !id && <button className="card lt-notice" onClick={() => setId(l.id)}><Envelope /><span><b>Tienes una carta tuya</b><small>La escribiste el {long(l.written)}</small></span><em className="btn accent">Abrir</em></button>}{id && <Reading id={id} onClose={() => setId('')} />}</>;
+  const { state, today } = useUi(), { status } = useFriends(), l = readyLetters(state.letters, today)[0], n = notesIn(status.circle?.notes ?? []).find((x) => x.ready && !x.opened), [id, setId] = useState(''), [note, setNote] = useState<FriendNote | null>(null);
+  return <>{l && !id && <button className="card lt-notice" onClick={() => setId(l.id)}><Envelope /><span><b>Tienes una carta tuya</b><small>La escribiste el {long(l.written)}</small></span><em className="btn accent">Abrir</em></button>}
+    {!l && n && !note && !id && <button className="card lt-notice" onClick={() => setNote(n)}><Envelope /><span><b>Tienes una nota de {n.name}</b><small>La escribió el {long(noteDay({ opens: n.sent }))}</small></span><em className="btn accent">Abrir</em></button>}
+    {id && <Reading id={id} onClose={() => setId('')} />}{note && <FriendReading n={note} onClose={() => setNote(null)} />}</>;
 }

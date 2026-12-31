@@ -52,6 +52,11 @@ export function Week({ h, day }: { h: Habit; day?: string }) {
     })}</View>
   );
 }
+/** Siete días ya calculados, como los que manda un amigo. -1 es un día que no tocaba. */
+export function WeekLine({ week, color }: { week: number[]; color?: string }) {
+  const { c } = useUi();
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 8, marginTop: 5, width: '100%', maxWidth: 340 }}>{week.map((p, i) => p < 0 ? <View key={i} style={{ flex: 1, alignItems: 'center' }}><View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: c.track }} /></View> : <View key={i} style={{ flex: 1, height: 5, borderRadius: 4, overflow: 'hidden', backgroundColor: c.track }}><View style={{ width: `${Math.min(1, p) * 100}%`, height: 5, borderRadius: 4, backgroundColor: color ?? c.glow }} /></View>)}</View>;
+}
 function Fill({ to, color, soft }: { to: number; color: string; soft?: boolean }) {
   const { still } = useUi(), [v] = useState(() => new Animated.Value(to));
   useEffect(() => { if (still) v.setValue(to); else Animated.timing(v, { toValue: to, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [still, to, v]);

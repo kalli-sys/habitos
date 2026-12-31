@@ -16,7 +16,7 @@ grant execute on function habitos.verified() to authenticated;
 create sequence habitos.changes;
 create table habitos.records (
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
-  kind text not null check (kind in ('habit','log','sleep','checkin','entry','wheel','goal','node','routine','board','trip','notebook','paper','pref')),
+  kind text not null check (kind in ('habit','log','sleep','checkin','entry','wheel','goal','node','routine','board','trip','notebook','paper','letter','pref')),
   id text not null check (char_length(id) between 1 and 80),
   data jsonb check (data is null or (jsonb_typeof(data) in ('object', 'array') and octet_length(data::text) < 4000000)),
   seq bigint not null,

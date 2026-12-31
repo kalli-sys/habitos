@@ -1,7 +1,8 @@
 // Vista previa: la misma interfaz de la app, en un solo archivo y con datos ficticios.
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createStore, addDays, dayOf, emptyState, sampleState, type Entry, type KeyValue } from '@habitos/core';
+import { createFriendLink, createStore, addDays, dayOf, emptyState, sampleState, type Entry, type KeyValue } from '@habitos/core';
+import { demoFriends } from '../../../packages/core/src/friends-demo';
 import { App } from '../src/ui/App';
 import type { Host } from '../src/ui/context';
 import type { Desktop } from '../src/ui/desktop';
@@ -60,6 +61,8 @@ if (!kv.get('habitos.vista2.portada')) { const n = store.getState().notebooks.fi
 if (!kv.get('habitos.vista2.verde')) { if (raw) store.setSettings({ theme: 'dark', palette: 'verde' }); kv.set('habitos.vista2.verde', '1'); }
 void putPhoto(JSON.stringify(sampleSheet), 'ejemplo-hoja').catch(() => {});
 for (const [id, svg] of Object.entries(scenes)) void putPhoto(`data:image/svg+xml,${encodeURIComponent(svg)}`, id).catch(() => {});
+// Amigos de ejemplo, guardados solo aquí: la vista previa no manda nada a nadie.
+const friends = createFriendLink(store, kv); void friends.start(demoFriends(kv), 'ejemplo');
 const isSample = () => store.getState().habits.some((h) => h.id.startsWith('00000000-0000-4000'));
 const href = (t: string, s?: string) => `#${s ? `${t}-${s}` : t}`;
 const read = (): [string?, string?] => location.hash.slice(1).split('-') as [string?, string?];
@@ -90,7 +93,7 @@ function Preview() {
     return () => { off(); removeEventListener('hashchange', on); };
   }, []);
   const host = useMemo<Host>(() => ({
-    getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, desktop, blank: sample ? blank : undefined, account: null, streets: false, locateNote: 'La vista previa no puede leer tu ubicación; la app sí podrá. Aquí toca el mapa para elegir el lugar.', save: downloads ? async (filename, data) => { try { await downloads.save({ filename, data }); } catch { throw new Error('No se guardó el archivo.'); } } : undefined,
+    getStore: () => store, href, go: (t, s) => { location.hash = href(t, s); }, files: false, desktop, blank: sample ? blank : undefined, account: null, friends, friendsNote: 'En esta vista previa los amigos son de ejemplo y nada se envía. Con personas reales funcionará al conectar las cuentas.', streets: false, locateNote: 'La vista previa no puede leer tu ubicación; la app sí podrá. Aquí toca el mapa para elegir el lugar.', save: downloads ? async (filename, data) => { try { await downloads.save({ filename, data }); } catch { throw new Error('No se guardó el archivo.'); } } : undefined,
     notice: sample && <p className="banner"><span>Datos de ejemplo</span>
       <button className="btn small" onClick={blank}>Empezar en blanco</button></p>,
   }), [sample, downloads, desktop]);

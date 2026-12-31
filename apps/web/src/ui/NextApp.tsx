@@ -5,7 +5,7 @@ import { createStore, type Store } from '@habitos/core';
 import { accountsEnabled, browserClient } from '@/lib/supabase';
 import { App } from './App';
 import { AccountPanel } from './Account';
-import { clearDevice, watchCloud } from './cloud';
+import { clearDevice, friendLink, watchCloud } from './cloud';
 import type { Host } from './context';
 
 let shared: Store | null = null;
@@ -29,6 +29,7 @@ export function NextApp() {
     go: (t, s) => router.push(`/${s ? `${t}/${s}` : t}`),
     files: true, save,
     account: accountsEnabled ? <AccountPanel store={browserStore()} /> : null,
+    friends: accountsEnabled ? friendLink(browserStore()) : null,
     leave: accountsEnabled ? async () => { await clearDevice(browserStore(), true); await browserClient().auth.signOut({ scope: 'local' }); location.assign('/acceso'); } : undefined,
   }), [getStore, router]);
   useEffect(() => (accountsEnabled ? watchCloud(browserStore()) : undefined), []);
