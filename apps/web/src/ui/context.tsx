@@ -36,6 +36,8 @@ export interface Ui {
   openQuick: () => void;
   /** Va al diario con una entrada nueva abierta. */
   startEntry: (how?: 'text' | 'ink') => void;
+  /** Va al diario y abre una entrada. */
+  openEntry: (id: string) => void;
   toast: (text: string, undo?: () => void) => void;
 }
 export const UiContext = createContext<Ui | null>(null);

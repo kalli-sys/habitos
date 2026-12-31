@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { formatDay, type DayKey, addDays, dayOf } from './dates';
 import { newEntry, usedFiles, withVersion } from './journal';
 import { digest, openEntries } from './obsidian';
-import { boardSchema, checkinSchema, entrySchema, goalSchema, habitSchema, logSchema, mapNodeSchema, notebookSchema, ownPaperSchema, routineSchema, sleepSchema, stateSchema, tripMarkSchema, wheelSchema, type Entry, type Geo } from './schema';
+import { boardSchema, checkinSchema, entrySchema, goalSchema, habitSchema, letterSchema, logSchema, mapNodeSchema, notebookSchema, ownPaperSchema, routineSchema, sleepSchema, stateSchema, tripMarkSchema, wheelSchema, type Entry, type Geo } from './schema';
 import type { AppState, Store } from './store';
 
 // Lo que guarda la nube -----------------------------------------------------------
@@ -35,12 +35,12 @@ export interface Media {
 }
 
 // Del estado a registros y de regreso -------------------------------------------------
-type ListKey = 'habits' | 'logs' | 'sleep' | 'checkins' | 'entries' | 'wheels' | 'goals' | 'map' | 'routines' | 'boards' | 'trips' | 'notebooks' | 'papers';
+type ListKey = 'habits' | 'logs' | 'sleep' | 'checkins' | 'entries' | 'wheels' | 'goals' | 'map' | 'routines' | 'boards' | 'trips' | 'notebooks' | 'papers' | 'letters';
 const lists: Record<string, { list: ListKey; key: 'id' | 'day'; schema: z.ZodType }> = {
   habit: { list: 'habits', key: 'id', schema: habitSchema }, log: { list: 'logs', key: 'id', schema: logSchema }, sleep: { list: 'sleep', key: 'day', schema: sleepSchema }, checkin: { list: 'checkins', key: 'day', schema: checkinSchema },
   entry: { list: 'entries', key: 'id', schema: entrySchema }, wheel: { list: 'wheels', key: 'day', schema: wheelSchema }, goal: { list: 'goals', key: 'id', schema: goalSchema }, node: { list: 'map', key: 'id', schema: mapNodeSchema },
   routine: { list: 'routines', key: 'id', schema: routineSchema }, board: { list: 'boards', key: 'id', schema: boardSchema }, trip: { list: 'trips', key: 'id', schema: tripMarkSchema },
-  notebook: { list: 'notebooks', key: 'id', schema: notebookSchema }, paper: { list: 'papers', key: 'id', schema: ownPaperSchema },
+  notebook: { list: 'notebooks', key: 'id', schema: notebookSchema }, paper: { list: 'papers', key: 'id', schema: ownPaperSchema }, letter: { list: 'letters', key: 'id', schema: letterSchema },
 };
 const singles = ['settings', 'areas', 'widgets'] as const;
 type Single = (typeof singles)[number];

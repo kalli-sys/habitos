@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, useWindowDimensions, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Settings } from 'lucide-react-native';
 import { dayProgress, formatDay, greeting, openSubs, ruleText, scheduleOn, statusOn, TABS, targetText, type Habit, type TabId } from '@habitos/core';
@@ -10,6 +10,7 @@ import { Routines } from './Routines';
 import { Emotions, GoalMap, Goals, Health, Stats, Wheel } from './sections';
 import { Hold, Pages, Roll, ToTop, useToTop } from './Pages';
 import { Entries, Favorites, Photos } from './Journal';
+import { Letters } from './Letters';
 import { Memories } from './Memories';
 import { Places } from './Places';
 import { Vision } from './Vision';
@@ -25,11 +26,14 @@ export function TabScreen({ id }: { id: TabId }) {
   const { state, today } = useUi();
   const tab = TABS.find((t) => t.id === id)!, subs = openSubs(tab);
   const [sub, setSub] = useState(subs[0]!.id);
+  // Un enlace puede pedir una subpestaña; `at` distingue dos peticiones iguales.
+  const ask = useLocalSearchParams<{ sub?: string; at?: string }>(), [seen, setSeen] = useState<string>();
+  if (ask.at !== seen) { setSeen(ask.at); const to = subs.find((x) => x.id === ask.sub); if (to) setSub(to.id); }
   const home = id === 'inicio' && sub === 'resumen';
   const cur = subs.find((x) => x.id === sub)!;
   const views: Record<string, ReactNode> = {
     'inicio/resumen': <Home />, 'habitos/hoy': <MyHabits />, 'habitos/estadisticas': <Stats />,
-    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/lugares': <Places />, 'diario/recuerdos': <Memories />, 'diario/favoritos': <Favorites />,
+    'metas/objetivos': <Goals />, 'metas/mapa': <GoalMap />, 'metas/vision': <Vision />, 'bienestar/salud': <Health />, 'bienestar/emociones': <Emotions />, 'bienestar/rueda': <Wheel />, 'diario/entradas': <Entries />, 'diario/fotografias': <Photos />, 'diario/lugares': <Places />, 'diario/recuerdos': <Memories letters={<Letters />} />, 'diario/favoritos': <Favorites />,
   };
   const { box, toTop, roll, onScroll } = useToTop(inset.top + 60);
   const [held, setHeld] = useState(false);

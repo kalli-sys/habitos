@@ -1,10 +1,10 @@
 import { useContext, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Angry, Frown, Laugh, Meh, Smile, Check, ChevronDown, Flame, Plus, X } from 'lucide-react-native';
+import { Angry, Frown, Laugh, Meh, Smile, Check, ChevronDown, Flame, Plus } from 'lucide-react-native';
 import { colsOf, DEFAULT_WIDGETS, shownWidgets,
-  activeDayStreak, addDays, amountText, consistency, dayProgress, monthStart, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, parseQuick, progressOn, ruleText, scheduleOn, stepText, streakOf, targetOn, timeText, valueOn, weekStart, widgetHabit,
-  type Habit, type QuickItem,
+  activeDayStreak, addDays, amountText, consistency, dayProgress, monthStart, formatDay, formatNumber, goalProgress, hoursText, inGlasses, isBinary, isMet, progressOn, ruleText, scheduleOn, stepText, streakOf, targetOn, timeText, valueOn, weekStart, widgetHabit,
+  type Habit,
   shownEntries, } from '@habitos/core';
 import { TimeField } from './TimeField';
 import { DotChart, Gauge, PctRing, Ticks, YearMap } from './marks';
@@ -12,7 +12,9 @@ import { RoutinesCard } from './Routines';
 import { Board } from './Board';
 import { Empty } from './screens';
 import { store } from './storage';
+import { LetterNotice } from './Letters';
 import { MemoryCard } from './Memories';
+import { QuickForm } from './Quick';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
 import { Bar, Big, Card, icons, Small, Pad, Panel, Room, s, success, tap, Text, Tile, useSlim, Title, typeface, useUi, fade, Label } from './ui';
@@ -115,39 +117,7 @@ function Hero({ day, onPick }: { day: string; onPick: (d: string) => void }) {
   );
 }
 
-/** Texto libre que se convierte en registros, siempre con confirmación. */
-export function QuickForm({ onSaved }: { onSaved?: () => void }) {
-  const { state, today, c, toast } = useUi();
-  const [text, setText] = useState(''), [items, setItems] = useState<QuickItem[] | null>(null), [open, setOpen] = useState(false);
-  const good = items?.filter((i) => i.type !== 'unknown') ?? [];
-  const show = (i: QuickItem): [string, string] => {
-    const when = i.type === 'unknown' || i.day === today ? '' : ` · ${formatDay(i.day, { weekday: 'long', day: 'numeric' })}`;
-    if (i.type === 'habit') return [i.habit.name, `${isBinary(i.habit.kind) ? 'completado' : `+${formatNumber(i.value)} ${i.habit.unit}`}${when}`];
-    if (i.type === 'sleep') return ['Sueño', `${hoursText(i.hours)}${i.from ? `, de ${timeText(i.from)} a ${timeText(i.to!)}` : ''}${when}`];
-    return i.type === 'mood' ? ['Ánimo', `${MOODS[i.mood - 1]}${when}`] : [i.text, 'no lo reconocí'];
-  };
-  function save() {
-    const before = store.getState();
-    for (const i of good) {
-      if (i.type === 'habit') { if (isBinary(i.habit.kind)) store.toggle(i.habit, i.day, true); else store.addLog(i.habit.id, i.day, i.value); }
-      else if (i.type === 'sleep') { if (i.from && i.to) store.setSleepTimes(i.day, i.from, i.to); else store.setSleep(i.day, i.hours); }
-      else if (i.type === 'mood') store.setCheckin(i.day, { mood: i.mood });
-    }
-    success(); setItems(null); setText(''); setOpen(false); onSaved?.();
-    toast(`${good.length} ${good.length === 1 ? 'registro guardado' : 'registros guardados'}`, () => store.replace(before));
-  }
-  return (
-    <View style={{ gap: 12 }}>
-      {items ? <><Pages items={items} label="registros">{(shown, from) => shown.map((i, k) => { const n = from + k; const [a, b] = show(i); return <View key={n} style={[s.row, { minHeight: 46 }]}><Text bold dim={i.type === 'unknown'} style={{ flex: 1 }}>{a}</Text><Small style={{ color: c.label }}>{b}</Small>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ${a}`} hitSlop={10} onPress={() => { const l = items.filter((_, x) => x !== n); setItems(l.length ? l : null); }}><X size={18} color={c.ink2} /></Pressable></View>; })}</Pages>
-        <View style={s.row}><Pad lit label={`Guardar ${good.length || ''}`.trim()} disabled={!good.length} onPress={save} style={{ paddingHorizontal: 20 }} /><Pad label="Corregir" onPress={() => setItems(null)} style={{ paddingHorizontal: 20 }} /></View></>
-      : <><Area value={text} onChange={setText} label="Cuéntame tu día" onFocus={() => setOpen(true)} small={!open} placeholder={open ? 'leí 20 páginas\ntomé dos vasos de agua' : 'Escribe lo que hiciste hoy'} />
-        {open && <Pad lit label="Ordenar" disabled={!text.trim()} onPress={() => setItems(parseQuick(text, state.habits, today))} style={{ alignSelf: 'flex-end', paddingHorizontal: 20 }} />}</>}
-    </View>
-  );
-}
-
-function Area({ value, onChange, label, placeholder, small, onFocus }: { small?: boolean; onFocus?: () => void; value: string; onChange: (t: string) => void; label: string; placeholder: string }) {
+export function Area({ value, onChange, label, placeholder, small, onFocus }: { small?: boolean; onFocus?: () => void; value: string; onChange: (t: string) => void; label: string; placeholder: string }) {
   const { c } = useUi();
   return <TextInput multiline onFocus={onFocus} accessibilityLabel={label} placeholder={placeholder} placeholderTextColor={c.ink3} value={value} maxLength={2000} onChangeText={onChange}
     style={{ height: small ? 50 : undefined, minHeight: small ? 50 : 78, textAlignVertical: 'top', borderRadius: 14, backgroundColor: c.sunk, boxShadow: c.well, color: c.ink, padding: 14, fontSize: 16.5, fontFamily: typeface().fontFamily }} />;
@@ -290,5 +260,5 @@ export function Home() {
   };
   const strip = active.length > 0 && state.widgets && !shownWidgets(state.widgets).some((w) => w.id === 'hero') && <DayStrip day={day} onPick={setDay} />;
   const chosen = state.widgets ?? DEFAULT_WIDGETS, tiles = shownWidgets(chosen).flatMap((place) => { const node = part(place.id); return node ? [{ place, node }] : []; });
-  return <>{strip}<Board all={chosen} tiles={tiles} /></>;
+  return <><LetterNotice />{strip}<Board all={chosen} tiles={tiles} /></>;
 }

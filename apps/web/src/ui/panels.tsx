@@ -12,6 +12,7 @@ import { streakText } from './HabitDialogs';
 import { HabitIcon } from './icons';
 import { RoutinesCard } from './Routines';
 import { QuickForm } from './Quick';
+import { LetterNotice } from './Letters';
 import { MemoryCard } from './Memories';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
@@ -290,5 +291,5 @@ export function Home() {
   };
   const strip = active.length > 0 && state.widgets && !shownWidgets(state.widgets).some((w) => w.id === 'hero') && <DayStrip day={day} onPick={setDay} />;
   const chosen = state.widgets ?? DEFAULT_WIDGETS, tiles = shownWidgets(chosen).flatMap((place) => { const node = part(place.id); return node ? [{ place, node }] : []; });
-  return <div className="home">{strip}<Board all={chosen} tiles={tiles} /></div>;
+  return <div className="home"><LetterNotice />{strip}<Board all={chosen} tiles={tiles} /></div>;
 }

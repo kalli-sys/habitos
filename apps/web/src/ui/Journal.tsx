@@ -14,16 +14,18 @@ import { MOODS, Panel } from './panels';
 import { usePhoto } from './photos';
 import { Places, type PlacesView } from './Places';
 
+/** Con qué abre el diario: una entrada nueva, escrita o a mano, o una que ya existe. */
+export type Compose = false | 'text' | 'ink' | { open: string };
 type View = { name: 'list' } | { name: 'page'; entry: Entry; isNew: boolean; leaf?: number };
 
-export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites' | 'places' | 'memories'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<false | 'text' | 'ink'> }) {
+export function Journal({ mode, compose }: { mode: 'entries' | 'photos' | 'favorites' | 'places' | 'memories'; /** Verdadero si debe abrir con una entrada nueva. */ compose?: React.RefObject<Compose> }) {
   const { state, today } = useUi();
   const [view, setView] = useState<View>({ name: 'list' }), y = useRef(0), [spot] = useState<Spot>(() => ({ key: '', n: 0 })), [zone] = useState<PlacesView>(() => ({}));
   const back = () => { setView({ name: 'list' }); requestAnimationFrame(() => window.scrollTo(0, y.current)); };
   const read = (id: string) => { const entry = state.entries.find((e) => e.id === id); if (entry) { y.current = window.scrollY; setView({ name: 'page', entry, isNew: false }); } };
   const write = (patch: Partial<Entry> = {}, day = today, leaf?: number) => { y.current = window.scrollY; setView({ name: 'page', entry: newEntry(crypto.randomUUID(), day, patch), isNew: true, leaf }); };
-  const begin = useRef(write);
-  useEffect(() => { if (compose?.current) { const ink = compose.current === 'ink'; compose.current = false; begin.current({}, undefined, ink ? 0 : undefined); } }, [compose]);
+  const begin = useRef(write), show = useRef(read);
+  useEffect(() => { if (compose?.current) { const how = compose.current, ink = how === 'ink'; compose.current = false; if (typeof how === 'object') { show.current(how.open); return; } begin.current({}, undefined, ink ? 0 : undefined); } }, [compose]);
   const place = view.name === 'page' ? view.entry.id : '';
   useEffect(() => { if (place) window.scrollTo(0, 0); }, [place]);
   // Al cerrarse lo privado, la entrada que estaba abierta se guarda y se cierra.

@@ -7,9 +7,11 @@ export type QuickItem =
   | { type: 'habit'; text: string; habit: Habit; value: number; day: DayKey }
   | { type: 'sleep'; text: string; hours: number; from?: string; to?: string; day: DayKey }
   | { type: 'mood'; text: string; mood: number; day: DayKey }
+  /** Más de un hábito coincide: la persona elige. */
+  | { type: 'ask'; text: string; options: Habit[]; day: DayKey }
   | { type: 'unknown'; text: string };
 
-const plain = (s: string) => s.toLocaleLowerCase('es').normalize('NFD').replace(/\p{Diacritic}/gu, '');
+export const plainWords = (s: string) => s.toLocaleLowerCase('es').normalize('NFD').replace(/\p{Diacritic}/gu, '');
 const WORDS: Record<string, number> = {
   medio: 0.5, media: 0.5, un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11,
   doce: 12, quince: 15, veinte: 20, veinticinco: 25, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, cien: 100,
@@ -33,22 +35,28 @@ function amount(t: string): number | undefined {
   return undefined;
 }
 
-function score(t: string, h: Habit): number {
-  const name = plain(h.name), words = t.split(/[^a-z]+/).filter((w) => w.length > 2);
+export function habitScore(t: string, h: Habit): number {
+  const name = plainWords(h.name), words = t.split(/[^a-z]+/).filter((w) => w.length > 2);
   let s = 0;
   for (const n of name.split(/[^a-z]+/).filter((w) => w.length > 3)) if (words.some((w) => w.length > 3 && w.slice(0, 5) === n.slice(0, 5))) s += 4;
   for (const f of FAMILIES) if (f.some((r) => name.includes(r)) && f.some((r) => words.some((w) => w.startsWith(r)))) s += 3;
-  if (h.unit && words.some((w) => w.slice(0, 5) === plain(h.unit).slice(0, 5)) && plain(h.unit) !== 'min') s += 2;
+  if (h.unit && words.some((w) => w.slice(0, 5) === plainWords(h.unit).slice(0, 5)) && plainWords(h.unit) !== 'min') s += 2;
   return s;
 }
 
 /** Convierte la cantidad a la unidad del hábito. */
 function convert(t: string, n: number, h: Habit): number {
-  const unit = plain(h.unit);
+  const unit = plainWords(h.unit);
   if (unit === 'ml') return /vaso/.test(t) ? n * 250 : /litro|\bl\b/.test(t) ? n * 1000 : /botella/.test(t) ? n * 500 : n;
   if (unit === 'min' || unit.startsWith('minut')) return /hora/.test(t) ? n * 60 : n;
   if (unit === 'l' && /vaso/.test(t)) return n * 0.25;
   return n;
+}
+
+/** El registro de un hábito a partir de lo que se dijo. Sin cantidad, cuenta el objetivo del día. */
+export function quickItem(text: string, h: Habit, day: DayKey): Extract<QuickItem, { type: 'habit' }> {
+  const t = plainWords(text), n = amount(t);
+  return { type: 'habit', text, habit: h, value: isBinary(h.kind) ? 1 : n === undefined ? targetOn(h, day) : convert(t, n, h), day };
 }
 
 const TIME = '(\\d{1,2})(?::(\\d{2})| y (media))?\\s*(am|pm|a\\.m\\.?|p\\.m\\.?)?';
@@ -66,7 +74,7 @@ function clockOf(h: string, m: string | undefined, half: string | undefined, hal
  */
 export function parseQuick(text: string, habits: Habit[], today: DayKey): QuickItem[] {
   // «Me dormí a las 11 y desperté a las 7» son dos horas de una misma noche: se lee antes de separar por «y».
-  const night = plain(text).match(NIGHT);
+  const night = plainWords(text).match(NIGHT);
   if (night) {
     const from = clockOf(night[1]!, night[2], night[3], night[4], true), to = clockOf(night[5]!, night[6], night[7], night[8], false);
     if (from && to) {
@@ -79,7 +87,7 @@ export function parseQuick(text: string, habits: Habit[], today: DayKey): QuickI
   const active = habits.filter((h) => !h.archived);
   let day = today;
   return parts.map((part): QuickItem => {
-    const t = plain(part);
+    const t = plainWords(part);
     // «Ayer» vale para lo que sigue hasta que se diga «hoy».
     if (/\bantier\b|\banteayer\b/.test(t)) day = addDays(today, -2);
     else if (/\bayer\b|\banoche\b/.test(t)) day = /anoche/.test(t) && /dorm/.test(t) ? today : addDays(today, -1);
@@ -91,11 +99,10 @@ export function parseQuick(text: string, habits: Habit[], today: DayKey): QuickI
       const mood = MOODS.find(([r]) => r.test(t));
       if (mood) return { type: 'mood', text: part, mood: mood[1], day };
     }
-    const ranked = active.map((h) => ({ h, s: score(t, h) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
-    // Con empate no se adivina.
-    if (!ranked[0] || ranked[0].s === ranked[1]?.s || /\bno\b/.test(t)) return { type: 'unknown', text: part };
-    const h = ranked[0].h;
-    const value = isBinary(h.kind) ? 1 : n === undefined ? targetOn(h, day) : convert(t, n, h);
-    return { type: 'habit', text: part, habit: h, value, day };
+    const ranked = active.map((h) => ({ h, s: habitScore(t, h) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
+    if (!ranked[0] || /\bno\b/.test(t)) return { type: 'unknown', text: part };
+    // Con empate no se adivina: se pregunta.
+    const even = ranked.filter((x) => x.s === ranked[0]!.s).map((x) => x.h);
+    return even.length > 1 ? { type: 'ask', text: part, options: even.slice(0, 4), day } : quickItem(part, even[0]!, day);
   });
 }

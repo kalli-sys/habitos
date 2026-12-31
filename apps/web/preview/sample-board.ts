@@ -1,4 +1,4 @@
-import { addDays, emptySheet, monthsBefore, newEntry, sampleState, type InkPage, type InkSheet, type Board, type DayKey } from '@habitos/core';
+import { addDays, emptySheet, monthsBefore, newEntry, sampleState, type InkPage, type InkSheet, type Board, type DayKey, type Letter } from '@habitos/core';
 
 const svg = (w: number, h: number, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 /** Ilustraciones de ejemplo: ocupan el lugar de las fotos de la persona. */
@@ -40,4 +40,9 @@ export const sampleMemories = (today: DayKey) => [
   newEntry(id(314), addDays(monthsBefore(today, 3), 2), { title: 'Primera vez en Guanajuato', text: 'Nos perdimos en los callejones a propósito.', photos: ['ejemplo-casa', 'ejemplo-monte'], mood: 5, place: 'Guanajuato', geo: { lat: 21.0190, lng: -101.2574 }, tags: ['Viajes'], favorite: true }),
   newEntry(id(315), addDays(monthsBefore(today, 3), 3), { title: 'Desayuno en la plaza', text: 'Pan dulce, dos cafés y ninguna prisa.', mood: 5, place: 'Guanajuato', geo: { lat: 21.0170, lng: -101.2530 }, tags: ['Viajes'] }),
 ].map((e) => ({ ...e, at: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' }));
+/** Una carta que ya se puede abrir y otra sellada, para ver las dos. */
+export const sampleLetters = (today: DayKey): Letter[] => [
+  { id: id(501), title: 'Carta de ejemplo', text: 'Hola:\n\nTe escribo hace un mes. Quería que supieras que empezar pequeño sí funcionó: diez minutos al día, sin prisa.\n\nSi algo no salió, no pasa nada. Sigue siendo tuyo el camino.\n\nUn abrazo de tu yo de antes.', written: monthsBefore(today, 1), opens: today, updatedAt: '2026-12-25T00:00:00.000Z' },
+  { id: id(502), title: 'Ejemplo: para dentro de un año', text: 'Ojalá hayas vuelto al mar.', written: today, opens: monthsBefore(today, -12), updatedAt: '2026-12-25T00:00:00.000Z' },
+];
 export const sampleRoutines = sampleState('2026-12-25').routines;

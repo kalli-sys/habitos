@@ -12,7 +12,7 @@ import { QuickSheet } from './Quick';
 import { Planned, MyHabits, Stats } from './screens';
 import { TimerBar, type Timing } from './Routines';
 import { Settings } from './Settings';
-import { Journal } from './Journal';
+import { Journal, type Compose } from './Journal';
 import { Emotions, Health } from './Wellness';
 import { cleanPhotos } from './photos';
 import { resumeDesktop } from './desktop';
@@ -38,7 +38,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
   const [msg, setMsg] = useState<{ text: string; undo?: () => void; n: number } | null>(null);
   const [timer, setTimer] = useState<Timing | null>(null);
   const [quick, setQuick] = useState(false);
-  const compose = useRef<false | 'text' | 'ink'>(false), [composed, setComposed] = useState(0);
+  const compose = useRef<Compose>(false), [composed, setComposed] = useState(0);
   const settings = route[0] === 'ajustes';
   const { tab, sub } = resolveRoute(route[0], route[1]);
   const { theme, motion } = state.settings, palette = paletteOf(state.settings);
@@ -69,6 +69,7 @@ function Ready({ host, route }: { host: Host; route: [string?, string?] }) {
     openHabit: setOpen, editHabit: (h) => setEdit({ h }), editGoal: (g, seed) => setGoal({ g, seed }),
     startTimer: (habitId, minutes) => setTimer({ habitId, minutes, endsAt: Date.now() + minutes * 60_000 }),
     openQuick: () => setQuick(true), startEntry: (how = 'text') => { compose.current = how; setComposed((n) => n + 1); host.go('diario', 'entradas'); },
+    openEntry: (id) => { compose.current = { open: id }; setComposed((n) => n + 1); host.go('diario', 'entradas'); },
     toast: (text, undo) => setMsg({ text, undo, n: Date.now() }),
   }), [host, store, state, today]);
 

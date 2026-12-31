@@ -129,6 +129,11 @@ export const routineSchema = z.object({
   items: z.array(z.object({ habitId: z.uuid(), minutes: z.number().int().min(1, 'El temporizador va de 1 a 240 minutos').max(240, 'El temporizador va de 1 a 240 minutos').optional() })).min(1, 'Agrega al menos un hábito').max(40),
   updatedAt: stamp,
 });
+/** Una carta para el futuro. No se puede leer ni cambiar hasta el día `opens`. */
+export const letterSchema = z.object({
+  id: z.uuid(), title: z.string().max(120, 'Usa un título de 120 caracteres o menos'), text: z.string().trim().min(1, 'Escribe algo antes de sellarla').max(50_000, 'Esta carta ya es muy larga.'),
+  written: day, opens: day, opened: stamp.optional(), updatedAt: stamp,
+}).refine((l) => l.opens > l.written, { message: 'Elige un día después de hoy', path: ['opens'] });
 const place = z.number().min(-2000).max(4000);
 export const boardItemSchema = z.object({
   id: z.uuid(), kind: z.enum(['photo', 'quote', 'note']), x: place, y: place, w: z.number().min(10).max(4000), h: z.number().min(10).max(6000), r: z.number().min(-180).max(180),
@@ -173,12 +178,14 @@ export const stateSchema = z.object({
   routines: z.array(routineSchema).default([]),
   boards: z.array(boardSchema).default([]),
   trips: z.array(tripMarkSchema).default([]),
+  letters: z.array(letterSchema).default([]),
   /** Distribución elegida del inicio. Sin ella se usa la inicial. */
   widgets: z.array(widgetSchema).optional(),
 });
 export type Geo = z.infer<typeof geoSchema>;
 export type OwnPaper = z.infer<typeof ownPaperSchema>;
 export type Lock = NonNullable<Settings['lock']>;
+export type Letter = z.infer<typeof letterSchema>;
 export type Notebook = z.infer<typeof notebookSchema>;
 export type Entry = z.infer<typeof entrySchema>;
 export type Board = z.infer<typeof boardSchema>;

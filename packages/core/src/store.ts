@@ -4,7 +4,7 @@ import { isBlank, isHidden, newEntry } from './journal';
 import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
 import { z } from 'zod';
 import { sleptHours } from './day';
-import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, logSchema, mapNodeSchema, notebookSchema, ownPaperSchema, routineSchema, sleepSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type MapNode, type Notebook, type OwnPaper, type Routine, type Settings, type WidgetPlace } from './schema';
+import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, letterSchema, logSchema, mapNodeSchema, notebookSchema, ownPaperSchema, routineSchema, sleepSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type Letter, type MapNode, type Notebook, type OwnPaper, type Routine, type Settings, type WidgetPlace } from './schema';
 
 export type AppState = Omit<z.infer<typeof stateSchema>, 'habits' | 'logs'> & { habits: Habit[]; logs: Log[] };
 
@@ -13,7 +13,7 @@ export interface KeyValue { get(key: string): string | null; set(key: string, va
 
 export const emptyState = (): AppState => ({
   version: 1, settings: { name: '', theme: 'dark', motion: 'system' }, habits: [], logs: [],
-  sleep: [], checkins: [], lines: [], entries: [], notebooks: [], papers: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [], trips: [],
+  sleep: [], checkins: [], lines: [], entries: [], notebooks: [], papers: [], areas: DEFAULT_AREAS, wheels: [], goals: [], map: [], routines: [], boards: [], trips: [], letters: [],
 });
 
 const KEY = 'habitos.state';
@@ -54,6 +54,11 @@ export interface Store {
   removeNode(id: string): void;
   saveBoard(b: Board): void;
   removeBoard(id: string): void;
+  /** Sella una carta. Una carta sellada ya no se cambia. */
+  sealLetter(l: Pick<Letter, 'id' | 'title' | 'text' | 'opens'>): void;
+  /** La abre si ya llegó su día. */
+  openLetter(id: string): void;
+  removeLetter(id: string): void;
   saveRoutine(r: Routine): void;
   /** Quita la rutina; sus hábitos y registros se conservan. */
   removeRoutine(id: string): void;
@@ -232,6 +237,17 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
       commit({ ...state, boards: put(state.boards, next, (x) => x.id === b.id) });
     },
     removeBoard: (id) => commit({ ...state, boards: state.boards.filter((b) => b.id !== id) }),
+    sealLetter(l) {
+      if (state.letters.some((x) => x.id === l.id)) throw new Error('Esta carta ya está sellada');
+      const next: Letter = { id: l.id, title: l.title.trim(), text: l.text.trim(), opens: l.opens, written: dayOf(now()), updatedAt: stamp() };
+      check(letterSchema, next); commit({ ...state, letters: [...state.letters, next] });
+    },
+    openLetter(id) {
+      const l = state.letters.find((x) => x.id === id); if (!l || l.opened) return;
+      if (l.opens > dayOf(now())) throw new Error('Todavía no es el día de abrirla');
+      commit({ ...state, letters: state.letters.map((x) => (x.id === id ? { ...x, opened: stamp(), updatedAt: stamp() } : x)) });
+    },
+    removeLetter: (id) => commit({ ...state, letters: state.letters.filter((l) => l.id !== id) }),
     saveRoutine(r) {
       const next = { ...r, name: r.name.trim(), updatedAt: stamp() };
       check(routineSchema, next);

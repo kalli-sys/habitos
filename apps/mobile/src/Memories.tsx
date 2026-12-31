@@ -21,9 +21,9 @@ function ThisDay() {
 
 export function Memories({ letters }: { letters?: ReactNode }) {
   const { state, idx, today, c } = useUi(), router = useRouter();
-  const [show, setShow] = useState<{ name: string; slides: Slide[] } | null>(null);
+  const [show, setShow] = useState<{ name: string; year?: number; slides: Slide[] } | null>(null);
   const list = useMemo(() => memoriesOf(state, today), [state, today]), years = useMemo(() => yearsOf(state, today), [state, today]), year = years[0];
-  const playYear = (y: number) => setShow({ name: `Tu año ${y}`, slides: yearStory(state, idx, y, today, state.settings.recapSkip) });
+  const playYear = (y: number) => setShow({ name: `Tu año ${y}`, year: y, slides: yearStory(state, idx, y, today, state.settings.recapSkip) });
   const open = (m: Memory) => setShow({ name: m.kind === 'month' ? `${m.title} ${m.note}` : m.title, slides: storyOf(m, state, idx, today) });
   return (
     <View style={{ gap: 28 }}><ThisDay />
@@ -37,7 +37,7 @@ export function Memories({ letters }: { letters?: ReactNode }) {
           <View style={[{ padding: 16, paddingTop: 44, gap: 3 }, Boolean(pic) && { experimental_backgroundImage: 'linear-gradient(180deg, rgba(6,9,8,0), rgba(6,9,8,0.8))' }]}><Text size={19.5} bold style={pic && { color: '#FFFFFF' }}>{m.title}</Text><Text size={13.5} style={{ color: pic ? 'rgba(255,255,255,0.86)' : c.ink2 }}>{m.note}</Text></View>
           <View style={{ position: 'absolute', top: 12, right: 12, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,13,12,0.55)' }}><Play size={14} color="#FFFFFF" fill="#FFFFFF" /></View></Pressable>; })}</View>}</Pages>
           : <Text dim>Con dos entradas en un mes, o una con foto, se arma aquí su recopilación.</Text>}</View>
-      {show && <Story slides={show.slides} name={show.name} onClose={() => setShow(null)} onEntry={(id) => { setShow(null); router.push({ pathname: '/entrada', params: { id } }); }} end={<Pad lit label="Elegir mis metas" onPress={() => { setShow(null); router.navigate('/metas'); }} style={{ paddingHorizontal: 20 }} />} />}
+      {show && <Story slides={show.slides} name={show.name} onClose={() => setShow(null)} onEntry={(id) => { setShow(null); router.push({ pathname: '/entrada', params: { id } }); }} end={<View style={{ gap: 10, alignItems: 'flex-start' }}><Pad lit label={`Escribir a mi yo de ${(show.year ?? 0) + 1}`} onPress={() => { const opens = `${show.year! + 1}-12-31`; setShow(null); router.push({ pathname: '/carta', params: opens > today ? { opens } : {} }); }} style={{ paddingHorizontal: 20 }} /><Pad label="Ver mis metas" onPress={() => { setShow(null); router.navigate('/metas'); }} style={{ paddingHorizontal: 20 }} /></View>} />}
     </View>
   );
 }
