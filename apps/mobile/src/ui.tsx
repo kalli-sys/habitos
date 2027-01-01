@@ -132,9 +132,9 @@ export function Chip({ label, on, color, children, ...p }: PressableProps & { la
 export function Field({ label, ...p }: TextInputProps & { label: string }) {
   const { c } = useUi(), [on, setOn] = useState(false);
   return (
-    <View style={{ gap: 1, flexGrow: 1, flexBasis: 110, borderRadius: 18, backgroundColor: c.sunk, boxShadow: c.well, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 5, borderWidth: 1.5, borderColor: on ? `${c.ink}70` : 'transparent' }}>
+    <View style={{ gap: 1, flexGrow: 1, flexShrink: 1, minWidth: 0, flexBasis: 110, borderRadius: 18, backgroundColor: c.sunk, boxShadow: c.well, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 5, borderWidth: 1.5, borderColor: on ? `${c.ink}70` : 'transparent' }}>
       <Text size={13} style={{ color: c.ink3 }}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.ink3} {...p} onFocus={(e) => { setOn(true); p.onFocus?.(e); }} onBlur={(e) => { setOn(false); p.onBlur?.(e); }} style={[{ minHeight: 36, color: c.ink, ...typeface({ fontSize: 17.5 }), padding: 0, paddingVertical: 4 }, Platform.OS === 'web' && { outlineWidth: 0 }]} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={c.ink3} {...p} onFocus={(e) => { setOn(true); p.onFocus?.(e); }} onBlur={(e) => { setOn(false); p.onBlur?.(e); }} style={[{ minHeight: 36, minWidth: 0, width: '100%', color: c.ink, ...typeface({ fontSize: 17.5 }), padding: 0, paddingVertical: 4 }, Platform.OS === 'web' && { outlineWidth: 0 }]} />
     </View>
   );
 }
@@ -180,12 +180,17 @@ export function Glyph({ name, size = 20, color, strokeWidth = 1.6 }: { name: str
   const I = icons[name] ?? Check; return <I size={size} strokeWidth={strokeWidth} color={color} />;
 }
 export const HabitIcon = ({ h, color }: { h: Habit; color: string }) => <Glyph name={h.icon} color={color} />;
+/** Opciones en una sola línea que se desliza, con la elegida a la vista. */
+export function Strip({ edge = 16, at, children }: { edge?: number; /** Lugar de la elegida. */ at?: number; children: ReactNode }) {
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  return <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" onLayout={() => { if (at && at > 2) ref.current?.scrollTo({ x: (at - 1) * 96, animated: false }); }} style={{ marginHorizontal: -edge, flexGrow: 0 }} contentContainerStyle={{ gap: 7, paddingHorizontal: edge, paddingVertical: 4 }}>{children}</ScrollView>;
+}
 /** Categorías de la app y las propias. Una nueva se escribe aquí mismo. */
 export function CategoryPick({ area, category, onPick }: { area: AreaId; category?: string; onPick: (area: AreaId, category?: string) => void }) {
-  const { state, c } = useUi(), [adding, setAdding] = useState(false);
-  return <><Group label="Categoría">{AREA_IDS.map((a) => <Chip key={a} label={areaNames[a]} on={!adding && !category && a === area} color={c.ink} onPress={() => { setAdding(false); onPick(a); }} />)}
-    {ownCategories(state).map((n) => <Chip key={n} label={n} on={!adding && n === category} color={c.ink} onPress={() => { setAdding(false); onPick('habits', n); }} />)}
-    <Chip label="+ Agregar" on={adding} color={c.ink} onPress={() => { setAdding(!adding); onPick('habits'); }} /></Group>
+  const { state, c } = useUi(), [adding, setAdding] = useState(false), own = ownCategories(state);
+  return <><Strip at={category ? own.indexOf(category) + 1 : own.length + AREA_IDS.indexOf(area) + 1}><Chip label="+ Agregar" on={adding} color={c.ink} onPress={() => { setAdding(!adding); onPick('habits'); }} />
+    {own.map((n) => <Chip key={n} label={n} on={!adding && n === category} color={c.ink} onPress={() => { setAdding(false); onPick('habits', n); }} />)}
+    {AREA_IDS.map((a) => <Chip key={a} label={areaNames[a]} on={!adding && !category && a === area} color={c.ink} onPress={() => { setAdding(false); onPick(a); }} />)}</Strip>
     {adding && <View style={s.row}><Field label="Nombre de la categoría" autoFocus maxLength={30} value={category ?? ''} placeholder="Familia" onChangeText={(t) => onPick('habits', t)} /></View>}</>;
 }
 export function Tile({ h, done }: { h: Habit; done?: boolean }) {

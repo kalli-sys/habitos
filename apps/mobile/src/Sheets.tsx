@@ -6,7 +6,7 @@ import { addDays, branchesOf, canTime, formatDay, goalUnitFor, homesFor, isDayKe
 import { Pages, ToTop, useToTop } from './Pages';
 import { IconButton } from './Routines';
 import { randomUUID, store } from './storage';
-import { CategoryPick, Button, Chip, Field, Group, Inset, InsetRow, s, Small, success, Text, useUi, typeface } from './ui';
+import { CategoryPick, Label, Button, Chip, Field, Group, Inset, InsetRow, s, Small, success, Text, useUi, typeface } from './ui';
 
 const num = (t: string) => Number(t.replace(',', '.'));
 
@@ -48,7 +48,7 @@ export function GoalForm({ goal, seed }: { goal?: Goal; seed?: string }) {
       <Field label={isDayKey(due) ? formatDay(due, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Otra fecha (año-mes-día)'} value={due} onChangeText={setDue} placeholder="2027-12-31" maxLength={10} />
       <Group label="Etapas"><View style={{ width: '100%', gap: 6 }}><Pages items={g.steps} label="etapas" follow gap={6}>{(shown) => shown.map((x) => <View key={x.id} style={s.row}><Pressable accessibilityRole="checkbox" accessibilityState={{ checked: x.done }} accessibilityLabel={x.name} onPress={() => set({ steps: g.steps.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)) })} style={[s.row, { flex: 1, minHeight: 44 }]}><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: x.done ? c.glow : c.ink3, backgroundColor: x.done ? c.glow : 'transparent' }} /><Text dim={x.done} style={{ flex: 1 }}>{x.name}</Text></Pressable><Bin label={`Quitar ${x.name}`} onPress={() => set({ steps: g.steps.filter((y) => y.id !== x.id) })} /></View>)}</Pages>
         <Field label="Nueva etapa" value={step} maxLength={120} onChangeText={setStep} /><Button label="Agregar etapa" disabled={!step.trim()} onPress={() => { set({ steps: [...g.steps, { id: randomUUID(), name: step.trim(), done: false }] }); setStep(''); }} /></View></Group>
-      <CategoryPick area={g.area} category={g.category} onPick={(area, category) => set({ area, category })} />
+      <View style={{ gap: 9 }}><Label>Categoría</Label><CategoryPick area={g.area} category={g.category} onPick={(area, category) => set({ area, category })} /></View>
       <Problem text={error} /><Button label={goal ? 'Guardar cambios' : 'Crear meta'} color={c.glow} onPress={save} />
       {goal && <Remove label="Eliminar meta" ask="¿Eliminar esta meta?" onRemove={() => { const before = store.getState(); store.removeGoal(goal.id); toast('Meta eliminada', () => store.replace(before)); router.back(); }} />}
     </Form>
