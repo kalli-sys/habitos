@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Archive, ArchiveRestore, Minus, Pause, Pencil, Play, Plus, SmilePlus, Trash2, X } from 'lucide-react';
 import {
-  addDays, AREA_IDS, areaNames, areaOf, consistency, isEmoji, nextText, ownCategories, ownKinds, pickEmoji, formatDay, formatNumber, isBinary, kindInfo, ruleText, scheduleOn, startPicks, startText, statusNames, statusOn, streakOf,
+  addDays, AREA_IDS, areaNames, areaOf, consistency, isEmoji, nextText, ownCategories, ownKinds, pickEmoji, stepFor, unitChoices, formatDay, formatNumber, isBinary, kindInfo, ruleText, scheduleOn, startPicks, startText, statusNames, statusOn, streakOf,
   targetOn, targetText, valueOn, weekStart, withSchedule, withStart, type AreaId, type Habit, type HabitKind, type Rule,
 } from '@habitos/core';
 import { DayMark, StatusKey } from './charts';
@@ -136,8 +136,9 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
   const [category, setCategory] = useState(habit?.category), [kindName, setKindName] = useState(habit?.kindName), [naming, setNaming] = useState(false), kindsOwn = ownKinds(state.habits), [odd, setOdd] = useState(false);
   const [icon, setIcon] = useState(habit?.icon ?? 'check');
   const [unit, setUnit] = useState(habit?.unit ?? '');
-  const [target, setTarget] = useState(String(habit ? targetOn(habit, today) : 1));
+  const [target, setTarget] = useState(habit && !isBinary(habit.kind) ? String(targetOn(habit, today)) : '');
   const [step, setStep] = useState(String(habit?.step ?? 1));
+  const [auto, setAuto] = useState(!habit || isBinary(habit.kind));
   const [motivation, setMotivation] = useState(habit?.motivation ?? '');
   const [start, setStart] = useState(habit?.start ?? today);
   const [end, setEnd] = useState(habit?.end ?? '');
@@ -150,29 +151,34 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
   const [error, setError] = useState('');
   const binary = isBinary(kind), ramped = kind === 'progressive' || kind === 'reduction';
   const num = (s: string) => Number(s.replace(',', '.'));
+  /** Con una cantidad, un hábito de marcar pasa a medirse. Una meta que ya cuenta sus días lo impide. */
+  const linked = habit && state.goals.find((g) => g.habitId === habit.id), canMeasure = binary && kind !== 'abstain', measured = canMeasure && !linked && target.trim() !== '', amounts = !binary || (canMeasure && !linked);
+  function measure(t: string, u: string) { setTarget(t); setUnit(u); if (auto) setStep(String(stepFor(num(t), u.trim()))); }
 
   function pickKind(k: HabitKind) {
     const i = kindInfo[k];
-    setKind(k); setUnit(i.unit); setTarget(String(i.target)); setStep(String(i.step));
+    setKind(k); setUnit(i.unit); setTarget(isBinary(k) ? '' : String(i.target)); setStep(String(i.step)); setAuto(true);
     if (k === 'frequency') { setFreq('perWeek'); setTimes(4); } else if (kind === 'frequency') setFreq('daily');
     if (k === 'progressive') setUntil('60'); if (k === 'reduction') setUntil('10');
   }
   /** Un tipo propio trae la forma de medir y las cantidades del último hábito que lo usó. */
   function pickOwn(h: Habit) {
     const s = scheduleOn(h, today);
-    pickKind(h.kind); setKindName(h.kindName); setNaming(false); setUnit(h.unit); setTarget(String(s.target)); setStep(String(h.step));
+    pickKind(h.kind); setKindName(h.kindName); setNaming(false); setUnit(h.unit); setTarget(isBinary(h.kind) ? '' : String(s.target)); setStep(String(h.step)); setAuto(false);
     if (s.ramp) { setDelta(String(Math.abs(s.ramp.delta))); setUntil(String(s.ramp.until)); }
   }
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const rule: Rule = freq === 'daily' ? { type: 'daily' } : freq === 'weekdays' ? { type: 'weekdays', days: [...days].sort() } : freq === 'every' ? { type: 'every', n: gap, unit: gapUnit } : { type: freq, times: Math.min(times, freq === 'perWeek' ? 7 : 31) };
-    const goal = binary ? 1 : num(target);
+    const goal = binary && !measured ? 1 : num(target);
+    if (amounts && !measured && binary && unit.trim()) { setError('Escribe cuánto, o quita la unidad.'); return; }
+    if (!(goal > 0)) { setError('Escribe una cantidad mayor que cero.'); return; }
     if (ramped && (kind === 'progressive' ? num(until) <= goal : num(until) >= goal)) {
       setError(kind === 'progressive' ? 'El objetivo final debe ser mayor que el inicial.' : 'El objetivo final debe ser menor que el inicial.'); return;
     }
     const ramp = ramped ? { delta: kind === 'progressive' ? Math.abs(num(delta)) : -Math.abs(num(delta)), everyWeeks: 1, until: num(until) } : undefined;
     const plan = { rule, target: goal, ...(ramp && { ramp }) };
-    const base = { name, area, category: category?.trim() || undefined, kindName: kindName?.trim() || undefined, icon, kind, unit: binary ? '' : unit.trim(), step: binary ? 1 : num(step), motivation, end: end || undefined };
+    const base = { name, area, category: category?.trim() || undefined, kindName: kindName?.trim() || undefined, icon, kind: measured ? 'quantity' as const : kind, unit: binary && !measured ? '' : unit.trim(), step: binary && !measured ? 1 : num(step), motivation, end: end || undefined };
     try {
       if (habit) {
         const same = cur && JSON.stringify([cur.rule, targetOn(habit, today), cur.ramp]) === JSON.stringify([rule, goal, ramp]);
@@ -196,11 +202,13 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
           <button type="button" className="chip" aria-pressed={naming} onClick={() => { setNaming(!naming); setKindName(undefined); }}><Plus size={16} aria-hidden />Agregar</button></div>
           {naming && <><label className="field">Nombre del tipo<input id="own-kind" autoFocus maxLength={30} value={kindName ?? ''} placeholder="Reto" onChange={(e) => setKindName(e.target.value)} /></label><p className="hint">Se mide como {kindInfo[kind].label}. Si va mejor otra forma, tócala arriba.</p></>}
           <p className="hint" aria-live="polite">{kindInfo[kind].about} Ejemplo: {kindInfo[kind].example.toLowerCase()}.</p></fieldset>}
-        {!binary && <div className="cols">
-          <label className="field">{kind === 'limit' ? 'Máximo por día' : ramped ? 'Objetivo inicial' : 'Objetivo por día'}<input id="h-target" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} /></label>
-          <label className="field">Unidad<input id="h-unit" value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} /></label>
-          <label className="field">Suma rápida<input id="h-step" inputMode="decimal" value={step} onChange={(e) => setStep(e.target.value)} /></label>
-        </div>}
+        {amounts && <fieldset><legend>{binary ? 'Cantidad y unidad (opcional)' : 'Cantidad y unidad'}</legend>
+          <div className="cols"><label className="field">{kind === 'limit' ? 'Máximo por día' : ramped ? 'Objetivo inicial' : 'Cuánto por día'}<input id="h-target" inputMode="decimal" value={target} placeholder={binary ? '20' : undefined} onChange={(e) => measure(e.target.value, unit)} /></label>
+            <label className="field">Unidad<input id="h-unit" value={unit} maxLength={20} placeholder="páginas" onChange={(e) => measure(target, e.target.value)} /></label></div>
+          <div className="chips scrollx" role="group" aria-label="Unidades comunes">{unitChoices(state.habits).map((u) => <button type="button" key={u} className="chip" aria-pressed={unit.trim() === u} onClick={() => measure(target, unit.trim() === u ? '' : u)}>{u}</button>)}</div>
+          {(!binary || measured) && <label className="field">Cuánto suma cada toque<input id="h-step" inputMode="decimal" value={step} onChange={(e) => { setStep(e.target.value); setAuto(false); }} /></label>}
+          {binary && !measured && <p className="hint">Déjalo vacío si solo quieres marcarlo como hecho.</p>}</fieldset>}
+        {canMeasure && linked && <p className="hint">Este hábito suma días a tu meta «{linked.name}». Para ponerle cantidad, primero quítalo de esa meta.</p>}
         {ramped && <div className="cols">
           <label className="field">{kind === 'progressive' ? 'Aumento por semana' : 'Reducción por semana'}<input id="h-delta" inputMode="decimal" value={delta} onChange={(e) => setDelta(e.target.value)} /></label>
           <label className="field">Objetivo final<input id="h-until" inputMode="decimal" value={until} onChange={(e) => setUntil(e.target.value)} /></label>

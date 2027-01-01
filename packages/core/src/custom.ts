@@ -38,3 +38,15 @@ export function nextText(rule: Rule, start: DayKey, today: DayKey): string {
   for (let k = 0; days.length < 3; k++) { const d = dueDate(rule, start, k); if (d >= today) days.push(formatDay(d, { day: 'numeric', month: 'short' })); }
   return `Toca el ${days.slice(0, 2).join(', ')} y ${days[2]}`;
 }
+
+/** Unidades comunes, a un toque. Cualquier otra se escribe. */
+export const UNITS = ['veces', 'páginas', 'min', 'horas', 'vasos', 'ml', 'litros', 'g', 'pasos', 'km', 'repeticiones', 'kcal'];
+/** Las propias ya usadas van primero. */
+export const unitChoices = (habits: Habit[]) => [...unique(habits.map((h) => h.unit)).filter((u) => !UNITS.includes(u)), ...UNITS];
+/** Cuánto suma cada toque para llegar en unos cuatro: 20 páginas de 5 en 5, 2,000 ml de 500 en 500. */
+export function stepFor(target: number, unit: string): number {
+  if (!(target > 0)) return 1;
+  if (target <= 12) return target <= 3 && ['litros', 'horas', 'km'].includes(unit) ? 0.5 : 1;
+  const raw = target / 4, ten = 10 ** Math.floor(Math.log10(raw));
+  return ten * (raw >= 5 * ten ? 5 : raw >= 2 * ten ? 2 : 1);
+}

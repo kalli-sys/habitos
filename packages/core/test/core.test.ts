@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   branchesOf, homesFor, mapProgress, lineAs, lineOf, recount,
   addDays, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
-  sampleState, stateSchema, statusOn, streakOf, palettes, TABS, targetOn, weekday, withSchedule, withStart, emojisIn, pickEmoji, nextText, ownCategories, ownKinds, areaOf, ruleText, habitSchema, startText, startPicks, activeDayStreak,
+  sampleState, stateSchema, statusOn, streakOf, palettes, TABS, targetOn, weekday, withSchedule, withStart, stepFor, unitChoices, emojisIn, pickEmoji, nextText, ownCategories, ownKinds, areaOf, ruleText, habitSchema, startText, startPicks, activeDayStreak,
   plainText, textOf, placedIn, sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
@@ -130,6 +130,11 @@ describe('almacén', () => {
     const m = habit({ start: '2026-10-31', rule: { type: 'every', n: 1, unit: 'month' } }), none = indexLogs([]), due = range('2026-10-31', '2027-03-31').filter((d) => statusOn(m, none, d, '2027-04-01') === 'missed');
     expect(due).toEqual(['2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31', '2027-02-28', '2027-03-31']);
     expect(ruleText({ type: 'every', n: 3, unit: 'day' })).toBe('Cada 3 días'); expect(nextText({ type: 'every', n: 2, unit: 'week' }, '2026-12-15', today)).toBe('Toca el 29 dic, 12 ene y 26 ene');
+  });
+  it('ponerle cantidad a un hábito de marcar conserva su historial', () => {
+    const old = habit(), idx = logs(old, range('2026-12-01', '2026-12-23')), h = withSchedule({ ...old, kind: 'quantity', unit: 'páginas', step: 5 }, { rule: { type: 'daily' }, target: 20 }, today);
+    expect(streakOf(h, idx, today).current).toBe(23); expect(statusOn(h, idx, today, today)).toBe('pending'); expect(targetOn(h, today)).toBe(20);
+    expect([stepFor(20, 'páginas'), stepFor(2000, 'ml'), stepFor(8, 'vasos'), stepFor(2, 'litros'), stepFor(10000, 'pasos'), stepFor(NaN, '')]).toEqual([5, 500, 1, 0.5, 2000, 1]); expect(unitChoices([habit({ unit: 'acordes' })])[0]).toBe('acordes');
   });
   it('categorías, tipos e iconos propios', () => {
     const a = habit({ category: 'Familia', kindName: 'Reto', kind: 'quantity', icon: '🦷' }), b = habit({ kindName: 'Reto' });

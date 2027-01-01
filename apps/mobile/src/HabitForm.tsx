@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { addDays, isBinary, isEmoji, kindInfo, nextText, ownKinds, pickEmoji, ruleText, scheduleOn, startPicks, startText, targetOn, withSchedule, withStart, type AreaId, type Habit, type HabitKind, type Rule } from '@habitos/core';
+import { addDays, isBinary, isEmoji, kindInfo, nextText, ownKinds, pickEmoji, stepFor, unitChoices, ruleText, scheduleOn, startPicks, startText, targetOn, withSchedule, withStart, type AreaId, type Habit, type HabitKind, type Rule } from '@habitos/core';
 import { DateField } from './DateField';
 import { randomUUID, store } from './storage';
 import { Button, CategoryPick, Chip, Field, Group, icons, s, success, Text, useUi } from './ui';
@@ -19,8 +19,9 @@ export function HabitForm({ habit }: { habit?: Habit }) {
   const [category, setCategory] = useState(habit?.category), [kindName, setKindName] = useState(habit?.kindName), [naming, setNaming] = useState(false), [odd, setOdd] = useState(false);
   const [icon, setIcon] = useState(habit?.icon ?? 'check');
   const [unit, setUnit] = useState(habit?.unit ?? '');
-  const [target, setTarget] = useState(String(habit ? targetOn(habit, today) : 1));
+  const [target, setTarget] = useState(habit && !isBinary(habit.kind) ? String(targetOn(habit, today)) : '');
   const [step, setStep] = useState(String(habit?.step ?? 1));
+  const [auto, setAuto] = useState(!habit || isBinary(habit.kind));
   const [why, setWhy] = useState(habit?.motivation ?? '');
   const [freq, setFreq] = useState<Rule['type']>(cur?.rule.type ?? 'daily');
   const [days, setDays] = useState(cur?.rule.type === 'weekdays' ? cur.rule.days : [0, 1, 2, 3, 4]);
@@ -32,9 +33,12 @@ export function HabitForm({ habit }: { habit?: Habit }) {
   const [error, setError] = useState('');
   const binary = isBinary(kind), ramped = kind === 'progressive' || kind === 'reduction', max = freq === 'perWeek' ? 7 : 31;
 
+  /** Con una cantidad, un hábito de marcar pasa a medirse. Una meta que ya cuenta sus días lo impide. */
+  const linked = habit && state.goals.find((g) => g.habitId === habit.id), canMeasure = binary && kind !== 'abstain', measured = canMeasure && !linked && target.trim() !== '', amounts = !binary || (canMeasure && !linked);
+  function measure(t: string, u: string) { setTarget(t); setUnit(u); if (auto) setStep(String(stepFor(num(t), u.trim()))); }
   function pick(k: HabitKind) {
     const i = kindInfo[k];
-    setKind(k); setUnit(i.unit); setTarget(String(i.target)); setStep(String(i.step));
+    setKind(k); setUnit(i.unit); setTarget(isBinary(k) ? '' : String(i.target)); setStep(String(i.step)); setAuto(true);
     if (k === 'frequency') { setFreq('perWeek'); setTimes(4); } else if (kind === 'frequency') setFreq('daily');
     if (k === 'progressive') setUntil('60');
     if (k === 'reduction') setUntil('10');
@@ -42,16 +46,18 @@ export function HabitForm({ habit }: { habit?: Habit }) {
   /** Un tipo propio trae la forma de medir y las cantidades del último hábito que lo usó. */
   function pickOwn(h: Habit) {
     const s = scheduleOn(h, today);
-    pick(h.kind); setKindName(h.kindName); setNaming(false); setUnit(h.unit); setTarget(String(s.target)); setStep(String(h.step));
+    pick(h.kind); setKindName(h.kindName); setNaming(false); setUnit(h.unit); setTarget(isBinary(h.kind) ? '' : String(s.target)); setStep(String(h.step)); setAuto(false);
     if (s.ramp) { setDelta(String(Math.abs(s.ramp.delta))); setUntil(String(s.ramp.until)); }
   }
   function save() {
     const rule: Rule = freq === 'daily' ? { type: freq } : freq === 'weekdays' ? { type: freq, days: [...days].sort() } : freq === 'every' ? { type: freq, n: gap, unit: gapUnit } : { type: freq, times: Math.min(times, max) };
-    const goal = binary ? 1 : num(target);
+    const goal = binary && !measured ? 1 : num(target);
+    if (amounts && !measured && binary && unit.trim()) { setError('Escribe cuánto, o quita la unidad.'); return; }
+    if (!(goal > 0)) { setError('Escribe una cantidad mayor que cero.'); return; }
     if (ramped && (kind === 'progressive' ? num(until) <= goal : num(until) >= goal)) { setError(`El objetivo final debe ser ${kind === 'progressive' ? 'mayor' : 'menor'} que el inicial.`); return; }
     const ramp = ramped ? { delta: (kind === 'progressive' ? 1 : -1) * Math.abs(num(delta)), everyWeeks: 1, until: num(until) } : undefined;
     const plan = { rule, target: goal, ...(ramp && { ramp }) };
-    const base = { name, area, category: category?.trim() || undefined, kindName: kindName?.trim() || undefined, icon, kind, unit: binary ? '' : unit.trim(), step: binary ? 1 : num(step), motivation: why };
+    const base = { name, area, category: category?.trim() || undefined, kindName: kindName?.trim() || undefined, icon, kind: measured ? 'quantity' as const : kind, unit: binary && !measured ? '' : unit.trim(), step: binary && !measured ? 1 : num(step), motivation: why };
     try {
       if (habit) {
         const same = cur && JSON.stringify([cur.rule, targetOn(habit, today), cur.ramp]) === JSON.stringify([rule, goal, ramp]);
@@ -70,9 +76,12 @@ export function HabitForm({ habit }: { habit?: Habit }) {
         <Chip label="+ Agregar" on={naming} color={c.ink} onPress={() => { setNaming(!naming); setKindName(undefined); }} /></Group>}
       {naming && <><View style={s.row}><Field label="Nombre del tipo" autoFocus maxLength={30} value={kindName ?? ''} placeholder="Reto" onChangeText={setKindName} /></View><Text dim size={14}>Se mide como {kindInfo[kind].label}. Si va mejor otra forma, tócala arriba.</Text></>}
       {!habit && <Text dim size={14} accessibilityLiveRegion="polite">{kindInfo[kind].about} Ejemplo: {kindInfo[kind].example.toLowerCase()}.</Text>}
-      {!binary && <View style={s.wrap}>
-        <Field label={kind === 'limit' ? 'Máximo por día' : ramped ? 'Objetivo inicial' : 'Objetivo por día'} value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
-        <Field label="Unidad" value={unit} onChangeText={setUnit} maxLength={20} /><Field label="Suma rápida" value={step} onChangeText={setStep} keyboardType="decimal-pad" /></View>}
+      {amounts && <><Group label={binary ? 'Cantidad y unidad (opcional)' : 'Cantidad y unidad'}>
+        <Field label={kind === 'limit' ? 'Máximo por día' : ramped ? 'Objetivo inicial' : 'Cuánto por día'} value={target} placeholder={binary ? '20' : undefined} onChangeText={(t) => measure(t, unit)} keyboardType="decimal-pad" />
+        <Field label="Unidad" value={unit} placeholder="páginas" onChangeText={(t) => measure(target, t)} maxLength={20} /></Group>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap: 7, paddingHorizontal: 20, paddingVertical: 4 }}>{unitChoices(state.habits).map((u) => <Chip key={u} label={u} on={unit.trim() === u} color={c.ink} onPress={() => measure(target, unit.trim() === u ? '' : u)} />)}</ScrollView>
+        {!binary || measured ? <View style={s.row}><Field label="Cuánto suma cada toque" value={step} onChangeText={(t) => { setStep(t); setAuto(false); }} keyboardType="decimal-pad" /></View> : <Text dim size={14}>Déjalo vacío si solo quieres marcarlo como hecho.</Text>}</>}
+      {canMeasure && linked && <Text dim size={14}>Este hábito suma días a tu meta «{linked.name}». Para ponerle cantidad, primero quítalo de esa meta.</Text>}
       {ramped && <View style={s.wrap}><Field label={kind === 'progressive' ? 'Aumento por semana' : 'Reducción por semana'} value={delta} onChangeText={setDelta} keyboardType="decimal-pad" /><Field label="Objetivo final" value={until} onChangeText={setUntil} keyboardType="decimal-pad" /></View>}
       <Group label="Frecuencia">{([['daily', 'Diaria'], ['weekdays', 'Días fijos'], ['perWeek', 'Por semana'], ['perMonth', 'Por mes'], ['every', 'Cada cierto tiempo']] as const).map(([k, l]) => <Chip key={k} label={l} on={k === freq} color={c.ink} onPress={() => setFreq(k)} />)}</Group>
       {freq === 'weekdays' && <View style={s.wrap}>{DAYS.map(([d, full], i) => <Chip key={full} label={full} on={days.includes(i)} color={c.ink} onPress={() => setDays((x) => (x.includes(i) ? x.filter((y) => y !== i) : [...x, i]))}><Text style={days.includes(i) && { color: c.onPill }}>{d}</Text></Chip>)}</View>}
