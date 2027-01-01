@@ -19,6 +19,7 @@ const fonts = (await Promise.all([
   face('Outfit Variable', '@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2', '100 900'),
   face('Geist Mono Variable', '@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2', '100 900'),
   face('Newsreader Variable', '@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2', '200 800'),
+  face('Noto Emoji', '@fontsource/noto-emoji/files/noto-emoji-emoji-400-normal.woff2', '400'),
 ])).join('');
 const html = `<!DOCTYPE html>
 <html lang="es-MX" data-mode="dark"><head><meta charset="utf-8"><title>Habitos</title>

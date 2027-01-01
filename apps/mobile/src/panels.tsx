@@ -17,7 +17,7 @@ import { MemoryCard } from './Memories';
 import { QuickForm } from './Quick';
 import { JournalCard } from './Journal';
 import { VisionCard } from './Vision';
-import { HabitIcon, Bar, Big, Card, icons, Small, Pad, Panel, Room, s, success, tap, Text, Tile, useSlim, Title, typeface, useUi, fade, Label } from './ui';
+import { Glyph, HabitIcon, Bar, Big, Card, Small, Pad, Panel, Room, s, success, tap, Text, Tile, useSlim, Title, typeface, useUi, fade, Label } from './ui';
 import { Pages } from './Pages';
 
 const units: Record<string, string> = { días: 'día', semanas: 'semana', meses: 'mes' };
@@ -100,7 +100,7 @@ function Hero({ day, onPick }: { day: string; onPick: (d: string) => void }) {
   const { state, idx, today, c } = useUi(), log = useLogging(day), wide = Math.min(useContext(Room).width, useWindowDimensions().width) >= 640;
   const live = state.habits.filter((h) => !h.archived), { due, done, pct } = dayProgress(live, idx, day, today), wait = due.find((h) => !isMet(h, idx, day)), run = activeDayStreak(live, idx, today);
   const month = live.map((h) => consistency(h, idx, monthStart(today), today, today)).reduce((a, r) => ({ done: a.done + r.done, due: a.due + r.due }), { done: 0, due: 0 });
-  const I = wait ? icons[wait.icon] ?? Check : Check, ceiling = wait && (wait.kind === 'limit' || wait.kind === 'reduction');
+  const ceiling = wait && (wait.kind === 'limit' || wait.kind === 'reduction');
   if (!live.length) return null;
   const facts: [string, string][] = [['Avance', `${pct}%`], ...(month.due ? [['Este mes', `${Math.round((month.done / month.due) * 100)}%`] as [string, string]] : []), ['Mejor racha', String(run.best)]];
   const streak = run.current > 1 && <View style={wide ? { flexDirection: 'row', alignItems: 'center', gap: 8 } : { alignItems: 'flex-end', gap: 5, paddingBottom: 6 }}><View style={{ backgroundColor: c.lime, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 4 }}><Small style={{ color: c.onLime }}>{run.current} días</Small></View><Text dim size={14}>seguidos</Text></View>;
@@ -112,7 +112,7 @@ function Hero({ day, onPick }: { day: string; onPick: (d: string) => void }) {
           {wide && <View style={{ marginTop: 6 }}>{facts.map(([a, b]) => <View key={a} style={[s.row, { minHeight: 36, borderTopWidth: 1, borderColor: c.line }]}><Text dim size={15} style={{ flex: 1 }}>{a}</Text><Small style={{ color: c.ink }}>{b}</Small></View>)}</View>}</View>
         <View style={wide ? { flex: 1, justifyContent: 'flex-end' } : undefined}><DotChart habits={live} day={day} onPick={onPick} wide={wide} /></View></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, margin: wide ? 0 : -6, marginTop: 0, padding: 10, borderRadius: 20, backgroundColor: c.sunk, boxShadow: c.well }}>
-        <View style={[{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.rail2, boxShadow: c.lift }, fade(c.rail1, c.rail2)]}><I size={18} strokeWidth={1.8} color={c.lime} /></View>
+        <View style={[{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.rail2, boxShadow: c.lift }, fade(c.rail1, c.rail2)]}><Glyph name={wait ? wait.icon : 'check'} size={18} strokeWidth={1.8} color={c.lime} /></View>
         <View style={{ flex: 1, gap: 2 }}><Text bold size={16}>{wait ? `Sigue: ${wait.name}` : due.length ? (day === today ? 'Completaste tu día' : 'Día completo') : 'Día de descanso'}</Text>{wait && <Small size={12.5} style={{ color: c.ink2 }}>{isBinary(wait.kind) ? ruleText(scheduleOn(wait, day).rule) : amountText(wait, valueOn(wait, idx, day) ?? 0, targetOn(wait, day))}</Small>}</View>
         {wait && <Pad lit label={isBinary(wait.kind) ? 'Completar' : ceiling ? 'Registrar' : stepText(wait)} name={isBinary(wait.kind) ? `Completar ${wait.name}` : ceiling ? `Registrar ${wait.name}` : `Sumar ${formatNumber(wait.step)} ${wait.unit}`} onPress={() => log(wait)} style={{ paddingHorizontal: 18 }} />}</View>
     </Card>
@@ -163,10 +163,10 @@ export function Sleep() {
 export function Move({ h }: { h: Habit }) {
   const { idx, today, c } = useUi(), slim = useSlim();
   const log = useLogging();
-  const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today), I = icons[h.icon] ?? Check;
+  const v = valueOn(h, idx, today) ?? 0, t = targetOn(h, today);
   return (
     <Panel title={h.name}>
-      <View style={[s.row, { gap: 20 }]}>{!slim && <PctRing size={92} width={3} value={v / t}><I size={24} strokeWidth={1.5} color={c.ink} /></PctRing>}
+      <View style={[s.row, { gap: 20 }]}>{!slim && <PctRing size={92} width={3} value={v / t}><Glyph name={h.icon} size={24} strokeWidth={1.5} color={c.ink} /></PctRing>}
         <View style={{ flex: 1, gap: 10 }}><View style={slim ? undefined : { flexDirection: 'row', alignItems: 'baseline', gap: 6 }}><Big size={42}>{formatNumber(v)}</Big><Text dim>de {formatNumber(t)} {h.unit}</Text></View>
           <View style={{ flexDirection: 'row', gap: 6 }}>{[-h.step, h.step, h.step * 2].map((n) => <Pad key={n} style={{ flex: 1, minWidth: slim ? 30 : 38, paddingHorizontal: slim ? 0 : 4 }} label={`${n > 0 ? '+' : '−'}${formatNumber(Math.abs(n))}`} name={`${n > 0 ? 'Sumar' : 'Restar'} ${formatNumber(Math.abs(n))} ${h.unit}`} disabled={n < 0 && !v} onPress={() => log(h, n)} />)}</View></View></View>
     </Panel>

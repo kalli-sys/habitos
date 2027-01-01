@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   branchesOf, homesFor, mapProgress, lineAs, lineOf, recount,
   addDays, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
-  sampleState, stateSchema, statusOn, streakOf, palettes, TABS, targetOn, weekday, withSchedule, withStart, startText, startPicks, activeDayStreak,
+  sampleState, stateSchema, statusOn, streakOf, palettes, TABS, targetOn, weekday, withSchedule, withStart, emojisIn, pickEmoji, nextText, ownCategories, ownKinds, areaOf, ruleText, habitSchema, startText, startPicks, activeDayStreak,
   plainText, textOf, placedIn, sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
@@ -122,6 +122,19 @@ describe('almacén', () => {
     const two = withSchedule(habit(), { rule: { type: 'daily' }, target: 2 }, '2026-12-10');
     expect(withStart(two, '2026-12-15').schedules).toMatchObject([{ from: '2026-12-15', target: 2 }]); expect(withStart(two, '2026-11-01').schedules.map((s) => s.from)).toEqual(['2026-11-01', '2026-12-10']);
     expect([startText(h, today), startText(h, '2026-12-28')]).toEqual(['Empieza el 28 de diciembre', '']); expect(startPicks('2026-12-27').map((x) => x[0])).toEqual(['2026-12-27', '2026-12-28']);
+  });
+  it('cada cierto tiempo: solo pide los días que tocan, también a fin de mes', () => {
+    const h = habit({ start: '2026-12-15', rule: { type: 'every', n: 3, unit: 'day' } }), idx = logs(h, ['2026-12-15', '2026-12-18', '2026-12-21']);
+    expect(['2026-12-16', '2026-12-18', '2026-12-24'].map((d) => statusOn(h, idx, d, today))).toEqual(['rest', 'completed', 'pending']);
+    expect(streakOf(h, idx, today).current).toBe(3); expect(consistency(h, idx, '2026-12-01', today, today)).toEqual({ done: 3, due: 3, pct: 100 });
+    const m = habit({ start: '2026-10-31', rule: { type: 'every', n: 1, unit: 'month' } }), none = indexLogs([]), due = range('2026-10-31', '2027-03-31').filter((d) => statusOn(m, none, d, '2027-04-01') === 'missed');
+    expect(due).toEqual(['2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31', '2027-02-28', '2027-03-31']);
+    expect(ruleText({ type: 'every', n: 3, unit: 'day' })).toBe('Cada 3 días'); expect(nextText({ type: 'every', n: 2, unit: 'week' }, '2026-12-15', today)).toBe('Toca el 29 dic, 12 ene y 26 ene');
+  });
+  it('categorías, tipos e iconos propios', () => {
+    const a = habit({ category: 'Familia', kindName: 'Reto', kind: 'quantity', icon: '🦷' }), b = habit({ kindName: 'Reto' });
+    expect(habitSchema.safeParse(a).success).toBe(true); expect(areaOf(a)).toBe('Familia'); expect(ownCategories({ habits: [a, b], goals: [] })).toEqual(['Familia']); expect(ownKinds([a, b])).toEqual([b]);
+    expect(emojisIn('hola 👍🏽 ❤️ 👨‍👩‍👧 🇲🇽')).toEqual(['👍', '❤', '👨‍👩‍👧', '🇲🇽']); expect(emojisIn('Año 3, ok')).toEqual([]); expect([pickEmoji('🎸🦷', '🦷'), pickEmoji('🦷🎸', '🦷'), pickEmoji('a', '🦷')]).toEqual(['🎸', '🎸', undefined]);
   });
   it('marcar dos veces no duplica', () => {
     const a = createStore(kv(), { uuid }); const h = habit(); a.saveHabit(h); a.toggle(h, today, true); a.toggle(h, today, true);

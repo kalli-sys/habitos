@@ -19,7 +19,9 @@ export type Rule =
   | { type: 'daily' }
   | { type: 'weekdays'; days: number[] }
   | { type: 'perWeek'; times: number }
-  | { type: 'perMonth'; times: number };
+  | { type: 'perMonth'; times: number }
+  /** Cada cierto tiempo, contado desde el inicio del hábito. */
+  | { type: 'every'; n: number; unit: 'day' | 'week' | 'month' };
 
 /** Versión de la frecuencia. Cambiarla agrega otra versión, por lo que el historial anterior se conserva. */
 export interface Schedule {
@@ -37,6 +39,10 @@ export interface Habit {
   motivation: string;
   icon: string;
   area: AreaId;
+  /** Categoría propia. Sustituye el nombre del área. */
+  category?: string;
+  /** Tipo propio: un nombre sobre una de las formas de medir de `kind`. */
+  kindName?: string;
   kind: HabitKind;
   unit: string;
   step: number;
@@ -99,6 +105,22 @@ export const isPeriodic = (r: Rule): r is Extract<Rule, { times: number }> => r.
 export const isPaused = (h: Habit, day: DayKey) => h.pauses.some((p) => p.from <= day && day <= p.to);
 export const isActive = (h: Habit, day: DayKey) => day >= h.start && (!h.end || day <= h.end);
 
+/** El turno número `k` de una frecuencia de cada cierto tiempo. Un mes más corto usa su último día. */
+export function dueDate(r: Extract<Rule, { type: 'every' }>, start: DayKey, k: number): DayKey {
+  if (r.unit !== 'month') return addDays(start, k * r.n * (r.unit === 'week' ? 7 : 1));
+  const m = Number(start.slice(0, 4)) * 12 + Number(start.slice(5, 7)) - 1 + k * r.n, first = `${String(Math.floor(m / 12)).padStart(4, '0')}-${String((m % 12) + 1).padStart(2, '0')}-01`, last = monthEnd(first), day = first.slice(0, 8) + start.slice(8);
+  return day < last ? day : last;
+}
+/** Si la frecuencia pide ese día. Las de «veces por semana o mes» no piden un día concreto. */
+export function fallsOn(h: Habit, day: DayKey): boolean {
+  const r = scheduleOn(h, day).rule;
+  if (r.type === 'weekdays') return r.days.includes(weekday(day));
+  if (r.type !== 'every') return true;
+  const months = (Number(day.slice(0, 4)) - Number(h.start.slice(0, 4))) * 12 + Number(day.slice(5, 7)) - Number(h.start.slice(5, 7));
+  const k = r.unit === 'month' ? months / r.n : diffDays(day, h.start) / (r.n * (r.unit === 'week' ? 7 : 1));
+  return Number.isInteger(k) && k >= 0 && dueDate(r, h.start, k) === day;
+}
+
 /** `undefined` si no hay registro. En los límites, 0 es un registro válido. */
 export function valueOn(h: Habit, idx: LogIndex, day: DayKey): number | undefined {
   return idx.get(h.id)?.get(day);
@@ -119,7 +141,7 @@ export function statusOn(h: Habit, idx: LogIndex, day: DayKey, today: DayKey): D
   if (v) return 'partial';
   if (isPaused(h, day)) return 'paused';
   const { rule } = scheduleOn(h, day);
-  if (rule.type === 'weekdays' && !rule.days.includes(weekday(day))) return 'rest';
+  if (!fallsOn(h, day)) return 'rest';
   // Los hábitos por periodo no exigen un día concreto: se evalúan por semana o mes.
   if (isPeriodic(rule)) return day === today && !periodMet(h, idx, day) ? 'pending' : 'rest';
   return day === today ? 'pending' : 'missed';
@@ -250,6 +272,7 @@ export function ruleText(r: Rule): string {
   const names = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
   if (r.type === 'daily') return 'Todos los días';
   if (r.type === 'weekdays') return [...r.days].sort().map((d) => names[d]).join(', ');
+  if (r.type === 'every') { const [one, many] = { day: ['día', 'días'], week: ['semana', 'semanas'], month: ['mes', 'meses'] }[r.unit]; return r.n === 1 ? `Cada ${one}` : `Cada ${r.n} ${many}`; }
   const every = r.type === 'perWeek' ? 'semana' : 'mes';
   return r.times === 1 ? `1 vez por ${every}` : `${r.times} veces por ${every}`;
 }

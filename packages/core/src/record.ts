@@ -5,7 +5,7 @@ import { consistency, formatNumber, isBinary, ruleText, scheduleOn, statusOn, st
 import { entryName, isHidden } from './journal';
 import { digest, MOOD_WORDS, RECORD_DIR, safeName, type Vault, type VaultMemory } from './obsidian';
 import { logIndex, type AppState } from './store';
-import { areaNames } from './tokens';
+import { areaOf } from './custom';
 import { branchesOf, mapProgress } from './tree';
 
 /**
@@ -67,7 +67,7 @@ export function recordNotes(state: AppState, today: DayKey, paths: Record<string
   for (const h of state.habits) {
     const s = streak(h), goals = state.goals.filter((g) => g.habitId === h.id), months: string[][] = [];
     for (let d = monthStart(today), i = 0; i < 12 && monthEnd(d) >= h.start; i++, d = monthStart(addDays(d, -1))) { const r = consistency(h, idx, d, monthEnd(d), today); if (r.due) months.push([formatDay(d, { month: 'long', year: 'numeric' }), pct(r.pct), `${r.done} de ${r.due}`]); }
-    add(`habit:${h.id}`, [['nombre', h.name], ['categoria', areaNames[h.area]], ['racha', streakOf(h, idx, today).current], ['mejor_racha', streakOf(h, idx, today).best], ...(month(h) === null ? [] : [['constancia_mes', month(h)!]] as RecordNote['props']), ['archivado', h.archived ? 'sí' : 'no']], [
+    add(`habit:${h.id}`, [['nombre', h.name], ['categoria', areaOf(h)], ['racha', streakOf(h, idx, today).current], ['mejor_racha', streakOf(h, idx, today).best], ...(month(h) === null ? [] : [['constancia_mes', month(h)!]] as RecordNote['props']), ['archivado', h.archived ? 'sí' : 'no']], [
       `# ${plain(h.name)}`, '', `${ruleText(scheduleOn(h, today).rule)}${isBinary(h.kind) ? '' : `, ${amountText(h, 0, targetOn(h, today)).replace(/^0 de /, '')}`}.`, ...(h.motivation.trim() ? ['', `> ${plain(h.motivation)}`] : []),
       '', `- Racha: ${s.now}`, `- Mejor racha: ${s.best}`, `- Constancia de este mes: ${pct(month(h))}`, ...goals.map((g) => `- Suma a la meta ${go(`goal:${g.id}`, g.name)}`),
       ...(months.length ? ['', '## Por mes', '', table(['Mes', 'Constancia', 'Cumplidos'], months)] : []),
@@ -76,7 +76,7 @@ export function recordNotes(state: AppState, today: DayKey, paths: Record<string
   const progress = new Map(state.goals.map((g) => [g.id, goalProgress(g, state.habits, idx, today)]));
   for (const g of state.goals) {
     const p = progress.get(g.id)!, h = state.habits.find((x) => x.id === g.habitId), pace = goalPace(g, p, today), full = Math.round(p.pct / 5), steps = g.steps.length > 0 && !h && !g.manual;
-    add(`goal:${g.id}`, [['nombre', g.name], ['categoria', areaNames[g.area]], ['avance', p.pct], ['inicio', g.start], ...(g.due ? [['limite', g.due]] as RecordNote['props'] : [])], [
+    add(`goal:${g.id}`, [['nombre', g.name], ['categoria', areaOf(g)], ['avance', p.pct], ['inicio', g.start], ...(g.due ? [['limite', g.due]] as RecordNote['props'] : [])], [
       `# ${plain(g.name)}`, '', `${'█'.repeat(full)}${'░'.repeat(20 - full)} **${p.pct}%**`, '', `- Llevas: ${steps ? `${g.steps.filter((x) => x.done).length} de ${g.steps.length} etapas` : `${formatNumber(p.value)} de ${formatNumber(g.target)} ${plain(g.unit)}`}`,
       ...(pace ? [`- ${paceNames[pace]}`] : []), ...(g.due ? [`- Fecha límite: ${formatDay(g.due, { day: 'numeric', month: 'long', year: 'numeric' })}`] : []), ...(h ? [`- Avanza con ${go(`habit:${h.id}`, h.name)}`] : []),
       ...(g.steps.length ? ['', '## Etapas', '', ...g.steps.map((x) => `- ${x.done ? '✓' : '○'} ${plain(x.name)}`)] : []),

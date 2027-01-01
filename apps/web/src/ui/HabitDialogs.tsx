@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, Minus, Pause, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Minus, Pause, Pencil, Play, Plus, SmilePlus, Trash2, X } from 'lucide-react';
 import {
-  addDays, AREA_IDS, areaNames, consistency, formatDay, formatNumber, isBinary, kindInfo, ruleText, scheduleOn, startPicks, startText, statusNames, statusOn, streakOf,
+  addDays, AREA_IDS, areaNames, areaOf, consistency, isEmoji, nextText, ownCategories, ownKinds, pickEmoji, formatDay, formatNumber, isBinary, kindInfo, ruleText, scheduleOn, startPicks, startText, statusNames, statusOn, streakOf,
   targetOn, targetText, valueOn, weekStart, withSchedule, withStart, type AreaId, type Habit, type HabitKind, type Rule,
 } from '@habitos/core';
 import { DayMark, StatusKey } from './charts';
@@ -56,7 +56,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   return (
     <Sheet title={h.name} onClose={onClose}>
       <div className="hs">
-        <p className="muted">{[startText(h, today), ruleText(scheduleOn(h, today).rule), targetText(h, today), areaNames[h.area]].filter(Boolean).join(' · ')}</p>
+        <p className="muted">{[startText(h, today), ruleText(scheduleOn(h, today).rule), targetText(h, today), h.kindName, areaOf(h)].filter(Boolean).join(' · ')}</p>
         {h.motivation && <p className="why">{h.motivation}</p>}
         <dl className="trio">
           <div><dt>Racha actual</dt><dd>{streakText(s.current, s.unit)}</dd></div>
@@ -115,12 +115,25 @@ function Amount({ h, value, target, onSet }: { h: Habit; value: number | undefin
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
+/** Categorías de la app y las propias. Una nueva se escribe aquí mismo. */
+export function CategoryPick({ area, category, onPick }: { area: AreaId; category?: string; onPick: (area: AreaId, category?: string) => void }) {
+  const { state } = useUi(), [adding, setAdding] = useState(false), own = ownCategories(state);
+  return <fieldset><legend>Categoría</legend><div className="chips">{AREA_IDS.map((a) =>
+    <button type="button" key={a} className="chip" aria-pressed={!adding && !category && area === a} onClick={() => { setAdding(false); onPick(a); }}>{areaNames[a]}</button>)}
+    {own.map((n) => <button type="button" key={n} className="chip" aria-pressed={!adding && category === n} onClick={() => { setAdding(false); onPick('habits', n); }}>{n}</button>)}
+    <button type="button" className="chip" aria-pressed={adding} onClick={() => { setAdding(!adding); onPick('habits'); }}><Plus size={16} aria-hidden />Agregar</button></div>
+    {adding && <label className="field">Nombre de la categoría<input id="own-category" autoFocus maxLength={30} value={category ?? ''} placeholder="Familia" onChange={(e) => onPick('habits', e.target.value)} /></label>}</fieldset>;
+}
+
+const FREQS = [['daily', 'Diaria'], ['weekdays', 'Días fijos'], ['perWeek', 'Por semana'], ['perMonth', 'Por mes'], ['every', 'Cada cierto tiempo']] as const;
+
 export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: () => void }) {
-  const { store, today, toast } = useUi();
+  const { state, store, today, toast } = useUi();
   const cur = habit && scheduleOn(habit, today);
   const [kind, setKind] = useState<HabitKind>(habit?.kind ?? 'check');
   const [name, setName] = useState(habit?.name ?? '');
   const [area, setArea] = useState<AreaId>(habit?.area ?? 'habits');
+  const [category, setCategory] = useState(habit?.category), [kindName, setKindName] = useState(habit?.kindName), [naming, setNaming] = useState(false), kindsOwn = ownKinds(state.habits), [odd, setOdd] = useState(false);
   const [icon, setIcon] = useState(habit?.icon ?? 'check');
   const [unit, setUnit] = useState(habit?.unit ?? '');
   const [target, setTarget] = useState(String(habit ? targetOn(habit, today) : 1));
@@ -131,6 +144,7 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
   const [freq, setFreq] = useState<Rule['type']>(cur?.rule.type ?? 'daily');
   const [days, setDays] = useState(cur?.rule.type === 'weekdays' ? cur.rule.days : [0, 1, 2, 3, 4]);
   const [times, setTimes] = useState(cur && 'times' in cur.rule ? cur.rule.times : 4);
+  const [gap, setGap] = useState(cur?.rule.type === 'every' ? cur.rule.n : 3), [gapUnit, setGapUnit] = useState<'day' | 'week' | 'month'>(cur?.rule.type === 'every' ? cur.rule.unit : 'day');
   const [delta, setDelta] = useState(String(Math.abs(cur?.ramp?.delta ?? 5)));
   const [until, setUntil] = useState(String(cur?.ramp?.until ?? 60));
   const [error, setError] = useState('');
@@ -143,16 +157,22 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
     if (k === 'frequency') { setFreq('perWeek'); setTimes(4); } else if (kind === 'frequency') setFreq('daily');
     if (k === 'progressive') setUntil('60'); if (k === 'reduction') setUntil('10');
   }
+  /** Un tipo propio trae la forma de medir y las cantidades del último hábito que lo usó. */
+  function pickOwn(h: Habit) {
+    const s = scheduleOn(h, today);
+    pickKind(h.kind); setKindName(h.kindName); setNaming(false); setUnit(h.unit); setTarget(String(s.target)); setStep(String(h.step));
+    if (s.ramp) { setDelta(String(Math.abs(s.ramp.delta))); setUntil(String(s.ramp.until)); }
+  }
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const rule: Rule = freq === 'daily' ? { type: 'daily' } : freq === 'weekdays' ? { type: 'weekdays', days: [...days].sort() } : { type: freq, times: Math.min(times, freq === 'perWeek' ? 7 : 31) };
+    const rule: Rule = freq === 'daily' ? { type: 'daily' } : freq === 'weekdays' ? { type: 'weekdays', days: [...days].sort() } : freq === 'every' ? { type: 'every', n: gap, unit: gapUnit } : { type: freq, times: Math.min(times, freq === 'perWeek' ? 7 : 31) };
     const goal = binary ? 1 : num(target);
     if (ramped && (kind === 'progressive' ? num(until) <= goal : num(until) >= goal)) {
       setError(kind === 'progressive' ? 'El objetivo final debe ser mayor que el inicial.' : 'El objetivo final debe ser menor que el inicial.'); return;
     }
     const ramp = ramped ? { delta: kind === 'progressive' ? Math.abs(num(delta)) : -Math.abs(num(delta)), everyWeeks: 1, until: num(until) } : undefined;
     const plan = { rule, target: goal, ...(ramp && { ramp }) };
-    const base = { name, area, icon, kind, unit: binary ? '' : unit.trim(), step: binary ? 1 : num(step), motivation, end: end || undefined };
+    const base = { name, area, category: category?.trim() || undefined, kindName: kindName?.trim() || undefined, icon, kind, unit: binary ? '' : unit.trim(), step: binary ? 1 : num(step), motivation, end: end || undefined };
     try {
       if (habit) {
         const same = cur && JSON.stringify([cur.rule, targetOn(habit, today), cur.ramp]) === JSON.stringify([rule, goal, ramp]);
@@ -171,7 +191,10 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
       <form className="form" onSubmit={submit}>
         <label className="field">Nombre<input id="h-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={kindInfo[kind].example} autoFocus={!habit} /></label>
         {!habit && <fieldset><legend>Tipo</legend><div className="chips">{(Object.keys(kindInfo) as HabitKind[]).map((k) =>
-          <button type="button" key={k} className="chip" aria-pressed={kind === k} onClick={() => pickKind(k)}>{kindInfo[k].label}</button>)}</div>
+          <button type="button" key={k} className="chip" aria-pressed={kind === k && (naming || !kindName)} onClick={() => { pickKind(k); if (!naming) setKindName(undefined); }}>{kindInfo[k].label}</button>)}
+          {kindsOwn.map((h) => <button type="button" key={h.id} className="chip" aria-pressed={!naming && kindName === h.kindName} onClick={() => pickOwn(h)}>{h.kindName}</button>)}
+          <button type="button" className="chip" aria-pressed={naming} onClick={() => { setNaming(!naming); setKindName(undefined); }}><Plus size={16} aria-hidden />Agregar</button></div>
+          {naming && <><label className="field">Nombre del tipo<input id="own-kind" autoFocus maxLength={30} value={kindName ?? ''} placeholder="Reto" onChange={(e) => setKindName(e.target.value)} /></label><p className="hint">Se mide como {kindInfo[kind].label}. Si va mejor otra forma, tócala arriba.</p></>}
           <p className="hint" aria-live="polite">{kindInfo[kind].about} Ejemplo: {kindInfo[kind].example.toLowerCase()}.</p></fieldset>}
         {!binary && <div className="cols">
           <label className="field">{kind === 'limit' ? 'Máximo por día' : ramped ? 'Objetivo inicial' : 'Objetivo por día'}<input id="h-target" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} /></label>
@@ -183,7 +206,7 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
           <label className="field">Objetivo final<input id="h-until" inputMode="decimal" value={until} onChange={(e) => setUntil(e.target.value)} /></label>
         </div>}
         <fieldset><legend>Frecuencia</legend>
-          <div className="chips">{([['daily', 'Diaria'], ['weekdays', 'Días fijos'], ['perWeek', 'Por semana'], ['perMonth', 'Por mes']] as const).map(([k, l]) =>
+          <div className="chips">{FREQS.map(([k, l]) =>
             <button type="button" key={k} className="chip" aria-pressed={freq === k} onClick={() => setFreq(k)}>{l}</button>)}</div>
           {freq === 'weekdays' && <div className="chips week">{DAYS.map((d, i) => <button type="button" key={i} className="chip" aria-label={DAY_NAMES[i]} aria-pressed={days.includes(i)}
             onClick={() => setDays((x) => x.includes(i) ? x.filter((y) => y !== i) : [...x, i])}>{d}</button>)}</div>}
@@ -191,6 +214,11 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
             <button type="button" className="icon-btn" aria-label="Menos veces" disabled={times <= 1} onClick={() => setTimes(times - 1)}><Minus size={18} /></button>
             <output>{ruleText({ type: freq, times: Math.min(times, freq === 'perWeek' ? 7 : 31) })}</output>
             <button type="button" className="icon-btn" aria-label="Más veces" disabled={times >= (freq === 'perWeek' ? 7 : 31)} onClick={() => setTimes(times + 1)}><Plus size={18} /></button></div>}
+          {freq === 'every' && <><div className="chips">{([['day', 'Días'], ['week', 'Semanas'], ['month', 'Meses']] as const).map(([k, l]) => <button type="button" key={k} className="chip" aria-pressed={gapUnit === k} onClick={() => setGapUnit(k)}>{l}</button>)}</div>
+            <div className="stepper"><button type="button" className="icon-btn" aria-label="Más seguido" disabled={gap <= 1} onClick={() => setGap(gap - 1)}><Minus size={18} /></button>
+              <output>{ruleText({ type: 'every', n: gap, unit: gapUnit })}</output>
+              <button type="button" className="icon-btn" aria-label="Menos seguido" disabled={gap >= 365} onClick={() => setGap(gap + 1)}><Plus size={18} /></button></div>
+            {start && <p className="hint">{nextText({ type: 'every', n: gap, unit: gapUnit }, start, today)}. Se cuenta desde el día de inicio.</p>}</>}
           {habit && <p className="hint">Los cambios de frecuencia y objetivo valen desde hoy. Tu historial se conserva.</p>}
         </fieldset>
         <fieldset><legend>¿Cuándo empieza?</legend>
@@ -198,10 +226,11 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
           <div className="cols"><label className="field">Inicio<input id="h-start" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
             <label className="field">Fin (opcional)<input id="h-end" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label></div>
           <p className="hint">{habit && start > habit.start ? 'Lo que registraste antes de esa fecha se conserva, pero ya no cuenta.' : 'Antes de esa fecha no aparece en tu día ni afecta tu racha.'}</p></fieldset>
-        <fieldset><legend>Categoría</legend><div className="chips">{AREA_IDS.map((a) =>
-          <button type="button" key={a} className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>{areaNames[a]}</button>)}</div></fieldset>
+        <CategoryPick area={area} category={category} onPick={(a, c) => { setArea(a); setCategory(c); }} />
         <fieldset><legend>Icono</legend><div className="chips icons">{Object.entries(habitIcons).map(([k, { label }]) =>
-          <button type="button" key={k} className="chip" aria-label={label} aria-pressed={icon === k} onClick={() => setIcon(k)}><HabitIcon name={k} /></button>)}</div></fieldset>
+          <button type="button" key={k} className="chip" aria-label={label} aria-pressed={icon === k} onClick={() => { setIcon(k); setOdd(false); }}><HabitIcon name={k} /></button>)}
+          <label className="chip emo-pick" data-on={isEmoji(icon)}><input className="emo-in" aria-label="Emoji de tu teclado" autoComplete="off" value={isEmoji(icon) ? icon : ''} onChange={(e) => { const x = pickEmoji(e.target.value, icon); setOdd(!x && e.target.value !== ''); if (x) setIcon(x); else if (!e.target.value) setIcon('check'); }} /><SmilePlus size={20} strokeWidth={1.9} aria-hidden /></label></div>
+          <p className="hint" aria-live="polite">{odd ? 'Eso no es un emoji. Cambia al teclado de emojis y elige uno.' : 'En el último botón puedes poner cualquier emoji de tu teclado.'}</p></fieldset>
         <label className="field">¿Por qué te importa? (opcional)<textarea id="h-why" rows={2} maxLength={500} value={motivation} onChange={(e) => setMotivation(e.target.value)} /></label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn accent wide">{habit ? 'Guardar cambios' : 'Crear hábito'}</button>

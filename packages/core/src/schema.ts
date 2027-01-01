@@ -11,18 +11,22 @@ const rule = z.discriminatedUnion('type', [
   z.object({ type: z.literal('weekdays'), days: z.array(z.number().int().min(0).max(6)).min(1, 'Elige al menos un día') }),
   z.object({ type: z.literal('perWeek'), times: z.number().int().min(1).max(7) }),
   z.object({ type: z.literal('perMonth'), times: z.number().int().min(1).max(31) }),
+  z.object({ type: z.literal('every'), n: z.number().int().min(1).max(365), unit: z.enum(['day', 'week', 'month']) }),
 ]);
 const schedule = z.object({
   from: day, rule,
   target: z.number().positive('El objetivo debe ser mayor que cero').max(1_000_000),
   ramp: z.object({ delta: z.number(), everyWeeks: z.number().int().min(1).max(52), until: z.number().min(0) }).optional(),
 });
+/** Nombre de una categoría o un tipo propios. */
+const own = z.string().trim().min(1).max(30, 'Usa 30 caracteres o menos');
 export const habitSchema = z.object({
   id: z.uuid(),
   name: z.string().trim().min(1, 'Escribe un nombre').max(80, 'Usa 80 caracteres o menos'),
   motivation: z.string().max(500),
   icon: z.string().max(40),
   area: z.enum(AREA_IDS as [AreaId, ...AreaId[]]),
+  category: own.optional(), kindName: own.optional(),
   kind: z.enum(kinds),
   unit: z.string().max(20),
   step: z.number().positive(),
@@ -106,7 +110,7 @@ export const tripMarkSchema = z.object({ id: z.string().min(1).max(80), print: z
 export const wheelAreaSchema = z.object({ id: z.string().max(40), name: z.string().trim().min(1, 'Escribe un nombre para cada área').max(24) });
 export const wheelSchema = z.object({ day, scores: z.record(z.string(), z.number().int().min(1).max(10)), updatedAt: stamp });
 export const goalSchema = z.object({
-  id: z.uuid(), name: z.string().trim().min(1, 'Escribe un nombre').max(120), area: z.enum(AREA_IDS as [AreaId, ...AreaId[]]),
+  id: z.uuid(), name: z.string().trim().min(1, 'Escribe un nombre').max(120), area: z.enum(AREA_IDS as [AreaId, ...AreaId[]]), category: own.optional(),
   unit: z.string().max(20), target: z.number().positive('El objetivo debe ser mayor que cero').max(1_000_000),
   /** Avance anotado a mano. Se suma a lo que aporta el hábito vinculado. */
   manual: z.number().min(0).max(1_000_000),

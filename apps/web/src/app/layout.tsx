@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/outfit';
 import '@fontsource-variable/geist-mono';
+import '@fontsource/noto-emoji/400.css';
 import '@fontsource-variable/newsreader';
 import '@fontsource-variable/newsreader/standard-italic.css';
 import './globals.css';

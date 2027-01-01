@@ -12,6 +12,7 @@
   "dependencies": {
     "@expo-google-fonts/geist-mono": "^0.4.3",
     "@expo-google-fonts/newsreader": "^0.4.1",
+    "@expo-google-fonts/noto-emoji": "^0.4.8",
     "@expo-google-fonts/outfit": "^0.4.3",
     "@habitos/core": "*",
     "@habitos/map": "*",

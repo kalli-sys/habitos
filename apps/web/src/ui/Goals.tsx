@@ -1,11 +1,11 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { Check, Minus, Pencil, Plus, Target, Trash2, Trophy } from 'lucide-react';
-import { AREA_IDS, areaNames, formatDay, formatNumber, goalCalendar, goalDayText, goalPace, goalProgress, goalUnitFor, isBinary, MONTHS_SHORT, paceNames, type AreaId, type Goal, type GoalYear } from '@habitos/core';
+import { areaOf, formatDay, formatNumber, goalCalendar, goalDayText, goalPace, goalProgress, goalUnitFor, isBinary, MONTHS_SHORT, paceNames, type Goal, type GoalYear } from '@habitos/core';
 import { PctRing } from './charts';
 import { useUi } from './context';
 import { FriendsSheet, useFriends } from './Friends';
-import { Sheet } from './HabitDialogs';
+import { CategoryPick, Sheet } from './HabitDialogs';
 import { Pages } from './Pages';
 import { Panel } from './panels';
 import { GoalInvites, GoalRace, GoalRaceLine } from './Races';
@@ -13,15 +13,15 @@ import { GoalInvites, GoalRace, GoalRaceLine } from './Races';
 export function Goals() {
   const { state, store, idx, today, editGoal, toast } = useUi();
   const { link } = useFriends(), [race, setRace] = useState(false);
-  const [area, setArea] = useState<AreaId | ''>(''), [view, setView] = useState(''), seen = state.goals.find((g) => g.id === view);
-  const all = state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) })), areas = AREA_IDS.filter((a) => all.some((x) => x.g.area === a));
-  const list = all.filter((x) => !area || x.g.area === area), open = list.filter((x) => !x.p.done), done = list.filter((x) => x.p.done);
+  const [area, setArea] = useState(''), [view, setView] = useState(''), seen = state.goals.find((g) => g.id === view);
+  const all = state.goals.map((g) => ({ g, p: goalProgress(g, state.habits, idx, today) })), areas = [...new Set(all.map((x) => areaOf(x.g)))];
+  const list = all.filter((x) => !area || areaOf(x.g) === area), open = list.filter((x) => !x.p.done), done = list.filter((x) => x.p.done);
   const add = (g: Goal, n: number) => { store.saveGoal({ ...g, manual: Math.max(0, g.manual + n) }); toast(`${g.name}: ${n > 0 ? '+' : '−'}1`, () => store.saveGoal(g)); };
   const Card = ({ g, p }: (typeof all)[number]) => {
     const h = state.habits.find((x) => x.id === g.habitId), pace = goalPace(g, p, today), steps = g.steps.length > 0 && !h && !g.manual;
     return (
       <article className="card goal"><button onClick={() => setView(g.id)}>
-        <small className="chip-s">{areaNames[g.area]}{h && `, con ${h.name}`}</small><b>{g.name}</b>
+        <small className="chip-s">{areaOf(g)}{h && `, con ${h.name}`}</small><b>{g.name}</b>
         <span className="goal-num">{steps ? <><strong>{g.steps.filter((s) => s.done).length}</strong> de {g.steps.length} etapas</> : <><strong>{formatNumber(p.value)}</strong> de {formatNumber(g.target)} {g.unit}</>}</span>
         {pace && <span className="muted">{paceNames[pace]}</span>}
         <GoalRaceLine goal={g.id} /><span className="bar"><i style={{ width: `${p.pct}%` }} /></span></button>
@@ -30,7 +30,7 @@ export function Goals() {
     );
   };
   if (!all.length) return <Panel title="Objetivos" icon={Target}><div className="starter"><h3>¿Qué quieres lograr?</h3><p className="muted">Pon una cifra a tu meta y vincúlala con un hábito. Cada registro la hará avanzar.</p><button className="btn accent" onClick={() => editGoal(null)}><Plus size={17} />Crear una meta</button></div></Panel>;
-  return <div className="stack"><GoalInvites />{all.length > 4 && areas.length > 1 && <div className="chips scrollx"><button className="chip" aria-pressed={!area} onClick={() => setArea('')}>Todas</button>{areas.map((a) => <button key={a} className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>{areaNames[a]}</button>)}</div>}
+  return <div className="stack"><GoalInvites />{all.length > 4 && areas.length > 1 && <div className="chips scrollx"><button className="chip" aria-pressed={!area} onClick={() => setArea('')}>Todas</button>{areas.map((a) => <button key={a} className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>{a}</button>)}</div>}
     <Pages items={open} label="metas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages><div className="row goal-do"><button className="btn" onClick={() => editGoal(null)}><Plus size={17} />Nueva meta</button>{link && open.length > 0 && <button className="btn" onClick={() => setRace(true)}><Trophy size={17} strokeWidth={1.7} />Competir</button>}</div>{race && <FriendsSheet goal="" onClose={() => setRace(false)} />}{done.length > 0 && <><h2>Cumplidas</h2><Pages items={done} label="metas cumplidas" filter={area}>{(shown) => <div className="goal-grid">{shown.map((x) => <Card key={x.g.id} {...x} />)}</div>}</Pages></>}{seen && <GoalView goal={seen} onClose={() => setView('')} onEdit={() => { setView(''); editGoal(seen); }} />}</div>;
 }
 
@@ -91,7 +91,7 @@ export function GoalSheet({ goal, seed, onClose }: { goal: Goal | null; seed?: s
         <fieldset><legend>Etapas</legend>{g.steps.length > 0 && <Pages items={g.steps} label="etapas" follow>{(shown) => <ul className="steps">{shown.map((s) => <li key={s.id}><button type="button" className="mark-it" role="checkbox" aria-checked={s.done} aria-label={s.name} onClick={() => set({ steps: g.steps.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })}><Check size={20} strokeWidth={3} /></button><span data-done={s.done}>{s.name}</span>
           <button type="button" className="icon-btn" aria-label={`Quitar ${s.name}`} onClick={() => set({ steps: g.steps.filter((x) => x.id !== s.id) })}><Trash2 size={16} /></button></li>)}</ul>}</Pages>}
           <div className="add-line"><input id="g-step" value={step} maxLength={120} placeholder="Agregar una etapa" aria-label="Agregar una etapa" onChange={(e) => setStep(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStep(); } }} /><button type="button" className="round lit" aria-label="Agregar etapa" onClick={addStep}><Plus size={18} /></button></div></fieldset>
-        <fieldset><legend>Categoría</legend><div className="chips">{AREA_IDS.map((a: AreaId) => <button type="button" key={a} className="chip" aria-pressed={g.area === a} onClick={() => set({ area: a })}>{areaNames[a]}</button>)}</div></fieldset>
+        <CategoryPick area={g.area} category={g.category} onPick={(area, category) => set({ area, category })} />
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn accent wide">{goal ? 'Guardar cambios' : 'Crear meta'}</button>
         {goal && (sure ? <div className="row"><span>¿Eliminar esta meta?</span><button type="button" className="btn danger" onClick={() => { const before = store.getState(); store.removeGoal(goal.id); toast('Meta eliminada', () => store.replace(before)); onClose(); }}>Sí, eliminar</button><button type="button" className="btn" onClick={() => setSure(false)}>Cancelar</button></div>

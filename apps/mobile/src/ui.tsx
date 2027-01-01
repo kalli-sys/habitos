@@ -6,7 +6,7 @@ import {
   Apple, Bed, Bike, BookOpen, Brain, Brush, Check, CigaretteOff, Droplet, Dumbbell, Flower2, Footprints, Heart, Languages, Leaf, Music, PenLine,
   Smartphone, Sparkles, Sun, type LucideIcon,
 } from 'lucide-react-native';
-import { dayOf, logIndex, paletteOf, palettes, type AppState, type Habit, type LogIndex, type PaletteName, type Surface, type ThemeName } from '@habitos/core';
+import { areaNames, AREA_IDS, dayOf, isEmoji, logIndex, ownCategories, paletteOf, palettes, type AppState, type AreaId, type Habit, type LogIndex, type PaletteName, type Surface, type ThemeName } from '@habitos/core';
 import { store } from './storage';
 
 export const icons: Record<string, LucideIcon> = {
@@ -174,11 +174,23 @@ export function InsetRow({ label, icon: I, bad, on, value, wrap, children, onPre
 export function Group({ label, children }: { label: string; children: ReactNode }) {
   return <View style={{ gap: 9 }}><Label>{label}</Label><View style={s.wrap}>{children}</View></View>;
 }
-export const HabitIcon = ({ h, color }: { h: Habit; color: string }) => { const I = icons[h.icon] ?? Check; return <I size={20} strokeWidth={1.6} color={color} />; };
+/** Icono de la app o un emoji del teclado, dibujado con el mismo trazo de un solo color. */
+export function Glyph({ name, size = 20, color, strokeWidth = 1.6 }: { name: string; size?: number; color: string; strokeWidth?: number }) {
+  if (!icons[name] && isEmoji(name)) return <RNText allowFontScaling={false} accessibilityElementsHidden importantForAccessibility="no" style={{ fontFamily: 'NotoEmoji_400Regular', fontSize: size * 1.05, lineHeight: size * 1.25, color, textAlign: 'center' }}>{name}</RNText>;
+  const I = icons[name] ?? Check; return <I size={size} strokeWidth={strokeWidth} color={color} />;
+}
+export const HabitIcon = ({ h, color }: { h: Habit; color: string }) => <Glyph name={h.icon} color={color} />;
+/** Categorías de la app y las propias. Una nueva se escribe aquí mismo. */
+export function CategoryPick({ area, category, onPick }: { area: AreaId; category?: string; onPick: (area: AreaId, category?: string) => void }) {
+  const { state, c } = useUi(), [adding, setAdding] = useState(false);
+  return <><Group label="Categoría">{AREA_IDS.map((a) => <Chip key={a} label={areaNames[a]} on={!adding && !category && a === area} color={c.ink} onPress={() => { setAdding(false); onPick(a); }} />)}
+    {ownCategories(state).map((n) => <Chip key={n} label={n} on={!adding && n === category} color={c.ink} onPress={() => { setAdding(false); onPick('habits', n); }} />)}
+    <Chip label="+ Agregar" on={adding} color={c.ink} onPress={() => { setAdding(!adding); onPick('habits'); }} /></Group>
+    {adding && <View style={s.row}><Field label="Nombre de la categoría" autoFocus maxLength={30} value={category ?? ''} placeholder="Familia" onChangeText={(t) => onPick('habits', t)} /></View>}</>;
+}
 export function Tile({ h, done }: { h: Habit; done?: boolean }) {
   const { c } = useUi();
-  const I = icons[h.icon] ?? Check;
-  return <View style={[s.tile, { backgroundColor: done ? c.ok : c.key, boxShadow: c.lift }]}><I size={20} strokeWidth={1.6} color={done ? c.onOk : c.ink} /></View>;
+  return <View style={[s.tile, { backgroundColor: done ? c.ok : c.key, boxShadow: c.lift }]}><Glyph name={h.icon} color={done ? c.onOk : c.ink} /></View>;
 }
 export const s = StyleSheet.create({
   button: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 23 },

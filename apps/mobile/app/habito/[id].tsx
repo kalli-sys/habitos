@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { addDays, areaNames, consistency, formatDay, formatNumber, isBinary, ruleText, scheduleOn, startText, statusNames, statusOn, streakOf, targetOn, targetText, valueOn, weekStart } from '@habitos/core';
+import { addDays, areaOf, consistency, formatDay, formatNumber, isBinary, ruleText, scheduleOn, startText, statusNames, statusOn, streakOf, targetOn, targetText, valueOn, weekStart } from '@habitos/core';
 import { DayMark } from '../../src/marks';
 import { Remove } from '../../src/Sheets';
 import { streakText } from '../../src/panels';
@@ -24,7 +24,7 @@ export default function HabitDetail() {
   return (
     <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Stack.Screen options={{ title: h.name }} />
-      <Text dim>{[startText(h, today), ruleText(scheduleOn(h, today).rule), targetText(h, today), areaNames[h.area]].filter(Boolean).join(' · ')}</Text>
+      <Text dim>{[startText(h, today), ruleText(scheduleOn(h, today).rule), targetText(h, today), h.kindName, areaOf(h)].filter(Boolean).join(' · ')}</Text>
       {!!h.motivation && <Text>{h.motivation}</Text>}
       <View style={{ flexDirection: 'row', gap: 10 }}>{[['Racha actual', streakText(st.current, st.unit)], ['Mejor racha', streakText(st.best, st.unit)], ['30 días', rate.pct === null ? 'Sin datos' : `${rate.pct}%`]].map(([l, x]) => <View key={l} style={{ flex: 1 }}><Text dim size={13}>{l}</Text><Text bold size={18}>{x}</Text></View>)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{Array.from({ length: 35 }, (_, i) => addDays(first, i)).map((d) => {

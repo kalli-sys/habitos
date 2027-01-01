@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { GeistMono_400Regular } from '@expo-google-fonts/geist-mono/400Regular';
+import { NotoEmoji_400Regular } from '@expo-google-fonts/noto-emoji/400Regular';
 import { Outfit_200ExtraLight } from '@expo-google-fonts/outfit/200ExtraLight';
 import { Outfit_300Light } from '@expo-google-fonts/outfit/300Light';
 import { Outfit_400Regular } from '@expo-google-fonts/outfit/400Regular';
@@ -20,7 +21,7 @@ import { TimerBar } from '../src/Routines';
 import { Text, typeface, UiProvider, useUi } from '../src/ui';
 
 export default function Layout() {
-  const [ready, failed] = useFonts({ Outfit_200ExtraLight, Outfit_300Light, Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, GeistMono_400Regular, Newsreader_400Regular });
+  const [ready, failed] = useFonts({ Outfit_200ExtraLight, Outfit_300Light, Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, GeistMono_400Regular, Newsreader_400Regular, NotoEmoji_400Regular });
   // Si algo no se pudo leer, no se borra ningún archivo: podría pertenecer a lo que falta.
   useEffect(() => { try { if (!store.saveError()) cleanPhotos(usedFiles(store.getState())); } catch { /* se intenta de nuevo en el próximo inicio */ } }, []);
   useVaultSync(); useCloudSync();

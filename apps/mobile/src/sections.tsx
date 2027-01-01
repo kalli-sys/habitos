@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { X } from 'lucide-react-native';
 import {
-  activeDayStreak, addDays, areaNames, consistency, formatDay, formatNumber, goalCalendar, goalDayText, goalPace, goalProgress, isBinary, isMet, latestWheel, monthEnd, monthStart, paceNames, statusNames, statusOn, streakOf, weekday,
+  activeDayStreak, addDays, areaOf, consistency, formatDay, formatNumber, goalCalendar, goalDayText, goalPace, goalProgress, isBinary, isMet, latestWheel, monthEnd, monthStart, paceNames, statusNames, statusOn, streakOf, weekday,
   type Goal, type Habit,
 } from '@habitos/core';
 import { DayMark, Dial, DotYear, YearMap } from './marks';
@@ -37,7 +37,7 @@ export function Goals() {
     const when = p.done || !g.due ? '' : p.daysLeft! < 0 ? ` · venció el ${formatDay(g.due, { day: 'numeric', month: 'long' })}` : ` · hasta ${formatDay(g.due, { month: 'long', year: 'numeric' })}`;
     return (
       <Card key={g.id}><Pressable accessibilityRole="button" accessibilityLabel={`${g.name}, ${p.pct} por ciento. Ver calendario`} onPress={() => setView(g.id)} style={{ gap: 8 }}>
-        <Small>{areaNames[g.area]}{h ? `, con ${h.name}` : ''}</Small>
+        <Small>{areaOf(g)}{h ? `, con ${h.name}` : ''}</Small>
         <Title size={18}>{g.name}</Title>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}><Big size={46}>{steps ? g.steps.filter((x) => x.done).length : formatNumber(p.value)}</Big><Text dim>{steps ? `de ${g.steps.length} etapas` : `de ${formatNumber(g.target)} ${g.unit}`}</Text></View>
         {pace && <Text dim size={15}>{paceNames[pace]}</Text>}<GoalRaceLine goal={g.id} /><Bar value={p.pct / 100} /></Pressable>
