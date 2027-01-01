@@ -1,8 +1,8 @@
 import { branchesOf } from './tree';
-import { goalDays } from './goals';
-import { dayOf, type DayKey } from './dates';
+import { goalDays, goalProgress } from './goals';
+import { addDays, dayOf, formatDay, weekStart, type DayKey } from './dates';
 import { isBlank, isHidden, newEntry } from './journal';
-import { indexLogs, isBinary, targetOn, type Habit, type Log, type LogIndex } from './habits';
+import { indexLogs, isBinary, isMet, targetOn, type Habit, type Log, type LogIndex } from './habits';
 import { z } from 'zod';
 import { sleptHours } from './day';
 import { boardSchema, DEFAULT_AREAS, entrySchema, firstError, goalSchema, habitSchema, letterSchema, logSchema, mapNodeSchema, notebookSchema, ownPaperSchema, routineSchema, sleepSchema, stateSchema, type Board, type Checkin, type Entry, type Goal, type Letter, type MapNode, type Notebook, type OwnPaper, type Routine, type Settings, type WidgetPlace } from './schema';
@@ -25,6 +25,8 @@ export interface Store {
   /** Mensaje si el último guardado falló; null si todo está guardado. */
   saveError(): string | null;
   saveHabit(h: Habit): void;
+  /** Borra el hábito y su historial. Sale de las rutinas y sus metas conservan lo que ya llevaban. */
+  removeHabit(id: string): void;
   addLog(habitId: string, day: DayKey, value: number): Log;
   setDay(habitId: string, day: DayKey, value: number | null): void;
   toggle(h: Habit, day: DayKey, done: boolean): void;
@@ -267,6 +269,27 @@ export function createStore(kv: KeyValue, opts: { uuid: () => string; now?: () =
       const exists = state.habits.some((x) => x.id === h.id);
       commit({ ...state, habits: exists ? state.habits.map((x) => (x.id === h.id ? next : x)) : [...state.habits, next] });
     },
+    removeHabit(id) {
+      const h = state.habits.find((x) => x.id === id);
+      if (!h) return;
+      const idx = logIndex(state), today = dayOf(now()), at = stamp();
+      const goals = state.goals.map((g) => {
+        if (g.habitId !== id) return g;
+        const days = { ...g.days };
+        for (const [d, v] of idx.get(id) ?? []) {
+          const by = d < g.start || d > today || (g.due && d > g.due) ? 0 : isBinary(h.kind) ? Number(isMet(h, idx, d)) : v;
+          if (by) days[d] = (days[d] ?? 0) + by;
+        }
+        const { habitId: _, ...rest } = g;
+        return { ...rest, manual: Math.min(1_000_000, goalProgress(g, state.habits, idx, today).value), days, updatedAt: at };
+      });
+      const routines = state.routines.flatMap((r) => {
+        const items = r.items.filter((i) => i.habitId !== id);
+        return items.length === r.items.length ? [r] : items.length ? [{ ...r, items, updatedAt: at }] : [];
+      });
+      const settings = state.settings.writingHabit === id ? { ...state.settings, writingHabit: undefined } : state.settings;
+      commit({ ...state, settings, goals, routines, habits: state.habits.filter((x) => x.id !== id), logs: state.logs.filter((l) => l.habitId !== id) });
+    },
     addLog(habitId, day, value) {
       const log = makeLog(habitId, day, value);
       commit({ ...state, logs: [...state.logs, log] });
@@ -310,3 +333,20 @@ export function withSchedule(h: Habit, s: Omit<Habit['schedules'][number], 'from
   const from = today > h.start ? today : h.start;
   return { ...h, schedules: [...h.schedules.filter((x) => x.from < from), { ...s, from }] };
 }
+
+/** Cambia el día en que empieza. Lo registrado antes se conserva, pero deja de contar. */
+export function withStart(h: Habit, start: DayKey): Habit {
+  if (start === h.start) return h;
+  const list = [...h.schedules].sort((a, b) => (a.from < b.from ? -1 : 1)), at = Math.max(0, list.findLastIndex((s) => s.from <= start));
+  return { ...h, start, schedules: list.slice(at).map((s, i) => (i ? s : { ...s, from: start })) };
+}
+
+/** «Empieza el 5 de enero», solo si todavía no empieza. */
+export const startText = (h: Pick<Habit, 'start'>, today: DayKey) =>
+  h.start > today ? `Empieza el ${formatDay(h.start, { day: 'numeric', month: 'long', ...(h.start.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }) })}` : '';
+
+/** Inicios a un toque. */
+export const startPicks = (today: DayKey): [DayKey, string][] => {
+  const next = addDays(today, 1), monday = addDays(weekStart(today), 7);
+  return [[today, 'Hoy'], [next, 'Mañana'], ...(monday === next ? [] : [[monday, 'El próximo lunes'] as [DayKey, string]])];
+};

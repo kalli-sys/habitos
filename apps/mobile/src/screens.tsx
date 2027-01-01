@@ -3,7 +3,7 @@ import { Animated, Platform, Pressable, useWindowDimensions, View } from 'react-
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Settings } from 'lucide-react-native';
-import { dayProgress, formatDay, greeting, openSubs, ruleText, scheduleOn, statusOn, TABS, targetText, type Habit, type TabId } from '@habitos/core';
+import { dayProgress, formatDay, greeting, openSubs, ruleText, scheduleOn, startText, statusOn, TABS, targetText, type Habit, type TabId } from '@habitos/core';
 import { store } from './storage';
 import { capital, DayList, DayStrip, Fold, HabitRow, Home } from './panels';
 import { Routines } from './Routines';
@@ -75,7 +75,7 @@ function MyHabits() {
   const active = state.habits.filter((h) => !h.archived), old = state.habits.filter((h) => h.archived), [day, setDay] = useState(today);
   if (!state.habits.length) return <Empty />;
   const { due, done } = dayProgress(active, idx, day, today);
-  const listed = (h: Habit) => <HabitRow key={h.id} h={h} note={[!h.archived && statusOn(h, idx, today, today) === 'paused' && 'En pausa', ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ')} />;
+  const listed = (h: Habit) => <HabitRow key={h.id} h={h} note={[!h.archived && statusOn(h, idx, today, today) === 'paused' && 'En pausa', startText(h, today), ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ')} />;
   return (
     <><DayStrip day={day} onPick={setDay} />
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: 18 }}>

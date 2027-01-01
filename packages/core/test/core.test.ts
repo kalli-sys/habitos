@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   branchesOf, homesFor, mapProgress, lineAs, lineOf, recount,
   addDays, AREA_IDS, consistency, contrast, createStore, credentialsSchema, dayOf, emptyState, indexLogs, resolveRoute,
-  sampleState, stateSchema, statusOn, streakOf, palettes, TABS, targetOn, weekday, withSchedule, activeDayStreak,
+  sampleState, stateSchema, statusOn, streakOf, palettes, TABS, targetOn, weekday, withSchedule, withStart, startText, startPicks, activeDayStreak,
   plainText, textOf, placedIn, sourceAt, shownWidgets, strokePath, eraseAt, lasso, transform, straighten, shapePoints, readSheet, isBlank, type PenStroke, sleptHours, hoursText, dayProgress, goalPace, amountText, stepText, openSubs, goalProgress, parseQuick, latestWheel, routineToday, moveItem, inkPath, strokeNear, turn, moveTo, boardPhotos, newEntry, applyFormat, blocksOf, findEntries, byMonth, parseTags, usedFiles, withVersion, type Entry, type Board, type BoardItem, DEFAULT_WIDGETS, type Goal, type Habit, type KeyValue, type Log, type Rule,
 } from '../src';
 
@@ -104,6 +104,24 @@ describe('almacén', () => {
     expect(indexLogs(a.getState().logs).size).toBe(0);
     a.restoreLog(l.id);
     expect(indexLogs(createStore(s, { uuid }).getState().logs).get(h.id)?.get(today)).toBe(1);
+  });
+  it('eliminar un hábito limpia rutinas y conserva el avance de sus metas', () => {
+    const a = createStore(kv(), { uuid, now: () => new Date(2026, 11, 24, 12) }), h = habit(), other = habit(); a.saveHabit(h); a.saveHabit(other);
+    a.toggle(h, '2026-12-22', true); a.toggle(h, today, true); a.toggle(other, today, true); a.setSettings({ writingHabit: h.id });
+    a.saveRoutine({ id: uuid(), name: 'Sola', items: [{ habitId: h.id }], updatedAt: '' }); a.saveRoutine({ id: uuid(), name: 'Dos', items: [{ habitId: h.id }, { habitId: other.id }], updatedAt: '' });
+    a.saveGoal({ id: uuid(), name: 'Meta', area: 'goals', unit: 'días', target: 10, manual: 3, habitId: h.id, start: '2026-12-01', steps: [], archived: false, updatedAt: '' });
+    const before = a.getState(), pct = goalProgress(before.goals[0]!, before.habits, indexLogs(before.logs), today).pct; a.removeHabit(h.id); const s = a.getState(), g = s.goals[0]!;
+    expect(s.habits.map((x) => x.id)).toEqual([other.id]); expect(s.logs).toHaveLength(1); expect(s.routines.map((r) => r.items.length)).toEqual([1]); expect(s.settings.writingHabit).toBeUndefined();
+    expect(g.habitId).toBeUndefined(); expect(goalProgress(g, s.habits, indexLogs(s.logs), today).pct).toBe(pct); expect(g.days?.['2026-12-22']).toBe(1);
+    a.replace(before); expect(a.getState().habits).toHaveLength(2); expect(a.getState().goals[0]!.habitId).toBe(h.id);
+  });
+  it('programar el inicio: antes no aparece ni cuenta', () => {
+    const h = withStart(habit(), '2026-12-28'), idx = indexLogs([]);
+    expect(statusOn(h, idx, today, today)).toBe('none'); expect(dayProgress([h], idx, today, today).due).toEqual([]); expect(consistency(h, idx, '2026-12-01', today, today).due).toBe(0);
+    expect(statusOn(h, idx, '2026-12-28', '2026-12-28')).toBe('pending'); expect(h.schedules.map((s) => s.from)).toEqual(['2026-12-28']);
+    const two = withSchedule(habit(), { rule: { type: 'daily' }, target: 2 }, '2026-12-10');
+    expect(withStart(two, '2026-12-15').schedules).toMatchObject([{ from: '2026-12-15', target: 2 }]); expect(withStart(two, '2026-11-01').schedules.map((s) => s.from)).toEqual(['2026-11-01', '2026-12-10']);
+    expect([startText(h, today), startText(h, '2026-12-28')]).toEqual(['Empieza el 28 de diciembre', '']); expect(startPicks('2026-12-27').map((x) => x[0])).toEqual(['2026-12-27', '2026-12-28']);
   });
   it('marcar dos veces no duplica', () => {
     const a = createStore(kv(), { uuid }); const h = habit(); a.saveHabit(h); a.toggle(h, today, true); a.toggle(h, today, true);

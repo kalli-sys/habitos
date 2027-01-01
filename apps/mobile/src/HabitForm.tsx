@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AREA_IDS, areaNames, isBinary, kindInfo, ruleText, scheduleOn, targetOn, withSchedule, type AreaId, type Habit, type HabitKind, type Rule } from '@habitos/core';
+import { addDays, AREA_IDS, areaNames, isBinary, kindInfo, ruleText, scheduleOn, startPicks, startText, targetOn, withSchedule, withStart, type AreaId, type Habit, type HabitKind, type Rule } from '@habitos/core';
+import { DateField } from './DateField';
 import { randomUUID, store } from './storage';
 import { Button, Chip, Field, Group, icons, s, success, Text, useUi } from './ui';
 
@@ -25,6 +26,7 @@ export function HabitForm({ habit }: { habit?: Habit }) {
   const [times, setTimes] = useState(cur && 'times' in cur.rule ? cur.rule.times : 4);
   const [delta, setDelta] = useState(String(Math.abs(cur?.ramp?.delta ?? 5)));
   const [until, setUntil] = useState(String(cur?.ramp?.until ?? 60));
+  const [start, setStart] = useState(habit?.start ?? today);
   const [error, setError] = useState('');
   const binary = isBinary(kind), ramped = kind === 'progressive' || kind === 'reduction', max = freq === 'perWeek' ? 7 : 31;
 
@@ -45,15 +47,18 @@ export function HabitForm({ habit }: { habit?: Habit }) {
     try {
       if (habit) {
         const same = cur && JSON.stringify([cur.rule, targetOn(habit, today), cur.ramp]) === JSON.stringify([rule, goal, ramp]);
-        store.saveHabit(same ? { ...habit, ...base } : withSchedule({ ...habit, ...base }, plan, today));
-      } else store.saveHabit({ ...base, id: randomUUID(), start: today, schedules: [{ ...plan, from: today }], pauses: [], archived: false, updatedAt: '' });
-      success(); toast(habit ? 'Cambios guardados' : `${name.trim()} agregado`); router.back();
+        const moved = withStart({ ...habit, ...base }, start);
+        store.saveHabit(same ? moved : withSchedule(moved, plan, today));
+      } else store.saveHabit({ ...base, id: randomUUID(), start, schedules: [{ ...plan, from: start }], pauses: [], archived: false, updatedAt: '' });
+      const when = startText({ start }, today);
+      success(); toast(habit ? 'Cambios guardados' : `${name.trim()} agregado${when && `. ${when}`}`); router.back();
     } catch (e) { setError((e as Error).message); }
   }
   return (
     <ScrollView style={{ backgroundColor: c.card }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60, width: '100%', maxWidth: 640, alignSelf: 'center' }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Field label="Nombre" value={name} onChangeText={setName} maxLength={80} placeholder={kindInfo[kind].example} />
       {!habit && <Group label="Tipo">{(Object.keys(kindInfo) as HabitKind[]).map((k) => <Chip key={k} label={kindInfo[k].label} on={k === kind} color={c.ink} onPress={() => pick(k)} />)}</Group>}
+      {!habit && <Text dim size={14} accessibilityLiveRegion="polite">{kindInfo[kind].about} Ejemplo: {kindInfo[kind].example.toLowerCase()}.</Text>}
       {!binary && <View style={s.wrap}>
         <Field label={kind === 'limit' ? 'Máximo por día' : ramped ? 'Objetivo inicial' : 'Objetivo por día'} value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
         <Field label="Unidad" value={unit} onChangeText={setUnit} maxLength={20} /><Field label="Suma rápida" value={step} onChangeText={setStep} keyboardType="decimal-pad" /></View>}
@@ -62,6 +67,9 @@ export function HabitForm({ habit }: { habit?: Habit }) {
       {freq === 'weekdays' && <View style={s.wrap}>{DAYS.map(([d, full], i) => <Chip key={full} label={full} on={days.includes(i)} color={c.ink} onPress={() => setDays((x) => (x.includes(i) ? x.filter((y) => y !== i) : [...x, i]))}><Text style={days.includes(i) && { color: c.onPill }}>{d}</Text></Chip>)}</View>}
       {(freq === 'perWeek' || freq === 'perMonth') && <View style={s.row}><Button label="−" accessibilityLabel="Menos veces" disabled={times <= 1} onPress={() => setTimes(times - 1)} /><Text bold>{ruleText({ type: freq, times: Math.min(times, max) })}</Text><Button label="+" accessibilityLabel="Más veces" disabled={times >= max} onPress={() => setTimes(times + 1)} /></View>}
       {habit && <Text dim size={14}>Los cambios de frecuencia y objetivo valen desde hoy. Tu historial se conserva.</Text>}
+      <Group label="¿Cuándo empieza?">{startPicks(today).map(([d, l]) => <Chip key={d} label={l} on={start === d} color={c.ink} onPress={() => setStart(d)} />)}</Group>
+      <DateField label="Inicio" value={start} min={addDays(today, -3650)} onChange={(d) => d && setStart(d)} />
+      <Text dim size={14}>{habit && start > habit.start ? 'Lo que registraste antes de esa fecha se conserva, pero ya no cuenta.' : 'Antes de esa fecha no aparece en tu día ni afecta tu racha.'}</Text>
       <Group label="Categoría">{AREA_IDS.map((a) => <Chip key={a} label={areaNames[a]} on={a === area} color={c.ink} onPress={() => setArea(a)} />)}</Group>
       <Group label="Icono">{Object.entries(icons).map(([k, I]) => <Chip key={k} label={`Icono ${k}`} on={k === icon} color={c.ink} onPress={() => setIcon(k)}><I size={20} color={k === icon ? c.onPill : c.ink2} /></Chip>)}</Group>
       <Field label="¿Por qué te importa? (opcional)" value={why} onChangeText={setWhy} maxLength={500} multiline />

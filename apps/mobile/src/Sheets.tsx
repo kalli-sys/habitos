@@ -20,7 +20,7 @@ function Problem({ text }: { text: string }) {
   return text ? <Text accessibilityRole="alert" style={{ color: c.bad }}>{text}</Text> : null;
 }
 /** Eliminar pide confirmar aquí mismo y después se puede deshacer. */
-function Remove({ ask, label, onRemove }: { ask: string; label: string; onRemove: () => void }) {
+export function Remove({ ask, label, onRemove }: { ask: string; label: string; onRemove: () => void }) {
   const [sure, setSure] = useState(false);
   return sure ? <View style={{ gap: 10 }}><Text>{ask}</Text><Button danger label="Sí, eliminar" onPress={onRemove} /><Button label="Cancelar" onPress={() => setSure(false)} /></View> : <Button danger label={label} onPress={() => setSure(true)} />;
 }

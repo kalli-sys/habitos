@@ -3,16 +3,16 @@ import type { AreaId } from './tokens';
 
 export type HabitKind = 'check' | 'quantity' | 'duration' | 'accumulate' | 'abstain' | 'limit' | 'frequency' | 'progressive' | 'reduction';
 
-export const kindInfo: Record<HabitKind, { label: string; example: string; unit: string; target: number; step: number }> = {
-  check: { label: 'Cumplimiento', example: 'Tender la cama', unit: '', target: 1, step: 1 },
-  quantity: { label: 'Cantidad', example: 'Leer 20 páginas', unit: 'páginas', target: 20, step: 5 },
-  duration: { label: 'Duración', example: 'Meditar 15 minutos', unit: 'min', target: 15, step: 5 },
-  accumulate: { label: 'Acumulativo', example: 'Beber 2,000 ml de agua', unit: 'ml', target: 2000, step: 250 },
-  abstain: { label: 'Abstinencia', example: 'No consumir refresco', unit: '', target: 1, step: 1 },
-  limit: { label: 'Límite', example: 'Redes sociales, máximo 30 minutos', unit: 'min', target: 30, step: 5 },
-  frequency: { label: 'Frecuencia', example: 'Entrenar 4 veces por semana', unit: '', target: 1, step: 1 },
-  progressive: { label: 'Progresivo', example: 'Aumentar minutos de ejercicio', unit: 'min', target: 20, step: 5 },
-  reduction: { label: 'Reducción', example: 'Bajar poco a poco el azúcar', unit: 'g', target: 50, step: 5 },
+export const kindInfo: Record<HabitKind, { label: string; /** Qué significa, en una línea. */ about: string; example: string; unit: string; target: number; step: number }> = {
+  check: { label: 'Cumplimiento', about: 'Lo hiciste o no: se marca con un toque.', example: 'Tender la cama', unit: '', target: 1, step: 1 },
+  quantity: { label: 'Cantidad', about: 'Te pones un número al día y anotas cuánto hiciste.', example: 'Leer 20 páginas', unit: 'páginas', target: 20, step: 5 },
+  duration: { label: 'Duración', about: 'Cuenta los minutos que le dedicas cada día.', example: 'Meditar 15 minutos', unit: 'min', target: 15, step: 5 },
+  accumulate: { label: 'Acumulativo', about: 'Vas sumando de a poco durante el día hasta llegar al total.', example: 'Beber 2,000 ml de agua', unit: 'ml', target: 2000, step: 250 },
+  abstain: { label: 'Abstinencia', about: 'Algo que quieres evitar: marcas el día si no lo hiciste.', example: 'No consumir refresco', unit: '', target: 1, step: 1 },
+  limit: { label: 'Límite', about: 'Se permite, pero con un máximo al día. Cumples si no te pasas.', example: 'Redes sociales, máximo 30 minutos', unit: 'min', target: 30, step: 5 },
+  frequency: { label: 'Frecuencia', about: 'No es diario: lo haces cierto número de veces por semana o por mes.', example: 'Entrenar 4 veces por semana', unit: '', target: 1, step: 1 },
+  progressive: { label: 'Progresivo', about: 'Empiezas con poco y el objetivo sube solo cada semana.', example: 'Aumentar minutos de ejercicio', unit: 'min', target: 20, step: 5 },
+  reduction: { label: 'Reducción', about: 'El máximo permitido baja solo cada semana, para dejarlo poco a poco.', example: 'Bajar poco a poco el azúcar', unit: 'g', target: 50, step: 5 },
 };
 
 export type Rule =

@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, Minus, Pause, Pencil, Play, Plus, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Minus, Pause, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
 import {
-  addDays, AREA_IDS, areaNames, consistency, formatDay, formatNumber, isBinary, kindInfo, ruleText, scheduleOn, statusNames, statusOn, streakOf,
-  targetOn, targetText, valueOn, weekStart, withSchedule, type AreaId, type Habit, type HabitKind, type Rule,
+  addDays, AREA_IDS, areaNames, consistency, formatDay, formatNumber, isBinary, kindInfo, ruleText, scheduleOn, startPicks, startText, statusNames, statusOn, streakOf,
+  targetOn, targetText, valueOn, weekStart, withSchedule, withStart, type AreaId, type Habit, type HabitKind, type Rule,
 } from '@habitos/core';
 import { DayMark, StatusKey } from './charts';
 import { useUi } from './context';
@@ -42,7 +42,7 @@ export const streakText = (n: number, unit: string) => `${n} ${n === 1 ? { días
 /** Detalle de un hábito: registro de cualquier día, racha y acciones. */
 export function HabitSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const { state, idx, today, store, editHabit, toast } = useUi();
-  const [day, setDay] = useState(today);
+  const [day, setDay] = useState(today), [sure, setSure] = useState(false);
   const h = state.habits.find((x) => x.id === id);
   if (!h) return null;
   const s = streakOf(h, idx, today);
@@ -56,7 +56,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   return (
     <Sheet title={h.name} onClose={onClose}>
       <div className="hs">
-        <p className="muted">{[ruleText(scheduleOn(h, today).rule), targetText(h, today), areaNames[h.area]].filter(Boolean).join(' · ')}</p>
+        <p className="muted">{[startText(h, today), ruleText(scheduleOn(h, today).rule), targetText(h, today), areaNames[h.area]].filter(Boolean).join(' · ')}</p>
         {h.motivation && <p className="why">{h.motivation}</p>}
         <dl className="trio">
           <div><dt>Racha actual</dt><dd>{streakText(s.current, s.unit)}</dd></div>
@@ -73,12 +73,12 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
           })}
         </div>
         <StatusKey only={['completed', 'partial', 'missed', 'rest', 'paused']} />
-        <section className="dayedit">
+        {h.start <= today && <section className="dayedit">
           <div><b>{day === today ? 'Hoy' : formatDay(day)}</b><span className="muted">{statusNames[st]}</span></div>
           {isBinary(h.kind)
             ? <button className={v ? 'btn' : 'btn accent'} onClick={() => store.toggle(h, day, !v)}>{v ? 'Quitar registro' : h.kind === 'abstain' ? 'Lo cumplí' : 'Marcar completado'}</button>
             : <Amount key={`${day}:${v}`} h={h} value={v} target={target} onSet={set} />}
-        </section>
+        </section>}
         <div className="row">
           <button className="btn" onClick={() => editHabit(h)}><Pencil size={17} />Editar</button>
           {paused
@@ -88,7 +88,10 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
             store.saveHabit({ ...h, archived: !h.archived });
             if (!h.archived) { toast(`${h.name} archivado`, () => store.saveHabit({ ...h, archived: false })); onClose(); }
           }}>{h.archived ? <><ArchiveRestore size={17} />Reactivar</> : <><Archive size={17} />Archivar</>}</button>
+          {!sure && <button className="btn danger" onClick={() => setSure(true)}><Trash2 size={17} />Eliminar</button>}
         </div>
+        {sure && <div className="form" role="alert"><p>¿Eliminar «{h.name}» y todo su historial?{!h.archived && ' Si solo quieres dejar de verlo, archívalo.'}</p>
+          <div className="row"><button className="btn danger" onClick={() => { const before = store.getState(); store.removeHabit(h.id); toast(`${h.name} eliminado`, () => store.replace(before)); onClose(); }}>Sí, eliminar</button><button className="btn" onClick={() => setSure(false)}>Cancelar</button></div></div>}
       </div>
     </Sheet>
   );
@@ -153,11 +156,13 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
     try {
       if (habit) {
         const same = cur && JSON.stringify([cur.rule, targetOn(habit, today), cur.ramp]) === JSON.stringify([rule, goal, ramp]);
-        store.saveHabit(same ? { ...habit, ...base } : withSchedule({ ...habit, ...base }, plan, today));
+        const moved = withStart({ ...habit, ...base }, start);
+        store.saveHabit(same ? moved : withSchedule(moved, plan, today));
       } else {
         store.saveHabit({ ...base, id: crypto.randomUUID(), start, schedules: [{ ...plan, from: start }], pauses: [], archived: false, updatedAt: '' });
       }
-      toast(habit ? 'Cambios guardados' : `${name.trim()} agregado`);
+      const when = startText({ start }, today);
+      toast(habit ? 'Cambios guardados' : `${name.trim()} agregado${when && `. ${when}`}`);
       onClose();
     } catch (err) { setError((err as Error).message); }
   }
@@ -167,7 +172,7 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
         <label className="field">Nombre<input id="h-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={kindInfo[kind].example} autoFocus={!habit} /></label>
         {!habit && <fieldset><legend>Tipo</legend><div className="chips">{(Object.keys(kindInfo) as HabitKind[]).map((k) =>
           <button type="button" key={k} className="chip" aria-pressed={kind === k} onClick={() => pickKind(k)}>{kindInfo[k].label}</button>)}</div>
-          <p className="hint">Ejemplo: {kindInfo[kind].example.toLowerCase()}.</p></fieldset>}
+          <p className="hint" aria-live="polite">{kindInfo[kind].about} Ejemplo: {kindInfo[kind].example.toLowerCase()}.</p></fieldset>}
         {!binary && <div className="cols">
           <label className="field">{kind === 'limit' ? 'Máximo por día' : ramped ? 'Objetivo inicial' : 'Objetivo por día'}<input id="h-target" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} /></label>
           <label className="field">Unidad<input id="h-unit" value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} /></label>
@@ -188,15 +193,16 @@ export function HabitForm({ habit, onClose }: { habit: Habit | null; onClose: ()
             <button type="button" className="icon-btn" aria-label="Más veces" disabled={times >= (freq === 'perWeek' ? 7 : 31)} onClick={() => setTimes(times + 1)}><Plus size={18} /></button></div>}
           {habit && <p className="hint">Los cambios de frecuencia y objetivo valen desde hoy. Tu historial se conserva.</p>}
         </fieldset>
+        <fieldset><legend>¿Cuándo empieza?</legend>
+          <div className="chips">{startPicks(today).map(([d, l]) => <button type="button" key={d} className="chip" aria-pressed={start === d} onClick={() => setStart(d)}>{l}</button>)}</div>
+          <div className="cols"><label className="field">Inicio<input id="h-start" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
+            <label className="field">Fin (opcional)<input id="h-end" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label></div>
+          <p className="hint">{habit && start > habit.start ? 'Lo que registraste antes de esa fecha se conserva, pero ya no cuenta.' : 'Antes de esa fecha no aparece en tu día ni afecta tu racha.'}</p></fieldset>
         <fieldset><legend>Categoría</legend><div className="chips">{AREA_IDS.map((a) =>
           <button type="button" key={a} className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>{areaNames[a]}</button>)}</div></fieldset>
         <fieldset><legend>Icono</legend><div className="chips icons">{Object.entries(habitIcons).map(([k, { label }]) =>
           <button type="button" key={k} className="chip" aria-label={label} aria-pressed={icon === k} onClick={() => setIcon(k)}><HabitIcon name={k} /></button>)}</div></fieldset>
         <label className="field">¿Por qué te importa? (opcional)<textarea id="h-why" rows={2} maxLength={500} value={motivation} onChange={(e) => setMotivation(e.target.value)} /></label>
-        <div className="cols">
-          {!habit && <label className="field">Inicio<input id="h-start" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label>}
-          <label className="field">Fin (opcional)<input id="h-end" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label>
-        </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn accent wide">{habit ? 'Guardar cambios' : 'Crear hábito'}</button>
       </form>

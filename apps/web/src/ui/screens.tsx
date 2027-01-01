@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Hourglass, X } from 'lucide-react';
 import {
   activeDayStreak, addDays, consistency, dayProgress, formatDay, formatNumber, isBinary, isMet, monthEnd, monthStart, ruleText, scheduleOn,
-  statusNames, statusOn, streakOf, targetText, type Habit, type SubTab,
+  statusNames, startText, statusOn, streakOf, targetText, type Habit, type SubTab,
 } from '@habitos/core';
 import { Dial, YearMap } from './charts';
 import { useUi } from './context';
@@ -38,7 +38,7 @@ function All() {
   const { state, idx, today } = useUi();
   const [q, setQ] = useState('');
   const found = state.habits.filter((h) => h.name.toLocaleLowerCase('es').includes(q.trim().toLocaleLowerCase('es')));
-  const note = (h: Habit) => [!h.archived && statusOn(h, idx, today, today) === 'paused' && 'En pausa', ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ');
+  const note = (h: Habit) => [!h.archived && statusOn(h, idx, today, today) === 'paused' && 'En pausa', startText(h, today), ruleText(scheduleOn(h, today).rule), targetText(h, today)].filter(Boolean).join(' · ');
   const live = found.filter((h) => !h.archived), old = found.filter((h) => h.archived);
   return (
     <>{state.habits.length > 8 && <input id="q" className="search" type="search" placeholder="Buscar un hábito" aria-label="Buscar un hábito" value={q} onChange={(e) => setQ(e.target.value)} />}
